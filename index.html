@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Benteng Kucing: Pertahanan Kastil 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div id="app">
+    <main id="viewport-wrap" aria-label="Medan Pertempuran 3D Benteng Kucing">
+      <canvas id="game-canvas"></canvas>
+      <div id="damage-layer" aria-hidden="true"></div>
+    </main>
+
+    <!-- Loading state -->
+    <div id="loading-screen" class="overlay-screen" role="status" aria-live="polite">
+      <div class="overlay-card">
+        <div class="emblem-crest" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="48" height="48" fill="none">
+            <path d="M10 54V24H16V30H22V24H25V15L32 7L39 15V24H42V30H48V24H54V54H39V41C39 37 36 34 32 34C28 34 25 37 25 41V54H10Z" fill="#f0c252" stroke="#1e1714" stroke-width="2.6" stroke-linejoin="round"/>
+            <path d="M17 17L21 7L27 14M47 17L43 7L37 14" stroke="#f0c252" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h1>Benteng Kucing</h1>
+        <p id="loading-status">Menyiapkan kastil kerajaan, prajurit kucing, dan medan perang 3D...</p>
+        <div class="loading-track"><div class="loading-fill" id="loading-bar"></div></div>
+      </div>
+    </div>
+
+    <!-- Error state -->
+    <div id="error-screen" class="overlay-screen hidden" role="alert">
+      <div class="overlay-card">
+        <h1>Gagal Memuat Grafis 3D</h1>
+        <p id="error-message">Peramban Anda belum mendukung WebGL atau terjadi kendala saat inisialisasi.</p>
+        <button type="button" class="btn-primary" id="btn-retry-load">Muat Ulang Halaman</button>
+      </div>
+    </div>
+
+    <!-- Auth Gate Overlay (Carved Royal Oak Ledger over Live 3D Cat Kingdom Diorama) -->
+    <section id="auth-overlay" class="auth-overlay hidden" aria-label="Masuk atau Daftar Akun Benteng Kucing">
+      <div class="auth-top-brand">
+        <div class="menu-crest-ring" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="42" height="42" fill="none">
+            <path d="M10 54V24H16V30H22V24H25V15L32 7L39 15V24H42V30H48V24H54V54H39V41C39 37 36 34 32 34C28 34 25 37 25 41V54H10Z" fill="#f3c964" stroke="#221812" stroke-width="2.6" stroke-linejoin="round"/>
+            <path d="M17 17L21 7L27 14M47 17L43 7L37 14" stroke="#f3c964" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="32" cy="23" r="3" fill="#221812"/>
+          </svg>
+        </div>
+        <h1 class="menu-title auth-hero-title">Benteng Kucing</h1>
+        <div class="menu-ribbon-sub">Gerbang Komandan Kerajaan</div>
+      </div>
+
+      <div class="auth-ledger">
+        <div class="auth-tabs" role="tablist" aria-label="Mode autentikasi akun">
+          <button type="button" id="tab-auth-login" class="auth-tab active" role="tab" aria-selected="true" data-mode="login">Masuk</button>
+          <button type="button" id="tab-auth-register" class="auth-tab" role="tab" aria-selected="false" data-mode="register">Daftar Baru</button>
+        </div>
+
+        <p id="auth-subtitle" class="auth-subtitle">Masuk untuk melanjutkan progres ekspedisi 50 level kerajaan Anda.</p>
+
+        <form id="auth-form" class="auth-form" novalidate>
+          <div class="auth-field">
+            <label for="auth-username">Nama Komandan</label>
+            <input
+              id="auth-username"
+              name="username"
+              type="text"
+              required
+              minlength="3"
+              maxlength="24"
+              autocomplete="username"
+              placeholder="Contoh: KsatriaOren"
+            />
+          </div>
+
+          <div class="auth-field">
+            <label for="auth-password">Kata Sandi</label>
+            <div class="auth-pass-wrap">
+              <input
+                id="auth-password"
+                name="password"
+                type="password"
+                required
+                minlength="4"
+                maxlength="72"
+                autocomplete="current-password"
+                placeholder="Minimal 4 karakter"
+              />
+              <button type="button" id="btn-auth-toggle-pass" class="auth-pass-toggle" aria-label="Tampilkan atau sembunyikan kata sandi">Lihat</button>
+            </div>
+          </div>
+
+          <div id="auth-error" class="auth-error hidden" role="alert"></div>
+
+          <button type="submit" id="btn-auth-submit" class="btn-primary auth-submit-btn">Masuk ke Kerajaan</button>
+        </form>
+
+        <p class="auth-footnote">Sesi tersimpan otomatis di peramban ini agar tidak perlu masuk berulang kali.</p>
+      </div>
+    </section>
+
+    <!-- Full-Screen Living 3D Main Menu (NO boxed SaaS modal! Title floats over sky, crafted dock at bottom) -->
+    <section id="main-menu-overlay" class="menu-overlay hidden" aria-label="Menu Utama Benteng Kucing">
+      <div class="menu-account-bar hidden" id="menu-account-bar">
+        <div class="menu-account-id">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path d="M12 3L4.5 6.2V11.8C4.5 16.4 7.7 20.4 12 21.8C16.3 20.4 19.5 16.4 19.5 11.8V6.2L12 3Z" fill="#e0a32e" stroke="#1e1916" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M9 11L11.2 13.2L15.4 9" fill="none" stroke="#1e1916" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="menu-account-label">Komandan <strong id="menu-account-name">Ksatria</strong></span>
+        </div>
+        <span class="menu-sync-pill" id="menu-sync-status">Tersimpan</span>
+        <button type="button" id="btn-menu-logout" class="menu-logout-btn">Keluar</button>
+      </div>
+
+      <div class="menu-title-banner">
+        <div class="menu-crest-ring" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="44" height="44" fill="none">
+            <path d="M10 54V24H16V30H22V24H25V15L32 7L39 15V24H42V30H48V24H54V54H39V41C39 37 36 34 32 34C28 34 25 37 25 41V54H10Z" fill="#f3c964" stroke="#221812" stroke-width="2.6" stroke-linejoin="round"/>
+            <path d="M17 17L21 7L27 14M47 17L43 7L37 14" stroke="#f3c964" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="32" cy="23" r="3" fill="#221812"/>
+          </svg>
+        </div>
+        <h1 class="menu-title">Benteng Kucing</h1>
+        <div class="menu-ribbon-sub">Pertahanan Kastil Kerajaan 3D</div>
+      </div>
+
+      <div class="menu-bottom-stage">
+        <div class="menu-progress-ribbon" id="menu-progress-pill">Progres: 0 / 50 Level Selesai · Musim 1</div>
+        <div class="menu-action-bar">
+          <button type="button" id="btn-menu-levels" class="menu-side-btn" data-hover="levels">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 6.5L9 4L15 6.5L21 4V17.5L15 20L9 17.5L3 20V6.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4V17.5M15 6.5V20" stroke="currentColor" stroke-width="1.8"/></svg>
+            <span>Peta Level</span>
+          </button>
+
+          <button type="button" id="btn-menu-play" class="menu-hero-play" data-hover="play">
+            <span class="menu-play-main">Mainkan</span>
+            <span class="menu-play-sub" id="btn-menu-play-sub">Musim 1 · Level 1</span>
+          </button>
+
+          <button type="button" id="btn-menu-settings" class="menu-side-btn" data-hover="settings">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5V5M12 19V21.5M4.8 5.2L6.6 7M17.4 17L19.2 18.8M2.5 12H5M19 12H21.5M4.8 18.8L6.6 17M17.4 7L19.2 5.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <span>Pengaturan</span>
+          </button>
+
+          <button type="button" id="btn-menu-credits" class="menu-side-btn menu-btn-compact" data-hover="credits">
+            <span>Kredit</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Full-Screen Illustrated Winding Expedition World Map (ZERO 10-card dashboard grid!) -->
+    <section id="level-select-overlay" class="level-select-overlay hidden" aria-label="Peta Ekspedisi Lima Musim">
+      <div class="expedition-shell" id="expedition-shell">
+        <header class="expedition-topbar">
+          <div class="expedition-brand">
+            <button type="button" id="btn-levels-back" class="btn-map-back">Kembali</button>
+            <div>
+              <h2 id="season-hero-title">Kerajaan Rimba</h2>
+              <p id="season-hero-desc" class="expedition-sub">Padang rumput hangat, hutan ek purba, dan benteng kucing.</p>
+            </div>
+          </div>
+          <div id="season-tabs" class="season-ribbon-tabs" role="tablist" aria-label="Pilih Musim Kerajaan"></div>
+        </header>
+
+        <!-- Full-bleed Illustrated Winding Map Stage with 10 Waypoint Nodes -->
+        <div class="expedition-map-stage" id="expedition-map-stage">
+          <div class="map-art-backdrop" id="map-art-backdrop" aria-hidden="true"></div>
+          <svg id="expedition-road-svg" class="expedition-road-svg" viewBox="0 0 1000 460" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div id="level-cards-grid" class="expedition-nodes-layer"></div>
+        </div>
+
+        <!-- Single Compact Bottom Expedition Command Strip -->
+        <footer class="expedition-footer">
+          <div class="expedition-selected-meta">
+            <span class="exp-badge" id="exp-selected-badge">Musim 1 · Level 1</span>
+            <div class="exp-selected-copy">
+              <strong id="exp-selected-title">Kerajaan Rimba 1</strong>
+              <span id="level-selected-info">Musuh Baru: Goblin Rimba (Penyerbu Cepat)</span>
+            </div>
+          </div>
+          <button type="button" id="btn-launch-level" class="btn-primary btn-launch-level">Mainkan Level 1</button>
+        </footer>
+      </div>
+    </section>
+
+    <!-- Minimal Top HUD (Restored 3 Chibi Boss Face Icons on Wave Progress Bar!) -->
+    <header id="hud-top" class="hud-top hidden">
+      <div class="hud-cluster hud-left">
+        <div class="hud-card wave-card" title="Musim, Level, dan Progres 30 Gelombang">
+          <div class="wave-head">
+            <span class="stage-chip" id="hud-stage">M1 · Lv 1</span>
+            <span class="wave-counter">Gelombang <strong id="hud-wave">1</strong>/30</span>
+          </div>
+          <div class="wave-progress-track" aria-label="Progres gelombang menuju bos">
+            <div class="wave-progress-fill" id="hud-wave-bar"></div>
+            <!-- Chibi Marker 10 -->
+            <span class="boss-chibi" id="hud-chibi-10" style="left: 33.3%" title="Garda Elit Gelombang 10" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18">
+                <path d="M5 9L3 4L8 7H16L21 4L19 9V16C19 19 16 21 12 21C8 21 5 19 5 16V9Z" fill="#3a3047" stroke="#ff7a3d" stroke-width="1.8"/>
+                <circle cx="9.2" cy="13" r="2" fill="#ffe066"/>
+                <circle cx="14.8" cy="13" r="2" fill="#ffe066"/>
+                <path d="M9.5 17H14.5" stroke="#ff7a3d" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <!-- Chibi Marker 20 -->
+            <span class="boss-chibi" id="hud-chibi-20" style="left: 66.6%" title="Garda Elit Gelombang 20" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18">
+                <path d="M2 10L6 13L7 6L10 9H14L17 6L18 13L22 10L19 17C17 20 14.5 21 12 21C9.5 21 7 20 5 17L2 10Z" fill="#5e1b57" stroke="#ff4d94" stroke-width="1.6"/>
+                <circle cx="9.5" cy="13.5" r="1.9" fill="#ff5c99"/>
+                <circle cx="14.5" cy="13.5" r="1.9" fill="#ff5c99"/>
+                <path d="M10 17L11 18.5L12 17L13 18.5L14 17" stroke="#fff0f6" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <!-- Chibi Marker 30 (Crowned Final Boss / Climax) -->
+            <span class="boss-chibi boss-chibi-final" id="hud-boss-marker" style="left: 100%" title="Puncak Gelombang 30" aria-hidden="true">
+              <svg viewBox="0 0 26 26" width="21" height="21">
+                <path d="M7 7L9 2L13 5L17 2L19 7Z" fill="#ffd45c" stroke="#6b3e0a" stroke-width="1.2"/>
+                <path d="M5 10L3 5L8 8H18L23 5L21 10V17C21 20.5 17.5 23 13 23C8.5 23 5 20.5 5 17V10Z" fill="#2c1d3d" stroke="#ffd45c" stroke-width="1.8"/>
+                <circle cx="9.8" cy="14" r="2.2" fill="#ff6e2b"/>
+                <circle cx="16.2" cy="14" r="2.2" fill="#ff6e2b"/>
+                <path d="M9.5 18.5L11.2 20L13 18.5L14.8 20L16.5 18.5" stroke="#ffe484" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+              </svg>
+            </span>
+          </div>
+        </div>
+        <div class="hud-subrow">
+          <div class="hud-pill enemy-pill" title="Musuh tersisa">
+            <span class="hud-label">Musuh</span>
+            <strong id="hud-enemies">0</strong>
+          </div>
+          <div class="hud-pill level-pill" title="Level Komandan dan XP">
+            <div class="level-head">
+              <span class="hud-label">Komandan <strong id="hud-level">1</strong></span>
+              <span class="xp-text" id="hud-xp-text">0/40</span>
+            </div>
+            <div class="mini-bar"><div class="mini-bar-fill xp-fill" id="hud-xp-bar"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-cluster hud-center">
+        <div id="boss-hud" class="boss-hp-box hidden" role="status" aria-live="polite">
+          <div class="boss-portrait-badge" id="hud-boss-icon" aria-hidden="true"></div>
+          <div class="boss-hp-body">
+            <div class="boss-hp-head">
+              <span class="boss-tier-tag" id="hud-boss-tier">BOS MENENGAH</span>
+              <span class="boss-name" id="hud-boss-name">Penjaga Treant Purba</span>
+              <span class="boss-phase-chip hidden" id="hud-boss-phase">Fase 2</span>
+              <span class="boss-hp-num" id="hud-boss-hp">0 / 0</span>
+            </div>
+            <div class="hp-track boss-track">
+              <div class="hp-fill boss-fill" id="hud-boss-bar"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-cluster hud-right">
+        <div class="hud-pill gold-pill" title="Emas Kerajaan">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" class="gold-icon">
+            <circle cx="12" cy="12" r="9" fill="#e6b347" stroke="#7c5412" stroke-width="2"/>
+            <circle cx="12" cy="12" r="5" fill="none" stroke="#fff2c2" stroke-width="1.5"/>
+          </svg>
+          <strong id="hud-gold">165</strong>
+        </div>
+        <button type="button" id="btn-speed" class="hud-action-btn" aria-label="Ubah kecepatan permainan" title="Kecepatan (1x / 2x)">1x</button>
+        <button type="button" id="btn-reset-cam" class="hud-action-btn hud-btn-desktop" aria-label="Kembalikan kamera ke posisi awal" title="Reset Kamera (C)">Kamera</button>
+        <button type="button" id="btn-quality" class="hud-action-btn hud-btn-desktop" aria-label="Ubah kualitas grafis" title="Kualitas Grafis">Tinggi</button>
+        <button type="button" id="btn-music" class="hud-action-btn" aria-label="Aktifkan atau matikan musik latar" title="Musik Latar">Musik</button>
+        <button type="button" id="btn-audio" class="hud-action-btn" aria-label="Aktifkan atau bisukan efek suara" title="Efek Suara">Suara</button>
+        <button type="button" id="btn-hud-settings" class="hud-action-btn hud-btn-desktop" aria-label="Buka pengaturan audio dan grafis" title="Pengaturan">Atur</button>
+        <button type="button" id="btn-pause" class="hud-action-btn" aria-label="Jeda permainan" title="Jeda (P)">Jeda</button>
+      </div>
+    </header>
+
+    <!-- Bottom-Anchored Castle HP Bar -->
+    <div id="castle-hp-dock" class="castle-hp-dock hidden" aria-label="Ketahanan Kastil Kucing">
+      <div class="castle-hp-box" id="castle-hp-box">
+        <div class="castle-crest-badge" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <path d="M4 24V11H7V14H10V11H11V7L14 3.5L17 7V11H18V14H21V11H24V24H17V18.5C17 16.8 15.7 15.5 14 15.5C12.3 15.5 11 16.8 11 18.5V24H4Z" fill="#f3c969" stroke="#1e1714" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M12.2 10.5H15.8" stroke="#1e1714" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="castle-hp-body">
+          <div class="castle-hp-head">
+            <span class="castle-title">Kastil Kucing</span>
+            <div class="castle-hp-meta">
+              <span class="castle-hp-pct" id="hud-castle-pct">100%</span>
+              <span class="castle-hp-num" id="hud-castle-hp">1000 / 1000</span>
+            </div>
+          </div>
+          <div class="hp-track castle-track">
+            <div class="hp-trail" id="hud-castle-trail"></div>
+            <div class="hp-fill" id="hud-castle-bar"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Synergy Strip -->
+    <div id="synergy-strip" class="synergy-strip hidden" aria-label="Sinergi aktif"></div>
+
+    <!-- Cat-Kingdom Wave & Boss Announcement Banner -->
+    <div id="wave-banner" class="wave-banner hidden" role="status" aria-live="polite">
+      <div class="wave-banner-badge" id="wave-banner-icon" aria-hidden="true"></div>
+      <div class="wave-banner-content">
+        <div class="wave-banner-sub" id="wave-banner-sub">BERSIAP</div>
+        <div class="wave-banner-title" id="wave-banner-title">Gelombang 1</div>
+        <div class="wave-banner-hint hidden" id="wave-banner-hint"></div>
+      </div>
+    </div>
+
+    <!-- Trap Placement Indicator -->
+    <div id="trap-banner" class="trap-banner hidden" role="status" aria-live="polite">
+      <span id="trap-banner-text">Klik di medan perang untuk memasang jebakan</span>
+      <button type="button" id="btn-cancel-trap" class="btn-ghost-sm">Batal (Esc)</button>
+    </div>
+
+    <!-- Left Floating Circular Action Medallions (4 clean controls) -->
+    <nav id="left-nav" class="left-floating-nav hidden" aria-label="Menu Pasukan dan Pertahanan">
+      <button type="button" class="nav-orb orb-cats" data-panel="cats" aria-label="Pasukan Kucing" title="Pasukan Kucing (Q)">
+        <svg viewBox="0 0 28 28" width="23" height="23" aria-hidden="true">
+          <path d="M5 12L8 4L12.5 9H15.5L20 4L23 12V19C23 22.5 19 25 14 25C9 25 5 22.5 5 19V12Z" fill="currentColor"/>
+          <circle cx="10.5" cy="15.5" r="1.6" fill="#1e1714"/>
+          <circle cx="17.5" cy="15.5" r="1.6" fill="#1e1714"/>
+          <path d="M12.5 19L14 20.5L15.5 19" stroke="#1e1714" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+        </svg>
+        <span class="orb-label">Kucing</span>
+        <span class="orb-dot hidden" data-dot="cats"></span>
+      </button>
+
+      <button type="button" class="nav-orb orb-defense" data-panel="defense" aria-label="Pertahanan Kastil" title="Pertahanan Kastil (E)">
+        <svg viewBox="0 0 28 28" width="23" height="23" aria-hidden="true">
+          <path d="M14 4L22 7.5V14.5C22 19.5 18.4 23 14 24.5C9.6 23 6 19.5 6 14.5V7.5L14 4Z" fill="currentColor"/>
+          <path d="M14 8V20M10 12.5H18" stroke="#1e1714" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+        <span class="orb-label">Benteng</span>
+        <span class="orb-dot hidden" data-dot="defense"></span>
+      </button>
+
+      <button type="button" class="nav-orb orb-traps" data-panel="traps" aria-label="Jebakan Medan Perang" title="Jebakan (R)">
+        <svg viewBox="0 0 28 28" width="23" height="23" aria-hidden="true">
+          <path d="M5 21H23L21 15L18 18L14 8L10 18L7 15L5 21Z" fill="currentColor"/>
+        </svg>
+        <span class="orb-label">Jebakan</span>
+        <span class="orb-dot hidden" data-dot="traps"></span>
+      </button>
+
+      <button type="button" class="nav-orb orb-abilities" data-panel="abilities" aria-label="Kemampuan Khusus" title="Jurus Khusus (1-3)">
+        <svg viewBox="0 0 28 28" width="23" height="23" aria-hidden="true">
+          <path d="M16 4L7 15.5H13.5L12 24L21 12.5H14.5L16 4Z" fill="currentColor"/>
+        </svg>
+        <span class="orb-label">Jurus</span>
+        <span class="orb-dot hidden" data-dot="abilities"></span>
+      </button>
+    </nav>
+
+    <!-- Right-Side 6 Unique Skill Slots Dock -->
+    <aside id="skill-slots-dock" class="skill-slots-dock hidden" aria-label="Enam Slot Skill Aktif">
+      <div class="skill-dock-head">
+        <span>Skill</span>
+        <strong id="skill-slot-count">0/6</strong>
+      </div>
+      <div id="skill-slots-list" class="skill-slots-list"></div>
+      <div id="relic-mini-strip" class="relic-mini-strip hidden" aria-label="Relik Bos Terkumpul"></div>
+    </aside>
+
+    <!-- Fixed-Angle Camera Controls Hint -->
+    <div id="camera-hint" class="camera-hint hidden" role="note">
+      <span>Seret: Geser · Gulir: Zoom · C: Reset</span>
+      <button type="button" id="btn-close-cam-hint" class="cam-hint-close" aria-label="Sembunyikan petunjuk kamera">✕</button>
+    </div>
+
+    <!-- Floating Quick-Start Next Wave button -->
+    <button type="button" id="btn-next-wave" class="next-wave-fab hidden">
+      Panggil Gelombang Berikutnya
+    </button>
+
+    <!-- Contextual Upgrade / Category Modal -->
+    <div id="panel-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+      <div class="modal-sheet">
+        <div class="modal-header">
+          <div>
+            <h2 id="panel-title">Pasukan Kucing</h2>
+            <p id="panel-subtitle" class="modal-sub">Kelola pasukan penjaga kastil Anda.</p>
+          </div>
+          <div class="modal-header-right">
+            <span class="modal-gold">Emas: <strong id="modal-gold-val">150</strong></span>
+            <button type="button" id="btn-close-panel" class="btn-icon-close" aria-label="Tutup jendela">✕</button>
+          </div>
+        </div>
+        <div id="panel-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Roguelite Level-Up / Boss Loot Selection Modal -->
+    <div id="reward-backdrop" class="modal-backdrop reward-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reward-title">
+      <div class="modal-sheet reward-sheet" id="reward-sheet">
+        <div class="reward-burst-header">
+          <span class="reward-kicker" id="reward-kicker">NAIK LEVEL</span>
+          <h2 id="reward-title">Pilih Berkah Pertempuran</h2>
+          <p id="reward-subtitle" class="modal-sub">Klik langsung kartu berkah untuk memperkuat pasukan kucing Anda.</p>
+        </div>
+        <div id="reward-cards" class="reward-grid"></div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-sheet compact-sheet settings-sheet">
+        <div class="modal-header">
+          <div>
+            <h2 id="settings-title">Pengaturan Kerajaan</h2>
+            <p class="modal-sub">Seluruh preferensi audio dan grafis tersimpan otomatis.</p>
+          </div>
+          <button type="button" id="btn-close-settings" class="btn-icon-close" aria-label="Tutup pengaturan">✕</button>
+        </div>
+        <div class="settings-body">
+          <div class="setting-row">
+            <label for="slider-master">Volume Utama <strong id="val-master">80%</strong></label>
+            <input type="range" id="slider-master" min="0" max="100" value="80" />
+          </div>
+          <div class="setting-row">
+            <label for="slider-music">Volume Musik &amp; Suasana <strong id="val-music">55%</strong></label>
+            <input type="range" id="slider-music" min="0" max="100" value="55" />
+          </div>
+          <div class="setting-row">
+            <label for="slider-sfx">Volume Efek Suara <strong id="val-sfx">85%</strong></label>
+            <input type="range" id="slider-sfx" min="0" max="100" value="85" />
+          </div>
+          <div class="setting-toggles">
+            <button type="button" id="btn-set-music-toggle" class="btn-secondary">Musik: Aktif</button>
+            <button type="button" id="btn-set-sfx-toggle" class="btn-secondary">Efek Suara: Aktif</button>
+          </div>
+          <div class="setting-toggles">
+            <button type="button" id="btn-set-quality" class="btn-secondary">Kualitas Grafis: Tinggi</button>
+          </div>
+        </div>
+        <div class="modal-actions settings-footer">
+          <button type="button" id="btn-done-settings" class="btn-primary">Simpan &amp; Tutup</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Credits Modal -->
+    <div id="credits-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="credits-title">
+      <div class="modal-sheet compact-sheet">
+        <span class="reward-kicker">KERAJAAN KUCING 3D</span>
+        <h2 id="credits-title">Tentang Benteng Kucing</h2>
+        <p class="modal-sub">Game pertahanan kastil fantasi 3D dengan 5 musim kerajaan, 50 level progresif, 10 bos unik, sistem 6 skill roguelite, dan audio prosedural Three.js.</p>
+        <div class="pause-stats">
+          <div class="stat-chip"><span>Mesin Grafis</span><strong>Three.js 0.188</strong></div>
+          <div class="stat-chip"><span>Progres Musiman</span><strong>5 Musim · 50 Lv</strong></div>
+          <div class="stat-chip"><span>Bos Unik</span><strong>5 Tengah + 5 Utama</strong></div>
+          <div class="stat-chip"><span>Sistem Audio</span><strong>Web Audio 3D</strong></div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="btn-close-credits" class="btn-primary">Tutup</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div id="pause-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="modal-sheet compact-sheet">
+        <h2 id="pause-title">Permainan Dijeda</h2>
+        <p class="modal-sub">Pasukan kucing sedang beristirahat sejenak di atas benteng.</p>
+        <div class="pause-stats" id="pause-stats"></div>
+        <div class="modal-actions">
+          <button type="button" id="btn-resume" class="btn-primary">Lanjutkan</button>
+          <button type="button" id="btn-restart-pause" class="btn-secondary">Ulangi</button>
+        </div>
+        <div class="modal-actions modal-actions-secondary">
+          <button type="button" id="btn-pause-levels" class="btn-ghost-sm">Peta Level</button>
+          <button type="button" id="btn-pause-menu" class="btn-ghost-sm">Menu Utama</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory Modal -->
+    <div id="victory-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+      <div class="modal-sheet compact-sheet victory-sheet">
+        <span class="reward-kicker victory-kicker" id="victory-kicker">LEVEL 1 SELESAI</span>
+        <h2 id="victory-title">Kemenangan Benteng Kucing!</h2>
+        <p id="victory-sub" class="modal-sub">Seluruh 30 gelombang berhasil dipatahkan.</p>
+        <div id="victory-unlock-banner" class="victory-unlock-banner hidden">Level Baru Terbuka!</div>
+        <div class="gameover-stats" id="victory-stats"></div>
+        <div class="modal-actions">
+          <button type="button" id="btn-next-level" class="btn-primary">Lanjut ke Level 2</button>
+          <button type="button" id="btn-replay-level" class="btn-secondary">Ulangi Level</button>
+        </div>
+        <div class="modal-actions modal-actions-secondary">
+          <button type="button" id="btn-victory-levels" class="btn-ghost-sm">Peta Level</button>
+          <button type="button" id="btn-victory-menu" class="btn-ghost-sm">Menu Utama</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Defeat / Game Over Modal -->
+    <div id="gameover-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+      <div class="modal-sheet compact-sheet defeat-sheet">
+        <span class="reward-kicker defeat-kicker">KASTIL RUNTUH</span>
+        <h2 id="gameover-title">Benteng Kucing Jatuh</h2>
+        <p class="modal-sub">Pasukan kucing telah berjuang gagah berani mempertahankan kerajaan.</p>
+        <div class="gameover-stats" id="gameover-stats"></div>
+        <div class="modal-actions">
+          <button type="button" id="btn-restart-gameover" class="btn-primary">Pertahankan Kastil Lagi</button>
+        </div>
+        <div class="modal-actions modal-actions-secondary">
+          <button type="button" id="btn-gameover-levels" class="btn-ghost-sm">Peta Level</button>
+          <button type="button" id="btn-gameover-menu" class="btn-ghost-sm">Menu Utama</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subtle FPS / Perf Monitor (toggled with F3) -->
+    <div id="perf-overlay" class="perf-overlay hidden" aria-hidden="true"></div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

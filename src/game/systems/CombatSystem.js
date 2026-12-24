@@ -1,0 +1,1119 @@
+import * as THREE from 'three';
+import { CAT_CLASSES } from '../data/gameData.js';
+import { createCatModel } from '../models/EntityModels.js';
+
+// Automatic Cat Combat System, Pooled Projectiles, Archer Evolution, Synergies, and Active Abilities.
+
+export class CombatSystem {
+  constructor(scene, spatialGrid, vfx, audio) {
+    this.scene = scene;
+    this.spatialGrid = spatialGrid;
+    this.vfx = vfx;
+    this.audio = audio;
+
+    this.cats = [];
+    this.projectiles = [];
+    this._queryBuf = [];
+    this._shotCounter = 0;
+
+    this._initProjectilePool();
+  }
+
+  _initProjectilePool() {
+    const arrowGeo = new THREE.CylinderGeometry(0.045, 0.045, 1.05, 6);
+    arrowGeo.rotateX(Math.PI / 2);
+    const tipGeo = new THREE.ConeGeometry(0.11, 0.28, 5);
+    tipGeo.rotateX(Math.PI / 2);
+    tipGeo.translate(0, 0, 0.56);
+    const arrowTrailGeo = new THREE.ConeGeometry(0.14, 1.85, 5, 1, true);
+    arrowTrailGeo.rotateX(-Math.PI / 2);
+    arrowTrailGeo.translate(0, 0, -1.22);
+
+    // Creative Arcane Rune-Star Comet geometry for Mage Cat & Shadow Crystal for Enemy Mages
+    const starShardGeo = new THREE.OctahedronGeometry(0.24, 0);
+    starShardGeo.scale(1.0, 1.0, 2.1);
+    const starCrossGeo = new THREE.OctahedronGeometry(0.2, 0);
+    starCrossGeo.scale(2.0, 0.55, 0.55);
+    const haloGeo = new THREE.TorusGeometry(0.42, 0.042, 6, 16);
+    const innerRingGeo = new THREE.TorusGeometry(0.28, 0.032, 6, 12);
+    const tailGeo = new THREE.ConeGeometry(0.24, 1.35, 6);
+    tailGeo.rotateX(-Math.PI / 2);
+    tailGeo.translate(0, 0, -0.78);
+
+    const cannonGeo = new THREE.SphereGeometry(0.32, 10, 8);
+    const meteorGeo = new THREE.DodecahedronGeometry(1.05, 0);
+
+    this.projGeo = { arrowGeo, tipGeo, starShardGeo, starCrossGeo, haloGeo, innerRingGeo, tailGeo, cannonGeo, meteorGeo };
+
+    this.poolSize = 180;
+    for (let i = 0; i < this.poolSize; i++) {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({ color: 0xffe69c, toneMapped: false });
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x9cf4ff, transparent: true, opacity: 0.9, toneMapped: false });
+      const tailMat = new THREE.MeshBasicMaterial({ color: 0x5be8ff, transparent: true, opacity: 0.52, depthWrite: false, toneMapped: false });
+
+      const shaft = new THREE.Mesh(arrowGeo, mat);
+      const tip = new THREE.Mesh(tipGeo, mat);
+      const arrowTrail = new THREE.Mesh(arrowTrailGeo, tailMat);
+
+      // Multi-part arcane rune star spell (core crystal + cross blades + 2 counter-rotating rings + comet tail)
+      const spellGroup = new THREE.Group();
+      const spellCore = new THREE.Mesh(starShardGeo, mat);
+      const spellCross = new THREE.Mesh(starCrossGeo, mat);
+      const spellRingOuter = new THREE.Mesh(haloGeo, ringMat);
+      const spellRingInner = new THREE.Mesh(innerRingGeo, ringMat);
+      spellRingInner.rotation.x = Math.PI / 2;
+      const spellTail = new THREE.Mesh(tailGeo, tailMat);
+      spellGroup.add(spellCore, spellCross, spellRingOuter, spellRingInner, spellTail);
+
+      const cannon = new THREE.Mesh(cannonGeo, new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.4, metalness: 0.85 }));
+      const meteor = new THREE.Mesh(meteorGeo, new THREE.MeshBasicMaterial({ color: 0xff6e24, toneMapped: false }));
+      group.add(shaft, tip, arrowTrail, spellGroup, cannon, meteor);
+      group.visible = false;
+      this.scene.add(group);
+
+      this.projectiles.push({
+        active: false,
+        group,
+        mat,
+        ringMat,
+        tailMat,
+        shaft,
+        tip,
+        arrowTrail,
+        spellGroup,
+        spellCore,
+        spellCross,
+        spellRingOuter,
+        spellRingInner,
+        cannon,
+        meteor,
+        kind: 'arrow',
+        x: 0, y: 0, z: 0,
+        vx: 0, vy: 0, vz: 0,
+        speed: 24,
+        damage: 15,
+        isCrit: false,
+        pierceLeft: 0,
+        ricochetLeft: 0,
+        homing: 0,
+        isFire: false,
+        isLightning: false,
+        isIce: false,
+        isExplosive: false,
+        isMagic: false,
+        splashRadius: 0,
+        life: 0,
+        hitSet: new Set(),
+        target: null,
+        fromEnemy: false,
+      });
+    }
+    this._projCursor = 0;
+  }
+
+  syncCatRoster(catCounts, catLevels) {
+    // Ensure scene matches exact counts of each cat class on their designated castle slots
+    for (const classId of Object.keys(CAT_CLASSES)) {
+      const def = CAT_CLASSES[classId];
+      const desired = Math.min(def.maxCount, catCounts[classId] || 0);
+      const existing = this.cats.filter((c) => c.classId === classId);
+
+      for (let i = existing.length; i < desired; i++) {
+        const slot = def.slots[i];
+        const model = createCatModel(classId);
+        model.root.position.set(slot.x, slot.y, slot.z);
+        model.root.scale.setScalar(1.42);
+        this.scene.add(model.root);
+        this.cats.push({
+          classId,
+          def,
+          slotIndex: i,
+          homeX: slot.x,
+          homeY: slot.y,
+          homeZ: slot.z,
+          x: slot.x,
+          y: slot.y,
+          z: slot.z,
+          vx: 0,
+          vz: 0,
+          aiState: 'idle', // 'idle' | 'chase' | 'engage' | 'return'
+          targetEnemy: null,
+          walkPhase: i * 1.4,
+          isMoving: false,
+          dustTimer: 0,
+          model,
+          cooldown: Math.random() * 0.35,
+          attackAnim: 0,
+          aimYaw: 0,
+        });
+        this.vfx.spawnRing(slot.x, slot.y + 0.1, slot.z, 0xffd15c, 1.8, 0.4, 1.5);
+      }
+    }
+
+    // Update visual evolution aura (Archer Lv 3+ glows golden, other classes Lv 3+ too!)
+    for (let i = 0; i < this.cats.length; i++) {
+      const c = this.cats[i];
+      const lv = catLevels[c.classId] || 1;
+      c.model.evoRing.visible = lv >= 3;
+      if (lv >= 5) {
+        c.model.evoRing.scale.setScalar(1.25);
+      } else {
+        c.model.evoRing.scale.setScalar(1.0);
+      }
+    }
+  }
+
+  _acquireProjectile() {
+    for (let n = 0; n < this.poolSize; n++) {
+      const idx = (this._projCursor + n) % this.poolSize;
+      if (!this.projectiles[idx].active) {
+        this._projCursor = (idx + 1) % this.poolSize;
+        return this.projectiles[idx];
+      }
+    }
+    const p = this.projectiles[this._projCursor];
+    this._projCursor = (this._projCursor + 1) % this.poolSize;
+    return p;
+  }
+
+  spawnProjectile(opts) {
+    const p = this._acquireProjectile();
+    p.active = true;
+    p.kind = opts.kind || 'arrow';
+    p.x = opts.x;
+    p.y = opts.y;
+    p.z = opts.z;
+    p.vx = opts.vx;
+    p.vy = opts.vy || 0;
+    p.vz = opts.vz;
+    p.speed = Math.hypot(opts.vx, opts.vz) || 20;
+    p.damage = opts.damage || 15;
+    p.isCrit = !!opts.isCrit;
+    p.pierceLeft = opts.pierceLeft || 0;
+    p.ricochetLeft = opts.ricochetLeft || 0;
+    p.homing = opts.homing || 0;
+    p.isFire = !!opts.isFire;
+    p.isLightning = !!opts.isLightning;
+    p.isIce = !!opts.isIce;
+    p.isExplosive = !!opts.isExplosive;
+    p.isMagic = !!opts.isMagic;
+    p.splashRadius = opts.splashRadius || 0;
+    p.life = opts.life || 2.6;
+    p.hitSet.clear();
+    p.target = opts.target || null;
+    p.fromEnemy = !!opts.fromEnemy;
+
+    // Configure visible mesh variant + HDR emissive color matching upgrade/element/ranged profile!
+    p.shaft.visible = p.kind === 'arrow' || p.kind === 'enemyArrow';
+    p.tip.visible = p.kind === 'arrow' || p.kind === 'enemyArrow';
+    p.arrowTrail.visible = p.kind === 'arrow' || p.kind === 'enemyArrow';
+    p.spellGroup.visible =
+      p.kind === 'mageOrb' ||
+      p.kind === 'enemyOrb' ||
+      p.kind === 'enemySpore' ||
+      p.kind === 'enemyEmber' ||
+      p.kind === 'enemyFrost';
+    p.cannon.visible = p.kind === 'cannonball' || p.kind === 'enemyStone';
+    p.meteor.visible = p.kind === 'meteor';
+
+    let hex = 0xfce69c;
+    let ringHex = 0xffe08c;
+    let hdr = 1.25;
+    if (p.fromEnemy) {
+      if (p.kind === 'enemySpore') {
+        hex = 0x82ff47;
+        ringHex = 0xb94cff;
+        hdr = 1.55;
+      } else if (p.kind === 'enemyEmber') {
+        hex = 0xff7b29;
+        ringHex = 0xffd24c;
+        hdr = 1.75;
+      } else if (p.kind === 'enemyFrost') {
+        hex = 0xa8f7ff;
+        ringHex = 0x45c8ff;
+        hdr = 1.68;
+      } else if (p.kind === 'enemyArrow') {
+        hex = 0x9cf06b;
+        ringHex = 0xffe07d;
+        hdr = 1.5;
+      } else if (p.kind === 'enemyStone') {
+        hex = 0xd9c29c;
+        ringHex = 0xffcf5c;
+        hdr = 1.1;
+      } else {
+        hex = 0xb94cff;
+        ringHex = 0xff4c9b;
+        hdr = 1.65;
+      }
+    } else if (p.kind === 'mageOrb') {
+      if (p.isFire) {
+        hex = 0xff9a38;
+        ringHex = 0xff4f24;
+      } else if (p.isIce) {
+        hex = 0xb8fbff;
+        ringHex = 0x45c8ff;
+      } else {
+        hex = 0x7ef6ff;
+        ringHex = 0xc978ff;
+      }
+      hdr = 1.7;
+    } else if (p.isFire && p.isLightning) {
+      hex = 0xffc842;
+      ringHex = 0x70ecff;
+      hdr = 1.85;
+    } else if (p.isFire) {
+      hex = 0xff6924;
+      ringHex = 0xff9933;
+      hdr = 1.75;
+    } else if (p.isLightning) {
+      hex = 0x70ecff;
+      ringHex = 0x70ecff;
+      hdr = 1.8;
+    } else if (p.isIce) {
+      hex = 0x8af6ff;
+      ringHex = 0x62dcff;
+      hdr = 1.6;
+    } else if (p.isExplosive) {
+      hex = 0xff9238;
+      ringHex = 0xff6a24;
+      hdr = 1.6;
+    } else if (p.isCrit) {
+      hex = 0xffe45c;
+      ringHex = 0xffd24c;
+      hdr = 1.65;
+    }
+
+    p.mat.color.setHex(hex).multiplyScalar(hdr);
+    p.ringMat.color.setHex(ringHex).multiplyScalar(hdr * 0.9);
+    p.tailMat.color.setHex(ringHex).multiplyScalar(hdr * 0.75);
+    p.group.position.set(p.x, p.y, p.z);
+    p.group.rotation.set(0, Math.atan2(p.vx, p.vz), 0);
+    p.group.visible = true;
+    return p;
+  }
+
+  spawnEnemyOrb(enemy, spreadCount = 1) {
+    const tx = 0;
+    const tz = 10.8;
+    const dx = tx - enemy.x;
+    const dz = tz - enemy.z;
+    const baseAngle = Math.atan2(dx, dz);
+    const profile = enemy.def.rangedProfile || 'arcane';
+    const projKind =
+      profile === 'stone'
+        ? 'enemyStone'
+        : profile === 'spore'
+          ? 'enemySpore'
+          : profile === 'ember'
+            ? 'enemyEmber'
+            : profile === 'frost'
+              ? 'enemyFrost'
+              : profile === 'arrow'
+                ? 'enemyArrow'
+                : 'enemyOrb';
+    const spd = enemy.isBoss ? 13.0 : profile === 'stone' ? 14.2 : profile === 'spore' ? 9.8 : 11.8;
+    const step = 0.22;
+    const dist = Math.hypot(dx, dz) || 1;
+    const flightTime = Math.max(0.35, dist / spd);
+    const arcVy = profile === 'stone' || profile === 'spore' ? 0.5 * 11 * flightTime : 0;
+
+    for (let i = 0; i < spreadCount; i++) {
+      const ang = baseAngle + (i - (spreadCount - 1) / 2) * step;
+      this.spawnProjectile({
+        kind: projKind,
+        fromEnemy: true,
+        x: enemy.x,
+        y: enemy.y + (enemy.isBoss ? 1.8 : 1.25),
+        z: enemy.z,
+        vx: Math.sin(ang) * spd,
+        vy: arcVy,
+        vz: Math.cos(ang) * spd,
+        damage: Math.round(enemy.damage * (spreadCount > 1 ? 0.55 : 1)),
+        life: 3.0,
+      });
+    }
+    const muzzleCol = profile === 'spore' ? 0x82ff47 : profile === 'ember' ? 0xff7b29 : profile === 'stone' ? 0xe6c89c : 0xc47dff;
+    this.vfx.burst(enemy.x, enemy.y + 1.2, enemy.z, muzzleCol, 5, 3.2, 0.65, 1.5, 1.2);
+  }
+
+  // Trigger Active Special Abilities
+  castAbility(abilityId, game) {
+    const enemies = game.enemySystem.active;
+    if (abilityId === 'arrowRain') {
+      // Find densest enemy cluster or center arena
+      let cx = 0;
+      let cz = -4;
+      if (enemies.length > 0) {
+        const pick = enemies[Math.floor(enemies.length * 0.4)];
+        cx = pick.x;
+        cz = pick.z;
+      }
+      const baseDmg = Math.round(28 * game.state.globalDamageMult * (1 + game.state.catLevels.archer * 0.22));
+      for (let i = 0; i < 28; i++) {
+        const ox = cx + (Math.random() - 0.5) * 10;
+        const oz = cz + (Math.random() - 0.5) * 10;
+        this.spawnProjectile({
+          kind: 'arrow',
+          x: ox + (Math.random() - 0.5) * 2,
+          y: 12 + Math.random() * 8,
+          z: oz - 3,
+          vx: (Math.random() - 0.5) * 1.2,
+          vy: -26,
+          vz: 5,
+          damage: baseDmg,
+          isFire: game.state.skills.fireArrows > 0,
+          isIce: game.state.skills.iceArrows > 0,
+          isLightning: game.state.skills.lightningArrows > 0,
+          isExplosive: true,
+          splashRadius: 2.2,
+          life: 1.3,
+        });
+      }
+      this.vfx.spawnRing(cx, 0.14, cz, 0xffd15c, 6.0, 0.55, 1.5);
+      this.audio.play('arrow');
+    } else if (abilityId === 'fireMeteor') {
+      let target = game.enemySystem.activeBoss || enemies[0];
+      const tx = target ? target.x : 0;
+      const tz = target ? target.z : -4;
+      const dmg = Math.round(180 * game.state.globalDamageMult * (1 + game.state.wave * 0.18));
+      this.spawnProjectile({
+        kind: 'meteor',
+        x: tx - 4,
+        y: 19,
+        z: tz - 5,
+        vx: 6.5,
+        vy: -31,
+        vz: 8.2,
+        damage: dmg,
+        isFire: true,
+        isExplosive: true,
+        splashRadius: 6.2,
+        life: 1.2,
+      });
+      this.audio.play('boss');
+    } else if (abilityId === 'lionRoar') {
+      game.state.roarBuffTimer = 8.0;
+      game.healCastle(120);
+      this.vfx.spawnRing(0, 0.25, 11.5, 0xffcf4a, 14, 0.65, 1.8);
+      this.vfx.burst(0, 2.5, 12.0, 0xffe478, 22, 8.5, 1.2, 1.7);
+      this.audio.play('levelup');
+    }
+  }
+
+  _triggerChainLightning(originEnemy, baseDamage, maxJumps, game, onDamageEnemy) {
+    const visited = new Set([originEnemy]);
+    let cur = originEnemy;
+    for (let j = 0; j < maxJumps; j++) {
+      const next = this.spatialGrid.findNearest(cur.x, cur.z, 7.5, (e) => !visited.has(e));
+      if (!next) break;
+      visited.add(next);
+      this.vfx.spawnLightning(cur.x, cur.y + 0.9, cur.z, next.x, next.y + 0.9, next.z, 0x70ecff);
+      onDamageEnemy(next, Math.round(baseDamage * 0.72), {
+        isMagic: true,
+        isLightning: true,
+        color: 0x70ecff,
+      });
+      cur = next;
+    }
+    this.audio.play('lightning');
+  }
+
+  update(dt, elapsed, game, onDamageEnemy, onCastleProjectileHit) {
+    const st = game.state;
+    const sk = st.skills;
+    const syn = game.activeSynergies;
+    const hasRelic = (eff) => st.relics.some((r) => r.effect === eff);
+
+    // Meaningful 6-level skill scaling applied directly to CombatSystem
+    const atkSpdTable = [0, 0.15, 0.30, 0.45, 0.62, 0.80, 1.0];
+    const critChanceTable = [0, 0.09, 0.17, 0.25, 0.33, 0.41, 0.50];
+    const critMultTable = [0, 0.22, 0.42, 0.65, 0.90, 1.15, 1.45];
+    const auraDmgTable = [0, 0.10, 0.20, 0.30, 0.40, 0.52, 0.68];
+
+    const speedMult =
+      st.globalSpeedMult *
+      (1 + (atkSpdTable[sk.attackSpeed] || 0)) *
+      (st.roarBuffTimer > 0 ? 1.65 : 1.0);
+    const critChance = Math.min(
+      0.85,
+      0.08 +
+        (critChanceTable[sk.critMastery] || 0) +
+        (sk.lightningArrows >= 3 ? 0.1 : 0) +
+        (hasRelic('windQuiver') ? 0.1 : 0)
+    );
+    const critMult = 1.75 + (critMultTable[sk.critMastery] || 0);
+    const auraDmgMult = 1 + (auraDmgTable[sk.fortressAura] || 0);
+    const projSpeedBonus =
+      (syn.has('pierce_speed') ? 1.4 : 1.0) *
+      (sk.attackSpeed >= 3 ? 1.15 : 1.0) *
+      (sk.multishot >= 4 ? 1.15 : 1.0) *
+      (sk.piercing >= 2 ? 1.15 : 1.0) *
+      (sk.homing >= 2 ? 1.12 : 1.0) *
+      (hasRelic('windQuiver') ? 1.25 : 1.0);
+
+    // 1. Update all Cat Defenders (idle, Knight Cat walking/chasing AI, target acquisition, firing, animations)
+    for (let i = 0; i < this.cats.length; i++) {
+      const cat = this.cats[i];
+      const lv = st.catLevels[cat.classId] || 1;
+
+      cat.model.tailPivot.rotation.z = Math.sin(elapsed * 5.2 + i * 1.7) * 0.35;
+      if (cat.model.crystalMesh) {
+        cat.model.crystalMesh.rotation.y = elapsed * 2.5;
+        cat.model.crystalMesh.position.y = 1.02 + Math.sin(elapsed * 4) * 0.07;
+      }
+      if (cat.model.evoRing.visible) {
+        cat.model.evoRing.rotation.z = elapsed * 1.5;
+      }
+
+      if (cat.attackAnim > 0) {
+        cat.attackAnim = Math.max(0, cat.attackAnim - dt * 4.5);
+        const kick = Math.sin(cat.attackAnim * Math.PI);
+        if (cat.classId === 'knight') {
+          cat.model.weaponPivot.rotation.x = -kick * 1.65;
+          cat.model.weaponPivot.rotation.y = -kick * 1.1;
+        } else if (cat.classId === 'cannon' && cat.model.cannonBarrel) {
+          cat.model.cannonBarrel.position.z = kick * 0.34;
+        } else {
+          cat.model.weaponPivot.position.z = -0.2 + kick * 0.16;
+          cat.model.headGroup.rotation.x = -kick * 0.14;
+        }
+      }
+
+      cat.cooldown -= dt * speedMult;
+
+      // Zero-Jitter Bridge-Aware Knight Cat State Machine ('idle' | 'chase' | 'engage' | 'return')
+      // Supports full 2-way Drawbridge Corridor Navigation (meadow <-> bridge <-> castle gate),
+      // sticky targeting, hysteresis deadband, alternate flank lane under dense crowds, and zero moat traps!
+      if (cat.classId === 'knight') {
+        const BRIDGE_ENTRY_Z = 6.25;
+        const BRIDGE_MAX_Z = 9.75;
+        const BRIDGE_HALF_W = 1.44;
+        const aggroRange = cat.def.baseRange + (lv - 1) * 1.0;
+        const maxSpeed = (6.5 + (lv - 1) * 0.34) * (st.roarBuffTimer > 0 ? 1.22 : 1.0);
+        const laneOffset = cat.slotIndex === 1 ? -0.95 : cat.slotIndex === 2 ? 0.95 : 0;
+
+        // Validate sticky target (prioritize enemies crossing the bridge or close to gate!)
+        let target = cat.targetEnemy;
+        if (
+          !target ||
+          !target.active ||
+          target.flying ||
+          target.z < -12.5 ||
+          Math.hypot(target.x - cat.homeX, target.z - cat.homeZ) > aggroRange + 6.0
+        ) {
+          target =
+            this.spatialGrid.findNearest(cat.x, cat.z, aggroRange, (e) => !e.flying && e.z > -11.5) ||
+            this.spatialGrid.findNearest(0, 7.6, aggroRange + 3.0, (e) => !e.flying && e.z > -11.5);
+          cat.targetEnemy = target;
+        }
+
+        let desiredVx = 0;
+        let desiredVz = 0;
+        let desiredYaw = cat.aimYaw;
+        const onBridge = cat.z > BRIDGE_ENTRY_Z;
+
+        // Helper: 2-way bridge corridor waypoint so Knights never slam into moat banks or rails
+        const computeCorridorWaypoint = (destX, destZ) => {
+          const destOnBridge = destZ > BRIDGE_ENTRY_Z;
+          if (!onBridge && destOnBridge) {
+            if (Math.abs(cat.x) > BRIDGE_HALF_W - 0.14) {
+              return { x: Math.max(-1.05, Math.min(1.05, laneOffset * 0.8)), z: BRIDGE_ENTRY_Z - 0.3 };
+            }
+            return {
+              x: Math.max(-BRIDGE_HALF_W + 0.08, Math.min(BRIDGE_HALF_W - 0.08, destX)),
+              z: Math.min(BRIDGE_MAX_Z, destZ),
+            };
+          }
+          if (onBridge && !destOnBridge) {
+            if (Math.abs(destX) > BRIDGE_HALF_W) {
+              return { x: Math.max(-1.05, Math.min(1.05, cat.x)), z: BRIDGE_ENTRY_Z - 0.45 };
+            }
+            return { x: destX, z: destZ };
+          }
+          if (onBridge && destOnBridge) {
+            return {
+              x: Math.max(-BRIDGE_HALF_W + 0.08, Math.min(BRIDGE_HALF_W - 0.08, destX)),
+              z: Math.min(BRIDGE_MAX_Z, destZ),
+            };
+          }
+          return { x: destX, z: destZ };
+        };
+
+        if (target) {
+          const dx = target.x - cat.x;
+          const dz = target.z - cat.z;
+          const dist = Math.hypot(dx, dz) || 0.001;
+          const idealRange = 2.15 + target.radius * 0.58;
+          const resumeChaseRange = idealRange + 0.9; // Hysteresis deadband prevents oscillation
+          const minSep = 1.2 + target.radius * 0.62;
+
+          desiredYaw = Math.atan2(-dx, -dz);
+
+          if (cat.aiState === 'engage') {
+            if (dist > resumeChaseRange) cat.aiState = 'chase';
+          } else {
+            cat.aiState = dist <= idealRange ? 'engage' : 'chase';
+          }
+
+          if (cat.aiState === 'chase') {
+            // If bridge is crowded by another engaged Knight, steer to an alternate valid flank spot
+            let goalX = target.x;
+            let goalZ = target.z;
+            if (target.z > BRIDGE_ENTRY_Z - 0.4) {
+              let bridgePeers = 0;
+              for (let j = 0; j < this.cats.length; j++) {
+                const other = this.cats[j];
+                if (other !== cat && other.classId === 'knight' && other.z > BRIDGE_ENTRY_Z - 0.3 && other.aiState === 'engage') {
+                  bridgePeers++;
+                }
+              }
+              if (bridgePeers >= 2 && cat.z <= BRIDGE_ENTRY_Z + 0.2) {
+                // Hold the bridge mouth flank rather than deadlocking behind 2 knights
+                goalX = laneOffset * 1.15;
+                goalZ = BRIDGE_ENTRY_Z - 0.45;
+              } else {
+                goalX = Math.max(-BRIDGE_HALF_W + 0.12, Math.min(BRIDGE_HALF_W - 0.12, target.x + laneOffset * 0.42));
+                goalZ = Math.min(BRIDGE_MAX_Z, target.z);
+              }
+            }
+
+            const wp = computeCorridorWaypoint(goalX, goalZ);
+            const wx = wp.x - cat.x;
+            const wz = wp.z - cat.z;
+            const wDist = Math.hypot(wx, wz) || 0.001;
+            const slowFactor = Math.min(1, Math.max(0.38, (dist - idealRange * 0.65) / 2.2));
+            let dirX = wx / wDist;
+            let dirZ = wz / wDist;
+
+            // Gentle separation from fellow Knights (damped laterally on bridge so never pushed off rails!)
+            for (let j = 0; j < this.cats.length; j++) {
+              const other = this.cats[j];
+              if (other === cat || other.classId !== 'knight') continue;
+              const ox = cat.x - other.x;
+              const oz = cat.z - other.z;
+              const od = Math.hypot(ox, oz);
+              const sepR = onBridge ? 1.35 : 1.85;
+              if (od > 0.01 && od < sepR) {
+                const push = (sepR - od) / sepR;
+                dirX += (ox / od) * push * (onBridge ? 0.42 : 0.85);
+                dirZ += (oz / od) * push * (onBridge ? 0.55 : 0.85);
+              }
+            }
+            // Obstacle avoidance only on the open meadow (bridge is obstacle-free!)
+            if (!onBridge) {
+              const obs = game.env.obstacles;
+              for (let o = 0; o < obs.length; o++) {
+                const ob = obs[o];
+                const ox = cat.x - ob.x;
+                const oz = cat.z - ob.z;
+                const od = Math.hypot(ox, oz);
+                const avoidR = ob.radius + 0.85;
+                if (od > 0.01 && od < avoidR) {
+                  const push = (avoidR - od) / avoidR;
+                  dirX += (ox / od) * push * 1.4;
+                  dirZ += (oz / od) * push * 1.4;
+                }
+              }
+            }
+            const mLen = Math.hypot(dirX, dirZ) || 1;
+            desiredVx = (dirX / mLen) * maxSpeed * slowFactor;
+            desiredVz = (dirZ / mLen) * maxSpeed * slowFactor;
+          } else if (cat.aiState === 'engage') {
+            // Plant feet in combat stance; only apply gentle backstep if enemy physically overlaps minSep
+            if (dist < minSep) {
+              const pushFrac = Math.min(1, (minSep - dist) / 0.75);
+              desiredVx = -(dx / dist) * (maxSpeed * (onBridge ? 0.16 : 0.34) * pushFrac);
+              desiredVz = -(dz / dist) * (maxSpeed * 0.34 * pushFrac);
+            }
+          }
+        } else {
+          const wp = computeCorridorWaypoint(cat.homeX, cat.homeZ);
+          const hx = wp.x - cat.x;
+          const hz = wp.z - cat.z;
+          const hDist = Math.hypot(hx, hz);
+          if (hDist > 0.32) {
+            cat.aiState = 'return';
+            const slowHome = Math.min(1, hDist / 1.8);
+            desiredVx = (hx / hDist) * 4.8 * slowHome;
+            desiredVz = (hz / hDist) * 4.8 * slowHome;
+            desiredYaw = Math.atan2(-hx, -hz);
+          } else {
+            cat.aiState = 'idle';
+            desiredYaw = 0;
+          }
+        }
+
+        // Smooth acceleration & damping eliminates sudden velocity flips and micro-jitter
+        const accelLambda = cat.aiState === 'engage' ? 14 : 9.5;
+        cat.vx = THREE.MathUtils.damp(cat.vx, desiredVx, accelLambda, dt);
+        cat.vz = THREE.MathUtils.damp(cat.vz, desiredVz, accelLambda, dt);
+        if (Math.hypot(cat.vx, cat.vz) < 0.08 && Math.hypot(desiredVx, desiredVz) < 0.08) {
+          cat.vx = 0;
+          cat.vz = 0;
+        }
+
+        let nextX = Math.max(-15.5, Math.min(15.5, cat.x + cat.vx * dt));
+        let nextZ = Math.max(-10.5, Math.min(BRIDGE_MAX_Z, cat.z + cat.vz * dt));
+
+        // Safe Bridge & Moat Guardrail: Knights walk freely across the drawbridge corridor (z in 6.25..9.75),
+        // and slide cleanly toward the bridge mouth if approaching the moat bank from the sides!
+        if (nextZ > BRIDGE_ENTRY_Z) {
+          if (Math.abs(nextX) > BRIDGE_HALF_W + 0.18 && !onBridge) {
+            nextZ = BRIDGE_ENTRY_Z;
+            nextX -= Math.sign(nextX) * Math.min(Math.abs(nextX), maxSpeed * 0.48 * dt);
+          } else {
+            nextX = Math.max(-BRIDGE_HALF_W, Math.min(BRIDGE_HALF_W, nextX));
+          }
+        }
+
+        cat.x = nextX;
+        cat.z = nextZ;
+        cat.model.root.position.set(cat.x, cat.y, cat.z);
+
+        // Smooth angular turn toward target or travel heading
+        let yawDiff = desiredYaw - cat.aimYaw;
+        while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+        while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+        cat.aimYaw += yawDiff * Math.min(1, dt * 10);
+        cat.model.root.rotation.y = cat.aimYaw;
+
+        const curSpeed = Math.hypot(cat.vx, cat.vz);
+        cat.isMoving = curSpeed > 0.55 && (cat.aiState === 'chase' || cat.aiState === 'return');
+
+        if (cat.isMoving) {
+          cat.walkPhase += dt * (9.5 + curSpeed * 0.7);
+          const stride = Math.sin(cat.walkPhase);
+          cat.model.rig.position.y = Math.abs(stride) * 0.13;
+          cat.model.rig.rotation.x = THREE.MathUtils.damp(cat.model.rig.rotation.x, -0.09, 10, dt);
+          cat.model.rig.rotation.z = stride * 0.05;
+          if (cat.model.feet && cat.model.feet.length === 2) {
+            cat.model.feet[0].position.z = 0.08 + stride * 0.21;
+            cat.model.feet[0].position.y = 0.13 + Math.max(0, stride) * 0.07;
+            cat.model.feet[1].position.z = 0.08 - stride * 0.21;
+            cat.model.feet[1].position.y = 0.13 + Math.max(0, -stride) * 0.07;
+          }
+          if (cat.model.capeMesh) {
+            cat.model.capeMesh.rotation.x = 0.34 + Math.abs(stride) * 0.18;
+          }
+          cat.dustTimer -= dt;
+          if (cat.dustTimer <= 0) {
+            cat.dustTimer = 0.26;
+            this.vfx.burst(cat.x, 0.15, cat.z, 0xd9cfa8, 2, 1.6, 0.42, 0.85, 1.5);
+          }
+        } else {
+          cat.model.rig.position.y = Math.sin(elapsed * 3.4 + i) * 0.035;
+          cat.model.rig.rotation.x = THREE.MathUtils.damp(cat.model.rig.rotation.x, 0, 10, dt);
+          cat.model.rig.rotation.z = THREE.MathUtils.damp(cat.model.rig.rotation.z, 0, 10, dt);
+          if (cat.model.feet && cat.model.feet.length === 2) {
+            cat.model.feet[0].position.set(-0.18, 0.13, 0.08);
+            cat.model.feet[1].position.set(0.18, 0.13, 0.08);
+          }
+          if (cat.model.capeMesh) {
+            cat.model.capeMesh.rotation.x = 0.18 + Math.sin(elapsed * 4 + i) * 0.05;
+          }
+        }
+
+        // Melee cleave strike when engaged in ideal attack range!
+        if (target && target.active && cat.cooldown <= 0) {
+          const strikeDist = Math.hypot(target.x - cat.x, target.z - cat.z);
+          if (strikeDist <= 2.75 + target.radius * 0.65) {
+            cat.attackAnim = 1.0;
+            const lvDmgScale = 1 + (lv - 1) * 0.32;
+            const baseDmg = cat.def.baseDamage * lvDmgScale * st.globalDamageMult * auraDmgMult;
+            const isCrit = Math.random() < critChance;
+            const finalDmg = Math.round(baseDmg * (isCrit ? critMult : 1));
+            cat.cooldown = Math.max(0.24, cat.def.baseCooldown * Math.pow(0.93, lv - 1));
+
+            const anvilMult = hasRelic('heavyAnvil') ? 1.3 : 1;
+            const cleaveRadius = 3.4 + (lv - 1) * 0.24;
+            this.spatialGrid.queryRadius(target.x, target.z, cleaveRadius, this._queryBuf);
+            for (let k = 0; k < this._queryBuf.length; k++) {
+              const e = this._queryBuf[k];
+              if (e.flying) continue;
+              onDamageEnemy(e, Math.round(finalDmg * anvilMult), {
+                isCrit,
+                isFire: sk.fireArrows > 0,
+                isIce: sk.iceArrows > 0,
+                isLightning: sk.lightningArrows > 0,
+                color: 0xffe29c,
+              });
+              // Controlled knockback only when enemy isn't already clamped on bridge entrance
+              if (!e.isBoss && e.z < 6.1) e.z -= 0.45;
+            }
+            const slashCol = sk.fireArrows > 0 ? 0xff7b33 : sk.iceArrows > 0 ? 0x7ef2ff : 0xffe07d;
+            this.vfx.spawnSlashArc(cat.x, 0.52, cat.z, cat.aimYaw, slashCol, cleaveRadius * 0.9, 0.28);
+            this.vfx.burst(target.x, 0.8, target.z, slashCol, 10, 5.5, 1.15, 1.5);
+            this.audio.play('slash');
+          }
+        }
+        continue;
+      }
+
+      // Stationary Tower Defenders (Archer, Mage, Cannon)
+      cat.model.rig.position.y = Math.sin(elapsed * 3.4 + i) * 0.04;
+      if (cat.cooldown > 0) continue;
+
+      const range = cat.def.baseRange + (lv - 1) * 0.9;
+      const target = this.spatialGrid.findNearest(cat.x, cat.z, range);
+      if (!target) continue;
+
+      const dx = target.x - cat.x;
+      const dz = target.z - cat.z;
+      cat.aimYaw = Math.atan2(-dx, -dz);
+      cat.model.root.rotation.y = cat.aimYaw;
+      cat.attackAnim = 1.0;
+
+      const lvDmgScale = 1 + (lv - 1) * 0.32;
+      const baseDmg = cat.def.baseDamage * lvDmgScale * st.globalDamageMult * auraDmgMult;
+      const isCrit = Math.random() < critChance;
+      const finalDmg = Math.round(baseDmg * (isCrit ? critMult : 1));
+      cat.cooldown = Math.max(0.16, cat.def.baseCooldown * Math.pow(0.93, lv - 1));
+
+      if (cat.classId === 'archer') {
+        this._shotCounter++;
+        // ARCHER EVOLUTION (preserved!) + 6-level Multishot Skill
+        let arrowCount = lv >= 5 ? 5 : lv === 4 ? 4 : lv === 3 ? 3 : 1;
+        arrowCount += sk.multishot;
+        const spreadStep = sk.multishot >= 3 ? 0.15 : arrowCount > 3 ? 0.12 : 0.16;
+        const baseAngle = Math.atan2(dx, dz);
+        const spd = 27 * projSpeedBonus;
+        const pierceCount = sk.piercing + (syn.has('pierce_speed') ? 2 : 0);
+
+        const fireDmgMult = sk.fireArrows >= 6 ? 1.65 : sk.fireArrows > 0 ? 1 + sk.fireArrows * 0.13 : 1;
+        const multiDmgMult = sk.multishot >= 6 ? 1.15 : 1;
+        const homingDmgMult = sk.homing >= 6 ? 1.42 : sk.homing >= 5 ? 1.28 : sk.homing >= 3 ? 1.16 : 1;
+        const pierceDmgMult = sk.piercing >= 4 ? 1.12 : 1;
+        const arrowDmg = Math.round(finalDmg * fireDmgMult * multiDmgMult * homingDmgMult * pierceDmgMult);
+
+        // Fire Lv.3+ unlocks explosive embers even without Explosive skill; Synergy boosts radius further!
+        const hasBlast =
+          sk.explosiveArrows > 0 ||
+          sk.fireArrows >= 3 ||
+          (syn.has('fire_multishot') && sk.fireArrows > 0);
+        const expRadii = [0, 2.5, 3.1, 3.6, 4.0, 4.6, 5.4];
+        let splashR = expRadii[sk.explosiveArrows] || 0;
+        if (sk.fireArrows >= 3) splashR = Math.max(splashR, 2.2 + (sk.fireArrows - 2) * 0.55);
+        if (syn.has('fire_multishot')) splashR = Math.max(splashR, 2.6 + sk.fireArrows * 0.35);
+
+        for (let a = 0; a < arrowCount; a++) {
+          const offset = (a - (arrowCount - 1) / 2) * spreadStep;
+          const ang = baseAngle + offset;
+          this.spawnProjectile({
+            kind: 'arrow',
+            x: cat.x,
+            y: cat.y + 0.85,
+            z: cat.z - 0.35,
+            vx: Math.sin(ang) * spd,
+            vy: (target.y + 0.7 - (cat.y + 0.85)) * (spd / Math.max(4, Math.hypot(dx, dz))),
+            vz: Math.cos(ang) * spd,
+            damage: arrowDmg,
+            isCrit,
+            pierceLeft: pierceCount,
+            ricochetLeft: sk.ricochet,
+            homing: sk.homing > 0 ? 4.8 + sk.homing * 2.4 : 0,
+            isFire: sk.fireArrows > 0,
+            isLightning: sk.lightningArrows > 0,
+            isIce: sk.iceArrows > 0,
+            isExplosive: hasBlast,
+            splashRadius: splashR,
+            target,
+          });
+        }
+
+        if (hasRelic('crown_thunder') && this._shotCounter % 5 === 0) {
+          this._triggerChainLightning(target, arrowDmg, 3, game, onDamageEnemy);
+        }
+        this.audio.play('arrow');
+      } else if (cat.classId === 'mage') {
+        const boltCount = (lv >= 4 ? 3 : lv >= 2 ? 2 : 1) + (sk.multishot >= 3 ? 1 : 0);
+        const baseAngle = Math.atan2(dx, dz);
+        const spd = 20 * projSpeedBonus;
+        for (let b = 0; b < boltCount; b++) {
+          const ang = baseAngle + (b - (boltCount - 1) / 2) * 0.28;
+          this.spawnProjectile({
+            kind: 'mageOrb',
+            x: cat.x,
+            y: cat.y + 1.25,
+            z: cat.z - 0.3,
+            vx: Math.sin(ang) * spd,
+            vy: 0,
+            vz: Math.cos(ang) * spd,
+            damage: finalDmg,
+            isCrit,
+            isMagic: true,
+            homing: 8.5 + sk.homing * 1.5,
+            isFire: sk.fireArrows > 0,
+            isLightning: sk.lightningArrows > 0 || true,
+            isIce: sk.iceArrows > 0,
+            isExplosive: sk.explosiveArrows > 0 || sk.fireArrows >= 3,
+            splashRadius: sk.explosiveArrows > 0 ? 2.6 + sk.explosiveArrows * 0.45 : 1.7,
+            target,
+          });
+        }
+        this.vfx.burst(cat.x, cat.y + 1.3, cat.z - 0.3, 0x62f2ff, 6, 3.6, 0.75, 1.7, 2);
+        this.audio.play('magic');
+      } else if (cat.classId === 'cannon') {
+        const anvilDmg = hasRelic('heavyAnvil') ? 1.3 : 1;
+        const anvilRad = hasRelic('heavyAnvil') ? 1.2 : 1;
+        const dist = Math.hypot(dx, dz) || 1;
+        const flightTime = Math.max(0.35, dist / 21);
+        this.spawnProjectile({
+          kind: 'cannonball',
+          x: cat.x,
+          y: cat.y + 0.95,
+          z: cat.z - 0.9,
+          vx: dx / flightTime,
+          vy: (target.y - (cat.y + 0.95) + 0.5 * 18 * flightTime * flightTime) / flightTime,
+          vz: dz / flightTime,
+          damage: Math.round(finalDmg * anvilDmg),
+          isCrit,
+          isExplosive: true,
+          isFire: sk.fireArrows > 0,
+          isIce: sk.iceArrows > 0,
+          splashRadius: (3.8 + lv * 0.3 + sk.explosiveArrows * 0.35) * anvilRad,
+          life: flightTime + 0.25,
+        });
+        this.vfx.burst(cat.x, cat.y + 0.95, cat.z - 1.1, 0xffa642, 10, 6.5, 1.0, 1.7, 5);
+        this.audio.play('cannon');
+      }
+    }
+
+    // 2. Simulate all active pooled projectiles + SpatialGrid collision detection
+    for (let i = 0; i < this.poolSize; i++) {
+      const p = this.projectiles[i];
+      if (!p.active) continue;
+
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.active = false;
+        p.group.visible = false;
+        continue;
+      }
+
+      // Ballistic gravity for cannonballs & lobbed enemy stones/spores
+      if (p.kind === 'cannonball') {
+        p.vy -= 18 * dt;
+      } else if (p.kind === 'enemyStone' || p.kind === 'enemySpore') {
+        p.vy -= 11 * dt;
+      }
+
+      // Homing steering toward live target (or re-acquire nearest enemy)
+      if (p.homing > 0 && !p.fromEnemy) {
+        if (!p.target || !p.target.active) {
+          p.target = this.spatialGrid.findNearest(p.x, p.z, 12, (e) => !p.hitSet.has(e));
+        }
+        if (p.target && p.target.active) {
+          const tx = p.target.x - p.x;
+          const ty = p.target.y + 0.7 - p.y;
+          const tz = p.target.z - p.z;
+          const len = Math.hypot(tx, ty, tz) || 1;
+          const blend = Math.min(1, p.homing * dt);
+          p.vx += ((tx / len) * p.speed - p.vx) * blend;
+          p.vy += ((ty / len) * p.speed - p.vy) * blend;
+          p.vz += ((tz / len) * p.speed - p.vz) * blend;
+        }
+      }
+
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      p.group.position.set(p.x, p.y, p.z);
+      if (p.kind === 'arrow') {
+        p.group.rotation.y = Math.atan2(p.vx, p.vz);
+        p.group.rotation.x = -Math.atan2(p.vy, Math.hypot(p.vx, p.vz));
+      } else if (p.kind === 'mageOrb' || p.kind === 'enemyOrb' || p.kind === 'enemySpore' || p.kind === 'enemyEmber') {
+        // Align arcane/spore/ember comet tail with velocity while spinning rune star & counter-rotating rings!
+        p.group.rotation.set(0, Math.atan2(p.vx, p.vz), 0);
+        p.spellCore.rotation.z += dt * 11;
+        p.spellCross.rotation.z -= dt * 13;
+        p.spellRingOuter.rotation.x += dt * 7;
+        p.spellRingOuter.rotation.y += dt * 5;
+        p.spellRingInner.rotation.y -= dt * 9;
+        p.spellRingInner.rotation.z += dt * 6;
+      } else {
+        p.group.rotation.y += dt * 7;
+        p.group.rotation.x += dt * 5;
+      }
+
+      // Subtle elemental & enemy ranged trail particles
+      if ((p.kind === 'mageOrb' || p.fromEnemy || p.isFire || p.isLightning || p.isIce || p.kind === 'meteor') && Math.random() < dt * (p.fromEnemy ? 14 : 22)) {
+        const trailCol =
+          p.fromEnemy
+            ? (p.kind === 'enemySpore' ? 0x82ff47 : p.kind === 'enemyEmber' ? 0xff7b29 : p.kind === 'enemyStone' ? 0xd9c8a9 : 0xc47dff)
+            : p.kind === 'mageOrb'
+              ? (p.isFire ? 0xff7833 : p.isIce ? 0x8ef6ff : 0xc982ff)
+              : p.isFire || p.kind === 'meteor'
+                ? 0xff6e2b
+                : p.isLightning
+                  ? 0x70ecff
+                  : 0x8af6ff;
+        this.vfx.burst(p.x, p.y, p.z, trailCol, 1, 1.8, 0.55, 1.5, 0.5);
+      }
+
+      // Enemy ranged projectile hitting castle wall
+      if (p.fromEnemy) {
+        if (p.z >= 10.5 || p.y <= 0.15) {
+          p.active = false;
+          p.group.visible = false;
+          if (p.z >= 9.2) onCastleProjectileHit(p.damage, p.x, p.z);
+          const impCol = p.kind === 'enemySpore' ? 0x82ff47 : p.kind === 'enemyEmber' ? 0xff7b29 : p.kind === 'enemyStone' ? 0xd9c29c : 0xaa52ff;
+          this.vfx.burst(p.x, Math.max(0.4, p.y), p.z, impCol, 8, 5, 0.9, 1.6);
+          if (p.kind === 'enemySpore') {
+            this.vfx.spawnRing(p.x, 0.18, p.z, 0x82ff47, 2.8, 0.55, 1.5);
+          } else if (p.kind === 'enemyEmber') {
+            this.vfx.spawnRing(p.x, 0.18, p.z, 0xff7b29, 2.2, 0.35, 1.5);
+          }
+        }
+        continue;
+      }
+
+      // Ground impact for cannonball / meteor / arrow rain
+      if ((p.kind === 'cannonball' || p.kind === 'meteor' || p.vy < -15) && p.y <= 0.35) {
+        this._detonateSplash(p, game, onDamageEnemy);
+        p.active = false;
+        p.group.visible = false;
+        continue;
+      }
+
+      // SpatialGrid fast collision query around projectile
+      this.spatialGrid.queryRadius(p.x, p.z, 1.65, this._queryBuf);
+      let hitEnemy = null;
+      for (let j = 0; j < this._queryBuf.length; j++) {
+        const e = this._queryBuf[j];
+        if (p.hitSet.has(e)) continue;
+        const dx = e.x - p.x;
+        const dz = e.z - p.z;
+        const hitR = e.radius + 0.42;
+        if (dx * dx + dz * dz <= hitR * hitR) {
+          hitEnemy = e;
+          break;
+        }
+      }
+
+      if (!hitEnemy) continue;
+      p.hitSet.add(hitEnemy);
+
+      // Apply direct impact damage & elemental effects
+      onDamageEnemy(hitEnemy, p.damage, {
+        isCrit: p.isCrit,
+        isFire: p.isFire,
+        isLightning: p.isLightning,
+        isIce: p.isIce,
+        isMagic: p.isMagic,
+        isExplosive: p.isExplosive,
+      });
+
+      // Explosive AoE or Fire+Multishot synergy blast
+      if (p.isExplosive && p.splashRadius > 0) {
+        this._detonateSplash(p, game, onDamageEnemy, hitEnemy);
+      }
+
+      // SYNERGY + 6-level Lightning skill chain triggers!
+      const lLv = sk.lightningArrows;
+      const chainChance = lLv > 0 ? [0, 0.25, 0.38, 0.48, 0.56, 0.68, 0.85][lLv] : 0;
+      const chainJumps = syn.has('lightning_crit')
+        ? Math.min(6, 3 + Math.ceil(lLv / 2))
+        : Math.min(6, lLv + 1);
+      const chainTrigger = (p.isCrit && syn.has('lightning_crit')) || (p.isLightning && lLv > 0 && Math.random() < chainChance);
+      if (chainTrigger) {
+        const boltMult = lLv >= 6 ? 1.5 : lLv >= 4 ? 1.25 : 1.0;
+        this._triggerChainLightning(hitEnemy, Math.round(p.damage * boltMult), chainJumps, game, onDamageEnemy);
+      }
+
+      // Ice Lv.4+ splash frost burst on hit
+      if (p.isIce && sk.iceArrows >= 4 && !p.isExplosive) {
+        this.vfx.spawnRing(hitEnemy.x, 0.14, hitEnemy.z, 0x7ef2ff, 2.5, 0.26, 1.4);
+      }
+
+      // Piercing vs Ricochet vs Despawn
+      if (p.pierceLeft > 0) {
+        p.pierceLeft--;
+      } else if (p.ricochetLeft > 0) {
+        p.ricochetLeft--;
+        const bounceRange = sk.ricochet >= 4 ? 12.0 : 9.5;
+        const bounceTarget = this.spatialGrid.findNearest(p.x, p.z, bounceRange, (e) => !p.hitSet.has(e));
+        if (bounceTarget) {
+          const bx = bounceTarget.x - p.x;
+          const by = bounceTarget.y + 0.7 - p.y;
+          const bz = bounceTarget.z - p.z;
+          const blen = Math.hypot(bx, by, bz) || 1;
+          p.vx = (bx / blen) * p.speed;
+          p.vy = (by / blen) * p.speed;
+          p.vz = (bz / blen) * p.speed;
+          p.target = bounceTarget;
+          const ricBonus = (sk.ricochet >= 6 ? 1.35 : sk.ricochet >= 5 ? 1.22 : sk.ricochet >= 3 ? 1.12 : 1.0) * (syn.has('ricochet_homing') ? 1.3 : 1.0);
+          p.damage = Math.round(p.damage * ricBonus);
+          if (syn.has('ricochet_homing')) {
+            p.homing = Math.max(p.homing, 9.5);
+          }
+        } else {
+          p.active = false;
+          p.group.visible = false;
+        }
+      } else {
+        p.active = false;
+        p.group.visible = false;
+      }
+    }
+  }
+
+  _detonateSplash(p, game, onDamageEnemy, skipDirect = null) {
+    const r = p.splashRadius || 2.8;
+    const isMeteor = p.kind === 'meteor';
+    const isFrostBlast = p.isIce && game.activeSynergies.has('ice_explosion');
+    const blastColor = isFrostBlast ? 0x70f0ff : p.isFire || isMeteor ? 0xff6a24 : 0xffb84d;
+
+    this.vfx.spawnRing(p.x, 0.16, p.z, blastColor, r * 1.15, isMeteor ? 0.58 : 0.38, 1.55);
+    this.vfx.spawnBurstSphere(p.x, Math.max(0.45, p.y), p.z, blastColor, r * (isMeteor ? 0.72 : 0.52), isMeteor ? 0.48 : 0.32);
+    this.vfx.burst(p.x, Math.max(0.4, p.y), p.z, blastColor, isMeteor ? 28 : 14, isMeteor ? 11 : 6.5, isMeteor ? 1.7 : 1.15, 1.7);
+    if (isMeteor || p.kind === 'cannonball') {
+      game.addCameraShake(isMeteor ? 0.65 : 0.25);
+      this.audio.play('explosion');
+    }
+
+    this.spatialGrid.queryRadius(p.x, p.z, r, this._queryBuf);
+    const sk = game.state.skills;
+    const blastMult = isMeteor ? 1.0 : 0.7 + sk.explosiveArrows * 0.1;
+    const splashDmg = Math.round(p.damage * blastMult);
+    if (sk.explosiveArrows >= 5 && !isMeteor) {
+      this.vfx.spawnRing(p.x, 0.18, p.z, 0xffe478, r * 1.45, 0.42, 1.85);
+    }
+    for (let j = 0; j < this._queryBuf.length; j++) {
+      const e = this._queryBuf[j];
+      if (e === skipDirect) continue;
+      onDamageEnemy(e, splashDmg, {
+        isFire: p.isFire,
+        isIce: p.isIce,
+        isExplosive: true,
+        isMagic: p.isMagic,
+      });
+      // Explosive Lv.3+ pushes light ground monsters back away from castle!
+      if (sk.explosiveArrows >= 3 && !e.isBoss && !e.flying) {
+        e.z -= 0.65;
+      }
+    }
+  }
+
+  sinkTowerCats(dt) {
+    for (let i = 0; i < this.cats.length; i++) {
+      const c = this.cats[i];
+      if (c.classId === 'knight') continue;
+      c.y -= dt * 3.4;
+      c.model.root.position.y = Math.max(-1.2, c.y);
+      c.model.root.rotation.z += dt * (c.x < 0 ? 1.1 : -1.1);
+    }
+  }
+
+  clear() {
+    for (const c of this.cats) {
+      this.scene.remove(c.model.root);
+    }
+    this.cats.length = 0;
+    for (const p of this.projectiles) {
+      p.active = false;
+      p.group.visible = false;
+    }
+    this._shotCounter = 0;
+  }
+}
