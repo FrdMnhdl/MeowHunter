@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Benteng Kucing: Pertahanan Kastil 3D</title>
+  <title>MeowHunter: Pertahanan Kastil 3D</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 </head>
 <body>
   <div id="app">
-    <main id="viewport-wrap" aria-label="Medan Pertempuran 3D Benteng Kucing">
+    <main id="viewport-wrap" aria-label="Medan Pertempuran 3D MeowHunter">
       <canvas id="game-canvas"></canvas>
       <div id="damage-layer" aria-hidden="true"></div>
     </main>
@@ -24,7 +24,7 @@
             <path d="M17 17L21 7L27 14M47 17L43 7L37 14" stroke="#f0c252" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
-        <h1>Benteng Kucing</h1>
+        <h1>MeowHunter</h1>
         <p id="loading-status">Menyiapkan kastil kerajaan, prajurit kucing, dan medan perang 3D...</p>
         <div class="loading-track"><div class="loading-fill" id="loading-bar"></div></div>
       </div>
@@ -40,7 +40,7 @@
     </div>
 
     <!-- Auth Gate Overlay (Carved Royal Oak Ledger over Live 3D Cat Kingdom Diorama) -->
-    <section id="auth-overlay" class="auth-overlay hidden" aria-label="Masuk atau Daftar Akun Benteng Kucing">
+    <section id="auth-overlay" class="auth-overlay hidden" aria-label="Masuk atau Daftar Akun MeowHunter">
       <div class="auth-top-brand">
         <div class="menu-crest-ring" aria-hidden="true">
           <svg viewBox="0 0 64 64" width="42" height="42" fill="none">
@@ -49,7 +49,7 @@
             <circle cx="32" cy="23" r="3" fill="#221812"/>
           </svg>
         </div>
-        <h1 class="menu-title auth-hero-title">Benteng Kucing</h1>
+        <h1 class="menu-title auth-hero-title">MeowHunter</h1>
         <div class="menu-ribbon-sub">Gerbang Komandan Kerajaan</div>
       </div>
 
@@ -103,7 +103,7 @@
     </section>
 
     <!-- Full-Screen Living 3D Main Menu (NO boxed SaaS modal! Title floats over sky, crafted dock at bottom) -->
-    <section id="main-menu-overlay" class="menu-overlay hidden" aria-label="Menu Utama Benteng Kucing">
+    <section id="main-menu-overlay" class="menu-overlay hidden" aria-label="Menu Utama MeowHunter">
       <div class="menu-account-bar hidden" id="menu-account-bar">
         <div class="menu-account-id">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
@@ -124,7 +124,7 @@
             <circle cx="32" cy="23" r="3" fill="#221812"/>
           </svg>
         </div>
-        <h1 class="menu-title">Benteng Kucing</h1>
+        <h1 class="menu-title">MeowHunter</h1>
         <div class="menu-ribbon-sub">Pertahanan Kastil Kerajaan 3D</div>
       </div>
 
@@ -452,7 +452,7 @@
     <div id="credits-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="credits-title">
       <div class="modal-sheet compact-sheet">
         <span class="reward-kicker">KERAJAAN KUCING 3D</span>
-        <h2 id="credits-title">Tentang Benteng Kucing</h2>
+        <h2 id="credits-title">Tentang MeowHunter</h2>
         <p class="modal-sub">Game pertahanan kastil fantasi 3D dengan 5 musim kerajaan, 50 level progresif, 10 bos unik, sistem 6 skill roguelite, dan audio prosedural Three.js.</p>
         <div class="pause-stats">
           <div class="stat-chip"><span>Mesin Grafis</span><strong>Three.js 0.188</strong></div>
@@ -487,7 +487,7 @@
     <div id="victory-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
       <div class="modal-sheet compact-sheet victory-sheet">
         <span class="reward-kicker victory-kicker" id="victory-kicker">LEVEL 1 SELESAI</span>
-        <h2 id="victory-title">Kemenangan Benteng Kucing!</h2>
+        <h2 id="victory-title">Kemenangan MeowHunter!</h2>
         <p id="victory-sub" class="modal-sub">Seluruh 30 gelombang berhasil dipatahkan.</p>
         <div id="victory-unlock-banner" class="victory-unlock-banner hidden">Level Baru Terbuka!</div>
         <div class="gameover-stats" id="victory-stats"></div>
@@ -506,7 +506,7 @@
     <div id="gameover-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
       <div class="modal-sheet compact-sheet defeat-sheet">
         <span class="reward-kicker defeat-kicker">KASTIL RUNTUH</span>
-        <h2 id="gameover-title">Benteng Kucing Jatuh</h2>
+        <h2 id="gameover-title">Benteng MeowHunter Jatuh</h2>
         <p class="modal-sub">Pasukan kucing telah berjuang gagah berani mempertahankan kerajaan.</p>
         <div class="gameover-stats" id="gameover-stats"></div>
         <div class="modal-actions">

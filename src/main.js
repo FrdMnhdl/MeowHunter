@@ -83,7 +83,7 @@ function boot() {
       }
     }
   } catch (err) {
-    console.error('Gagal menginisialisasi Benteng Kucing 3D:', err);
+    console.error('Gagal menginisialisasi MeowHunter 3D:', err);
     if (loadingScreen) loadingScreen.classList.add('hidden');
     if (errorScreen) errorScreen.classList.remove('hidden');
     if (errorMsg) errorMsg.textContent = `Kendala grafis WebGL: ${err?.message || 'Tidak diketahui'}`;
