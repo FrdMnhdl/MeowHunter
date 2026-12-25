@@ -21,6 +21,7 @@ export function createDefaultSave() {
     },
     quality: 'auto',
     reducedMotion: false,
+    discoveredSynergies: [],
   };
 }
 
@@ -72,6 +73,8 @@ export function sanitizeSaveData(raw) {
 
   const quality = raw.quality === 'low' || raw.quality === 'medium' || raw.quality === 'high' ? raw.quality : 'auto';
   const reducedMotion = typeof raw.reducedMotion === 'boolean' ? raw.reducedMotion : false;
+  const rawSyn = Array.isArray(raw.discoveredSynergies) ? raw.discoveredSynergies : [];
+  const discoveredSynergies = Array.from(new Set(rawSyn.filter((s) => typeof s === 'string' && s.length <= 40))).slice(0, 32);
 
   return {
     version: 4,
@@ -81,18 +84,21 @@ export function sanitizeSaveData(raw) {
     audio,
     quality,
     reducedMotion,
+    discoveredSynergies,
   };
 }
 
-// Merge cloud & local progress without ever losing a completed level
+// Merge cloud & local progress without ever losing a completed level or discovered synergy
 export function mergeSaveData(localRaw, cloudRaw) {
   const loc = sanitizeSaveData(localRaw);
   const cld = sanitizeSaveData(cloudRaw);
   const combinedCompleted = Array.from(new Set([...loc.completedLevels, ...cld.completedLevels]));
+  const combinedSynergies = Array.from(new Set([...(loc.discoveredSynergies || []), ...(cld.discoveredSynergies || [])]));
   return sanitizeSaveData({
     ...loc,
     ...cld,
     completedLevels: combinedCompleted,
+    discoveredSynergies: combinedSynergies,
     audio: cld.audio || loc.audio,
     quality: cld.quality || loc.quality,
     reducedMotion: typeof cld.reducedMotion === 'boolean' ? cld.reducedMotion : loc.reducedMotion,
@@ -219,5 +225,18 @@ export class StorageManager {
     this.data.reducedMotion = !!val;
     this.save(true);
     return this.data.reducedMotion;
+  }
+
+  markSynergyDiscovered(synergyId) {
+    if (!synergyId || typeof synergyId !== 'string') return false;
+    if (!Array.isArray(this.data.discoveredSynergies)) this.data.discoveredSynergies = [];
+    if (this.data.discoveredSynergies.includes(synergyId)) return false;
+    this.data.discoveredSynergies.push(synergyId);
+    this.save(true);
+    return true;
+  }
+
+  isSynergyDiscovered(synergyId) {
+    return Array.isArray(this.data.discoveredSynergies) && this.data.discoveredSynergies.includes(synergyId);
   }
 }

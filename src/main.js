@@ -87,7 +87,38 @@ async function boot() {
           }
         }, 380);
       } else if (qa === 'levels') {
-        setTimeout(() => ui.openLevelSelect(), 350);
+        const sParam = Number(params.get('season') || 0);
+        setTimeout(() => ui.openLevelSelect(sParam || null), 350);
+      } else if (qa === 'skills') {
+        setTimeout(() => {
+          game.startLevel(lvParam, true, { skipIntro: true });
+          game.state.catCounts.mage = 1;
+          game.state.catCounts.cannon = 1;
+          game.combatSystem.syncCatRoster(game.state.catCounts, game.state.catLevels, game.state.seasonId);
+          game.acquireOrUpgradeSkill('fireArrows');
+          game.acquireOrUpgradeSkill('shieldBash');
+          game._presentSkillChoices();
+        }, 380);
+      } else if (qa === 'synergy') {
+        setTimeout(() => {
+          game.startLevel(lvParam, true, { skipIntro: true });
+          game.state.catCounts.mage = 1;
+          game.state.catCounts.cannon = 1;
+          game.combatSystem.syncCatRoster(game.state.catCounts, game.state.catLevels, game.state.seasonId);
+          game.acquireOrUpgradeSkill('fireArrows');
+          game.acquireOrUpgradeSkill('multishot');
+          game.acquireOrUpgradeSkill('lightningArrows');
+          game.acquireOrUpgradeSkill('critMastery');
+          game.acquireOrUpgradeSkill('shieldBash');
+          game.acquireOrUpgradeSkill('counterThorns');
+          // Spawn a lively squad so synergy VFX (fire multishot + chain lightning + shield bash) fire cleanly!
+          for (let i = 0; i < 8; i++) {
+            const e = game.enemySystem.spawn({ type: i % 2 === 0 ? 'stone_golem' : 'forest_goblin', isElite: i === 0 }, 1.0, 1.0);
+            e.x = (i - 3.5) * 2.1;
+            e.z = -1.5 - (i % 3) * 2.5;
+          }
+          ui.syncHud();
+        }, 380);
       } else if (qa === 'victory') {
         setTimeout(() => {
           for (let lv = 1; lv < lvParam; lv++) game.storage.markLevelCompleted(lv);

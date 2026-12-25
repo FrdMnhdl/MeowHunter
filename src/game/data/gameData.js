@@ -3,12 +3,16 @@
 
 import { LEVEL_CONFIGS, getLevelConfig } from './levelConfigs.js';
 import { ENEMY_TYPES } from './enemies.js';
+import { BASE_CAT_SLOTS, getSeasonCatRoster, getSeasonalCatDef } from '../config/catRoster.js';
+import { MAX_SKILL_LEVEL, SKILL_DATABASE } from '../config/skillDatabase.js';
+import { SKILL_SYNERGIES, getSynergyHintsForSkill } from '../config/skillSynergyDatabase.js';
+import { generateWeightedSkillChoices } from '../config/skillDropSystem.js';
 
-export { ENEMY_TYPES };
+export { ENEMY_TYPES, getSeasonCatRoster, getSeasonalCatDef, getSynergyHintsForSkill };
 
 export const WAVES_PER_LEVEL = 10;
 export const MAX_SKILL_SLOTS = 6;
-export const MAX_SKILL_LEVEL = 6;
+export { MAX_SKILL_LEVEL };
 export const MAX_SKILL_PICKS_PER_LEVEL = 12; // Balanced across 10 waves so players commit to a 6-skill build without maxing everything
 export const BOSS_WAVES = [10];
 export const ELITE_MILESTONE_WAVES = [5, 10];
@@ -27,329 +31,17 @@ export function getStageConfig(stageLevel) {
   return { ...cfg, level: cfg.id };
 }
 
-// Cat defender roster slots on battlements & front courtyard (distinct roles + progressive upgrade economy)
-export const CAT_CLASSES = {
-  archer: {
-    id: 'archer',
-    art: 'cat_archer',
-    name: 'Kucing Pemanah',
-    role: 'Pemanah Presisi',
-    desc: 'Unggul dalam serangan tunggal cepat dari atas menara. Pada Level 3 menembakkan 3 panah sebaran seimbang, Level 5 menjadi 4 panah.',
-    damageType: 'Fisik / Elemen',
-    baseCost: 75,
-    upgradeBaseCost: 75,
-    costScale: 1.62,
-    maxCount: 4,
-    baseDamage: 15,
-    baseRange: 26,
-    baseCooldown: 0.78,
-    minCooldown: 0.28,
-    slots: [
-      { x: -3.8, y: 2.48, z: 12.1 },
-      { x: 3.8, y: 2.48, z: 12.1 },
-      { x: -7.4, y: 2.48, z: 12.1 },
-      { x: 7.4, y: 2.48, z: 12.1 },
-    ],
-  },
-  knight: {
-    id: 'knight',
-    art: 'cat_knight',
-    name: 'Kucing Ksatria',
-    role: 'Penjaga Garis Depan',
-    desc: 'Menghadang monster darat di jembatan, menebas area dekat, dan memukul mundur penyerbu agar kastil tetap aman.',
-    damageType: 'Tebasan Dekat',
-    baseCost: 95,
-    upgradeBaseCost: 85,
-    costScale: 1.64,
-    maxCount: 3,
-    baseDamage: 26,
-    baseRange: 14.5,
-    baseCooldown: 1.04,
-    minCooldown: 0.42,
-    slots: [
-      { x: 0, y: 0.08, z: 5.9 },
-      { x: -3.6, y: 0.08, z: 5.8 },
-      { x: 3.6, y: 0.08, z: 5.8 },
-    ],
-  },
-  mage: {
-    id: 'mage',
-    art: 'cat_mage',
-    name: 'Kucing Penyihir',
-    role: 'Ahli Elemen & Zirah',
-    desc: 'Melontarkan Komet Rune pelacak yang menembus 80% zirah baja serta memperkuat efek bakar dan beku.',
-    damageType: 'Sihir Tembus Zirah',
-    baseCost: 125,
-    upgradeBaseCost: 100,
-    costScale: 1.65,
-    maxCount: 2,
-    baseDamage: 28,
-    baseRange: 25,
-    baseCooldown: 1.16,
-    minCooldown: 0.46,
-    slots: [
-      { x: -6.3, y: 3.6, z: 15.7 },
-      { x: 6.3, y: 3.6, z: 15.7 },
-    ],
-  },
-  cannon: {
-    id: 'cannon',
-    art: 'cat_cannon',
-    name: 'Kucing Meriam',
-    role: 'Artileri Ledakan',
-    desc: 'Serangan lambat berdaya ledak area luas untuk membubarkan gerombolan monster darat yang rapat.',
-    damageType: 'Ledakan Area',
-    baseCost: 155,
-    upgradeBaseCost: 115,
-    costScale: 1.68,
-    maxCount: 2,
-    baseDamage: 52,
-    baseRange: 23.5,
-    baseCooldown: 2.3,
-    minCooldown: 0.95,
-    slots: [
-      { x: -10.9, y: 2.9, z: 12.4 },
-      { x: 10.9, y: 2.9, z: 12.4 },
-    ],
-  },
-};
+// Default Season 1 Cat Roster (Season 2..5 use getSeasonCatRoster(seasonId) for unique seasonal rosters!)
+export const CAT_CLASSES = getSeasonCatRoster(1);
 
 // Enemy definitions live cleanly in ./enemies.js (50 unique seasonal enemies & 10 bosses)
 
 // =========================================================================
-// 12 UNIQUE SKILLS (MAX 6 SLOTS, MAX 6 STARS EACH -> 36 STARS TOTAL; 30 PICKS/LEVEL)
+// EXPANDED 26-SKILL DATABASE (MAX 6 UNIQUE SLOTS, MAX 6 STARS EACH)
+// Includes Archer, Knight, Mage, Cannon, Cross-Cat, and Season-Exclusive Skills
 // Acquired strictly via Level-Up or Boss Drops (NEVER purchasable with gold!)
 // =========================================================================
-export const SKILLS = {
-  fireArrows: {
-    id: 'fireArrows',
-    art: 'magic_fire',
-    category: 'magic',
-    name: 'Api Naga',
-    shortName: 'Api',
-    rarity: 'rare',
-    maxLevel: MAX_SKILL_LEVEL,
-    tag: 'Api',
-    desc: 'Membakar musuh dengan bara api berkelanjutan dan memicu ledakan bara di level tinggi.',
-    levelEffects: {
-      1: 'Bakar 3 dtk, +8% damage api.',
-      2: '+25% damage bakar, +14% damage api.',
-      3: 'Benturan panah memicu ledakan bara kecil.',
-      4: 'Radius bara lebih luas, +24% damage api.',
-      5: 'Musuh terbakar meledak saat tumbang.',
-      6: '+38% damage api dan ledakan bara berantai.',
-    },
-  },
-  lightningArrows: {
-    id: 'lightningArrows',
-    art: 'magic_lightning',
-    category: 'magic',
-    name: 'Halilintar',
-    shortName: 'Petir',
-    rarity: 'epic',
-    maxLevel: MAX_SKILL_LEVEL,
-    tag: 'Petir',
-    desc: 'Petir tembus zirah dengan lompatan rantai listrik.',
-    levelEffects: {
-      1: '20% peluang rantai petir ke 2 musuh.',
-      2: '28% peluang rantai petir ke 2 musuh.',
-      3: 'Rantai ke 3 musuh, +6% peluang kritis.',
-      4: '44% peluang petir melambat, +15% damage.',
-      5: '52% peluang rantai petir ke 4 musuh.',
-      6: '60% peluang ke 4 musuh, +30% damage petir.',
-    },
-  },
-  iceArrows: {
-    id: 'iceArrows',
-    art: 'magic_ice',
-    category: 'magic',
-    name: 'Kristal Es',
-    shortName: 'Es',
-    rarity: 'rare',
-    maxLevel: MAX_SKILL_LEVEL,
-    tag: 'Es',
-    desc: 'Memperlambat musuh dan membuat mereka rapuh.',
-    levelEffects: {
-      1: 'Lambat 22% selama 2.5 dtk.',
-      2: 'Lambat 30% selama 3.0 dtk.',
-      3: 'Target beku menerima +12% damage.',
-      4: 'Tembakan es memicu percikan beku area.',
-      5: 'Lambat 40%, target beku +22% damage.',
-      6: 'Lambat 46%, target beku +30% damage.',
-    },
-  },
-  explosiveArrows: {
-    id: 'explosiveArrows',
-    art: 'magic_explode',
-    category: 'magic',
-    name: 'Ujung Peledak',
-    shortName: 'Ledak',
-    rarity: 'epic',
-    maxLevel: MAX_SKILL_LEVEL,
-    tag: 'Ledak',
-    desc: 'Proyektil memicu ledakan area saat mengenai target.',
-    levelEffects: {
-      1: 'Ledakan area radius 1.9m.',
-      2: 'Radius 2.2m, +8% damage area.',
-      3: 'Ledakan mendorong mundur musuh darat.',
-      4: 'Radius 2.7m, +16% damage area.',
-      5: 'Radius 3.1m dengan gelombang ganda.',
-      6: 'Radius 3.4m, dorongan kuat, +25% area.',
-    },
-  },
-  multishot: {
-    id: 'multishot',
-    art: 'arrow_multi',
-    category: 'attack',
-    name: 'Hujan Panah',
-    shortName: 'Multishot',
-    rarity: 'epic',
-    maxLevel: MAX_SKILL_LEVEL,
-    tag: 'Multishot',
-    desc: 'Menambah jumlah panah sebaran Kucing Pemanah.',
-    levelEffects: {
-      1: '+1 panah ekstra per tembakan.',
-      2: '+1 panah ekstra, +10% laju panah.',
-      3: '+2 panah ekstra dengan sebaran lebih luas.',
-      4: '+2 panah ekstra, +8% daya panah sebaran.',
-      5: '+3 panah ekstra per tembakan.',
-      6: '+3 panah ekstra (maks 7), +12% daya sebaran.',
-    },
-  },
-  attackSpeed: {
-    id: 'attackSpeed',
-    art: 'arrow_speed',
-    category: 'attack',
-    name: 'Busur Gesit',
-    shortName: 'Cepat',
-    rarity: 'common',
-    maxLevel: MAX_SKILL_LEVEL,
-    tag: 'Kecepatan',
-    desc: 'Mempercepat ritme serangan seluruh pasukan kucing.',
-    levelEffects: {
-      1: '+10% kecepatan serang pasukan.',
-      2: '+19% kecepatan serang pasukan.',
-      3: '+28% kecepatan serang, +12% laju proyektil.',
-      4: '+36% kecepatan serang pasukan.',
-      5: '+44% kecepatan serang pasukan.',
-      6: '+52% kecepatan serang pasukan.',
-    },
-  },
-  critMastery: {
-    id: 'critMastery',
-    art: 'arrow_crit',
-    category: 'attack',
-    name: 'Mata Elang',
-    shortName: 'Kritis',
-    rarity: 'rare',
-    maxLevel: MAX_SKILL_LEVEL,
-    tag: 'Kritis',
-    desc: 'Meningkatkan peluang dan damage serangan kritis.',
-    levelEffects: {
-      1: '+6% peluang kritis, +15% damage kritis.',
-      2: '+12% peluang kritis, +28% damage kritis.',
-      3: '+18% peluang kritis, +42% damage kritis.',
-      4: '+24% peluang kritis, +55% damage kritis.',
-      5: '+30% peluang kritis, +68% damage kritis.',
-      6: '+36% peluang kritis, +82% damage kritis.',
-    },
-  },
-  piercing: {
-    id: 'piercing',
-    art: 'arrow_pierce',
-    category: 'attack',
-    name: 'Penembus Baja',
-    shortName: 'Tembus',
-    rarity: 'rare',
-    maxLevel: MAX_SKILL_LEVEL,
-    tag: 'Tembus',
-    desc: 'Panah menembus barisan musuh dan merobek zirah.',
-    levelEffects: {
-      1: 'Menembus +1 musuh.',
-      2: 'Menembus +2 musuh, +12% laju panah.',
-      3: 'Menembus +2 musuh, abaikan 30% zirah.',
-      4: 'Menembus +3 musuh, +8% damage.',
-      5: 'Menembus +4 musuh, abaikan 48% zirah.',
-      6: 'Menembus +4 musuh, abaikan 65% zirah.',
-    },
-  },
-  homing: {
-    id: 'homing',
-    art: 'arrow_homing',
-    category: 'attack',
-    name: 'Pelacak Angin',
-    shortName: 'Pelacak',
-    rarity: 'epic',
-    maxLevel: MAX_SKILL_LEVEL,
-    tag: 'Pelacak',
-    desc: 'Panah melengkung otomatis mengunci musuh terdekat.',
-    levelEffects: {
-      1: 'Pelacakan lembut ke target terdekat.',
-      2: 'Belokan lebih tajam, +10% laju panah.',
-      3: 'Pelacakan tajam, +10% damage.',
-      4: 'Langsung mengunci target baru.',
-      5: 'Kunci cepat, +16% damage proyektil.',
-      6: 'Kunci instan, +22% damage proyektil.',
-    },
-  },
-  ricochet: {
-    id: 'ricochet',
-    art: 'arrow_ricochet',
-    category: 'attack',
-    name: 'Pantulan Cakar',
-    shortName: 'Pantul',
-    rarity: 'epic',
-    maxLevel: MAX_SKILL_LEVEL,
-    tag: 'Pantul',
-    desc: 'Panah memantul ke musuh lain setelah benturan.',
-    levelEffects: {
-      1: 'Memantul ke +1 musuh lain.',
-      2: 'Memantul ke +2 musuh lain.',
-      3: 'Memantul +2 musuh dengan daya lebih kuat.',
-      4: 'Memantul +3 musuh, jarak pantul lebih jauh.',
-      5: 'Memantul +3 musuh, daya pantul hampir penuh.',
-      6: 'Memantul +4 musuh beruntun.',
-    },
-  },
-  royalBounty: {
-    id: 'royalBounty',
-    art: 'def_gold',
-    category: 'defense',
-    name: 'Lonceng Emas',
-    shortName: 'Emas',
-    rarity: 'legendary',
-    maxLevel: MAX_SKILL_LEVEL,
-    tag: 'Ekonomi',
-    desc: 'Menambah emas monster dan memulihkan HP kastil.',
-    levelEffects: {
-      1: '+10% emas dari monster dan peti.',
-      2: '+20% emas, +2 HP Kastil per kill.',
-      3: '+30% emas, 12% peluang koin ganda.',
-      4: '+40% emas, +3 HP Kastil per kill.',
-      5: '+52% emas, +5 HP Kastil per kill.',
-      6: '+65% emas, +6 HP Kastil per kill.',
-    },
-  },
-  fortressAura: {
-    id: 'fortressAura',
-    art: 'def_wall',
-    category: 'defense',
-    name: 'Aegis Benteng',
-    shortName: 'Aegis',
-    rarity: 'legendary',
-    maxLevel: MAX_SKILL_LEVEL,
-    tag: 'Benteng',
-    desc: 'Memantulkan serangan gerbang dan memperkuat pasukan.',
-    levelEffects: {
-      1: 'Pantul serangan gerbang, +6% damage pasukan.',
-      2: 'Duri lebih kuat, +12% damage pasukan.',
-      3: 'Regen +5 HP/dtk, +18% damage pasukan.',
-      4: 'Regen +9 HP/dtk, +24% damage pasukan.',
-      5: 'Regen +13 HP/dtk, +30% damage pasukan.',
-      6: 'Regen +18 HP/dtk, +36% damage pasukan.',
-    },
-  },
-};
+export const SKILLS = SKILL_DATABASE;
 
 // Direct Castle Utility Purchases (not consuming the 6 unique skill slots!)
 export const CASTLE_SERVICES = {
@@ -407,49 +99,8 @@ export const CASTLE_SERVICES = {
 // Legacy alias kept for compatibility with UI tabs
 export const UPGRADES = { ...SKILLS, ...CASTLE_SERVICES };
 
-// 5 Combat Synergies — scale dynamically with owned skill levels!
-export const SYNERGIES = [
-  {
-    id: 'fire_multishot',
-    name: 'Badai Bara Api',
-    reqText: 'Api Naga + Hujan Panah (atau Pemanah Lv 3)',
-    desc: 'Setiap panah api memicu ledakan bara area yang membesar mengikuti level skill!',
-    color: '#ff7b3b',
-    check: (state) => state.skills.fireArrows > 0 && (state.skills.multishot > 0 || state.catLevels.archer >= 3),
-  },
-  {
-    id: 'lightning_crit',
-    name: 'Rantai Petir Kritis',
-    reqText: 'Halilintar + Mata Elang',
-    desc: 'Serangan kritis memicu Rantai Petir berdaya tinggi hingga 5 musuh terdekat.',
-    color: '#5ecbff',
-    check: (state) => state.skills.lightningArrows > 0 && state.skills.critMastery > 0,
-  },
-  {
-    id: 'pierce_speed',
-    name: 'Rentetan Tembus Kilat',
-    reqText: 'Penembus Baja + Busur Gesit',
-    desc: 'Panah penembus melesat 40% lebih cepat dan menembus +2 target ekstra.',
-    color: '#ffe26a',
-    check: (state) => state.skills.piercing > 0 && state.skills.attackSpeed > 0,
-  },
-  {
-    id: 'ice_explosion',
-    name: 'Ledakan Kristal Beku',
-    reqText: 'Kristal Es + Ujung Peledak',
-    desc: 'Musuh yang membeku memicu Nova Es saat terkena ledakan atau tumbang.',
-    color: '#88f3ff',
-    check: (state) => state.skills.iceArrows > 0 && state.skills.explosiveArrows > 0,
-  },
-  {
-    id: 'ricochet_homing',
-    name: 'Cakar Pantul Pelacak',
-    reqText: 'Pantulan Cakar + Pelacak Angin',
-    desc: 'Panah pantulan otomatis mengejar musuh baru dengan +30% kerusakan ekstra.',
-    color: '#d99bff',
-    check: (state) => state.skills.ricochet > 0 && state.skills.homing > 0,
-  },
-];
+// 12 Mechanical Combat & Cross-Cat Synergies from modular skillSynergyDatabase
+export const SYNERGIES = SKILL_SYNERGIES;
 
 // Free-placement battlefield traps (progressive cost scaling per trap type)
 export const TRAPS = {
@@ -578,132 +229,10 @@ export const RELICS = [
 ];
 
 // =========================================================================
-// STRICT 6-UNIQUE-SKILL CARD GENERATOR
+// WEIGHTED-RANDOM 6-UNIQUE-SKILL CARD GENERATOR (delegates to skillDropSystem)
 // =========================================================================
-function shuffle(arr) {
-  const copy = arr.slice();
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = copy[i];
-    copy[i] = copy[j];
-    copy[j] = tmp;
-  }
-  return copy;
-}
-
 export function generateSkillCardChoices(state, count = 3) {
-  const ownedIds = state.skillSlots.map((s) => s.id);
-  const ownedSet = new Set(ownedIds);
-  const slotsFull = ownedIds.length >= MAX_SKILL_SLOTS;
-
-  // Upgradable skills already owned (strictly < maxLevel)
-  const upgradable = state.skillSlots
-    .filter((slot) => {
-      const def = SKILLS[slot.id];
-      return def && slot.level < def.maxLevel;
-    })
-    .map((slot) => {
-      const def = SKILLS[slot.id];
-      const nextLv = slot.level + 1;
-      return {
-        kind: 'skill',
-        skillId: def.id,
-        name: def.name,
-        art: def.art,
-        rarity: def.rarity,
-        isUpgrade: true,
-        currentLevel: slot.level,
-        nextLevel: nextLv,
-        maxLevel: def.maxLevel,
-        desc: def.levelEffects[nextLv] || def.desc,
-      };
-    });
-
-  // Unowned skills (ONLY eligible while slots < 6!)
-  const unowned = slotsFull
-    ? []
-    : Object.values(SKILLS)
-        .filter((def) => !ownedSet.has(def.id))
-        .map((def) => ({
-          kind: 'skill',
-          skillId: def.id,
-          name: def.name,
-          art: def.art,
-          rarity: def.rarity,
-          isUpgrade: false,
-          currentLevel: 0,
-          nextLevel: 1,
-          maxLevel: def.maxLevel,
-          desc: def.levelEffects[1] || def.desc,
-        }));
-
-  const picked = [];
-  const usedIds = new Set();
-
-  if (slotsFull) {
-    // STRICT RULE: When all 6 slots are filled, ONLY offer upgrades of owned skills below maxLevel.
-    const pool = shuffle(upgradable);
-    for (const card of pool) {
-      if (picked.length >= count) break;
-      picked.push(card);
-      usedIds.add(card.skillId);
-    }
-  } else {
-    // True uniform randomization across all eligible skills (new + owned upgradable)
-    // so acquiring 1 skill does NOT guarantee it immediately reappears as an upgrade next pick.
-    const combined = shuffle([...upgradable, ...unowned]);
-    for (const card of combined) {
-      if (picked.length >= count) break;
-      if (!usedIds.has(card.skillId)) {
-        picked.push(card);
-        usedIds.add(card.skillId);
-      }
-    }
-  }
-
-  // Fallback ONLY when all 6 owned skills have reached maxLevel (never offers a 7th skill!)
-  if (picked.length === 0) {
-    return [
-      {
-        kind: 'bonus',
-        bonusId: 'royal_chest',
-        name: 'Peti Emas Puncak',
-        art: 'def_gold',
-        rarity: 'legendary',
-        isUpgrade: false,
-        currentLevel: 0,
-        nextLevel: 0,
-        maxLevel: 0,
-        desc: 'Semua 6 skill sudah maksimal! Terima +260 Emas dan +15% kerusakan seluruh pasukan.',
-      },
-      {
-        kind: 'bonus',
-        bonusId: 'fortress_blessing',
-        name: 'Berkah Benteng Abadi',
-        art: 'def_wall',
-        rarity: 'epic',
-        isUpgrade: false,
-        currentLevel: 0,
-        nextLevel: 0,
-        maxLevel: 0,
-        desc: 'Tambah +350 HP Maksimum Kastil dan pulihkan +450 HP seketika.',
-      },
-      {
-        kind: 'bonus',
-        bonusId: 'archer_mastery',
-        name: 'Latihan Pemanah Agung',
-        art: 'cat_archer',
-        rarity: 'epic',
-        isUpgrade: false,
-        currentLevel: 0,
-        nextLevel: 0,
-        maxLevel: 0,
-        desc: 'Naikkan Level Kucing Pemanah +1 gratis dan +12% kecepatan serang.',
-      },
-    ];
-  }
-
-  return shuffle(picked);
+  return generateWeightedSkillChoices(state, MAX_SKILL_SLOTS, count);
 }
 
 // =========================================================================

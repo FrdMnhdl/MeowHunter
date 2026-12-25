@@ -33,6 +33,10 @@ import {
   sanitizeSaveData,
 } from '../src/game/utils/StorageManager.js';
 import { CloudAuthService, SESSION_STORAGE_KEY } from '../src/game/utils/CloudAuthService.js';
+import { getSeasonCatRoster } from '../src/game/config/catRoster.js';
+import { BOSS_DATABASE, getBossPortraitSvg } from '../src/game/config/bossDatabase.js';
+import { getLevelPathConfig } from '../src/game/config/levelPathConfig.js';
+import { isSkillEligibleForState } from '../src/game/config/skillDropSystem.js';
 import { getCardArtUrl } from '../src/ui/cardArt.js';
 
 // 1. SpatialGrid queryRadius & findNearest correctness
@@ -156,15 +160,45 @@ for (let trial = 0; trial < 30; trial++) {
   }
 }
 
-// 5. All 5 synergies active check
+// 5. All 12 expanded synergies + weighted prerequisite drop checks + seasonal rosters + 10 unique boss portraits + 5 distinct map paths!
+assert.ok(Object.keys(SKILLS).length >= 25, 'Stage 9 must have at least 25 distinct skills');
+assert.ok(SYNERGIES.length >= 12, 'Stage 9 must have at least 12 distinct synergies');
 const synState = {
-  catLevels: { archer: 3 },
+  seasonId: 1,
+  catCounts: { archer: 3, knight: 2, mage: 1, cannon: 1 },
+  catLevels: { archer: 3, knight: 2, mage: 2, cannon: 2 },
   skills: {
     fireArrows: 2, multishot: 1, lightningArrows: 2, critMastery: 2,
     piercing: 2, attackSpeed: 2, iceArrows: 2, explosiveArrows: 2, ricochet: 2, homing: 2,
+    frostNova: 1, clusterBomb: 1, shieldBash: 1, counterThorns: 1, arcaneMeteor: 1,
+    guardianAura: 1, arcaneInfusion: 1, battleFormation: 1, whirlwindSlash: 1, elementalAmmo: 1, manaResonance: 1,
   },
 };
 for (const s of SYNERGIES) assert.equal(s.check(synState), true, `Synergy ${s.id} should activate`);
+
+// Prerequisite gating: never offer Cannon/Mage skills when player has 0 Cannons/Mages, and season exclusives stay seasonal!
+const earlyForestState = { seasonId: 1, catCounts: { archer: 2, knight: 1, mage: 0, cannon: 0 }, skills: {}, skillSlots: [] };
+assert.equal(isSkillEligibleForState(SKILLS.clusterBomb, earlyForestState), false, 'Cannon skill must require Cannon deployed');
+assert.equal(isSkillEligibleForState(SKILLS.frostNova, earlyForestState), false, 'Mage skill must require Mage deployed');
+assert.equal(isSkillEligibleForState(SKILLS.glacierBlizzard, earlyForestState), false, 'Snow season skill must not appear in Forest');
+assert.equal(isSkillEligibleForState(SKILLS.forestThorns, earlyForestState), true, 'Forest exclusive skill must be eligible in Forest');
+
+// Seasonal Cat Roster uniqueness across Forest (1), Snow (2), Lava (3)
+const rForest = getSeasonCatRoster(1);
+const rSnow = getSeasonCatRoster(2);
+const rLava = getSeasonCatRoster(3);
+assert.notEqual(rForest.archer.name, rSnow.archer.name);
+assert.notEqual(rSnow.knight.name, rLava.knight.name);
+assert.notEqual(rForest.cannon.visualStyle, rSnow.cannon.visualStyle);
+assert.notEqual(rSnow.mage.visualStyle, rLava.mage.visualStyle);
+
+// All 10 bosses must have genuinely unique bespoke SVG portraits!
+const bossPortraitSet = new Set(Object.keys(BOSS_DATABASE).map((k) => getBossPortraitSvg(k, 36)));
+assert.equal(bossPortraitSet.size, 10, 'All 10 seasonal bosses must have distinct SVG portraits');
+
+// All 5 seasons must have genuinely different level path geometries (not one shared waypoint curve!)
+const pathShapeSet = new Set([1, 2, 3, 4, 5].map((sid) => JSON.stringify(getLevelPathConfig(sid).waypoints)));
+assert.equal(pathShapeSet.size, 5, 'All 5 seasons must have unique level selection path geometries');
 
 // 6. StorageManager v4 sequential unlock + legacy v3 migration + corruption safety
 const memStore = new Map();
@@ -326,6 +360,14 @@ const copyFiles = [
   'src/game/data/enemies.js',
   'src/game/data/levelConfigs.js',
   'src/game/utils/CloudAuthService.js',
+  'src/game/config/seasonConfig.js',
+  'src/game/config/catRoster.js',
+  'src/game/config/skillDatabase.js',
+  'src/game/config/skillSynergyDatabase.js',
+  'src/game/config/skillDropSystem.js',
+  'src/game/config/bossDatabase.js',
+  'src/game/config/levelPathConfig.js',
+  'src/game/config/responsiveLayout.js',
 ];
 for (const rel of copyFiles) {
   const text = fs.readFileSync(path.join(process.cwd(), rel), 'utf8');

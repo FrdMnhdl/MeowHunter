@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ENEMY_TYPES } from '../data/enemies.js';
+import { getSeasonalCatDef } from '../config/catRoster.js';
 import { AssetLibrary } from '../utils/AssetLibrary.js';
 
 // Stage 8 Character & Enemy Models:
@@ -38,7 +39,7 @@ function initSharedAssets() {
   const g = sharedCache.geo;
   const m = sharedCache.mat;
 
-  // Cat anatomy shared geometries (sculpted 3D feline face — never stretched sphere UVs!)
+  // Cat anatomy shared geometries (sculpted 3D feline face, never stretched sphere UVs!)
   g.catHead = new THREE.SphereGeometry(0.42, 18, 16);
   g.catMuzzle = new THREE.SphereGeometry(0.14, 12, 10);
   g.catNose = new THREE.ConeGeometry(0.055, 0.065, 3);
@@ -209,20 +210,56 @@ function initSharedAssets() {
   });
 }
 
-// Build a charming, expressive stylized Cat Warrior of the chosen class
-export function createCatModel(catClass) {
+// Helper to cache per-season cat materials cleanly without per-spawn allocations
+function getSeasonalMat(key, factory) {
+  if (!sharedCache.mat[key]) sharedCache.mat[key] = factory();
+  return sharedCache.mat[key];
+}
+
+// Build a charming, expressive stylized Cat Warrior with distinct 3D seasonal armor, headgear & weapons!
+export function createCatModel(catClass, seasonId = 1) {
   initSharedAssets();
   const g = sharedCache.geo;
   const m = sharedCache.mat;
+  const sid = Math.max(1, Math.min(5, Math.floor(Number(seasonId) || 1)));
+  const sDef = getSeasonalCatDef(sid, catClass);
+  const pal = sDef.palette;
 
   const root = new THREE.Group();
   root.scale.setScalar(1.16);
   const rig = new THREE.Group();
   root.add(rig);
 
-  const furMat = m[`fur_${catClass}`];
-  const stripeMat = m[`stripe_${catClass}`];
-  const irisMat = m[`iris_${catClass}`];
+  const furMat = sid === 1
+    ? m[`fur_${catClass}`]
+    : getSeasonalMat(`fur_s${sid}_${catClass}`, () => new THREE.MeshStandardMaterial({ color: pal.fur, roughness: 0.7 }));
+  const stripeMat = sid === 1
+    ? m[`stripe_${catClass}`]
+    : getSeasonalMat(`stripe_s${sid}_${catClass}`, () => new THREE.MeshStandardMaterial({ color: pal.stripe, roughness: 0.75 }));
+  const irisMat = sid === 1
+    ? m[`iris_${catClass}`]
+    : getSeasonalMat(
+        `iris_s${sid}_${catClass}`,
+        () => new THREE.MeshPhysicalMaterial({ color: pal.eye, roughness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.08 })
+      );
+  const clothMat = getSeasonalMat(`cloth_s${sid}_${catClass}`, () => new THREE.MeshStandardMaterial({ color: pal.cloth, roughness: 0.82 }));
+  const trimMat = getSeasonalMat(
+    `trim_s${sid}_${catClass}`,
+    () => new THREE.MeshStandardMaterial({ color: pal.trim, roughness: 0.24, metalness: sid === 2 ? 0.55 : 0.82 })
+  );
+  const accentGlowMat = getSeasonalMat(
+    `accent_s${sid}_${catClass}`,
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: pal.accent,
+        emissive: new THREE.Color(pal.accent),
+        emissiveIntensity: sid === 1 ? 0.45 : 1.35,
+        roughness: 0.22,
+      })
+  );
+  const snowFurTrimMat = getSeasonalMat('snowFurTrim', () => new THREE.MeshStandardMaterial({ color: 0xf4f9fc, roughness: 0.92 }));
+  const obsidianMat = getSeasonalMat('obsidianArmor', () => new THREE.MeshStandardMaterial({ color: 0x261c1e, roughness: 0.42, metalness: 0.58 }));
+  const icePlateMat = getSeasonalMat('icePlateMat', () => new THREE.MeshPhysicalMaterial({ color: 0x9ef4ff, roughness: 0.14, metalness: 0.15, clearcoat: 1.0 }));
 
   // Torso
   const torso = new THREE.Mesh(g.catTorso, furMat);
@@ -344,92 +381,157 @@ export function createCatModel(catClass) {
   let capeMesh = null;
 
   if (catClass === 'archer') {
-    // Forest Ranger Tunic, Layered Leather Shoulder Mantle & Diagonal Quiver Strap
-    const tunic = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.4, 0.56, 12), m.emeraldCloth);
+    // Seasonal Tunic & Shoulder Gear (Forest Ranger / Frost Parka / Flame Hunter / Lunar / Shadow)
+    const tunic = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.4, 0.56, 12), sid === 1 ? m.emeraldCloth : clothMat);
     tunic.position.set(0, 0.5, 0);
     rig.add(tunic);
-    const mantle = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.42, 0.18, 12), m.leather);
+    const mantle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.38, 0.44, 0.2, 12),
+      sid === 2 ? snowFurTrimMat : sid === 3 ? obsidianMat : m.leather
+    );
     mantle.position.set(0, 0.74, 0);
-    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.036, 6, 14), m.leather);
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.036, 6, 14), sid === 2 ? trimMat : m.leather);
     strap.rotation.set(0.65, 0.4, 0.75);
     strap.position.set(0, 0.56, 0);
-    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.06), m.gold);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.06), sid === 1 ? m.gold : accentGlowMat);
     buckle.position.set(0, 0.56, -0.35);
     rig.add(mantle, strap, buckle);
 
-    // Sculpted Ranger Hat with Folded Brim, Gold Hatband & Arched Golden Feather Plume
-    const hatBrim = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.055, 6, 14), m.emeraldCloth);
-    hatBrim.rotation.x = Math.PI / 2 + 0.2;
-    hatBrim.position.set(-0.02, 0.31, 0.05);
-    const hatBand = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.025, 6, 14), m.gold);
-    hatBand.rotation.x = Math.PI / 2 + 0.2;
-    hatBand.position.set(-0.02, 0.35, 0.06);
-    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.33, 0.42, 10), m.emeraldCloth);
-    hat.position.set(-0.04, 0.49, 0.1);
-    hat.rotation.x = 0.32;
-    hat.rotation.z = 0.14;
-    const feather = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.44, 5), m.gold);
-    feather.scale.set(0.55, 1, 1.25);
-    feather.position.set(0.22, 0.54, 0.06);
-    feather.rotation.z = -0.58;
-    feather.rotation.x = 0.2;
-    headGroup.add(hatBrim, hatBand, hat, feather);
+    // Distinct Seasonal Headgear Silhouettes (NOT recolors!)
+    if (sid === 2) {
+      // Snow Season: Fluffy Fur-Trimmed Parka Hood + Twin Ice-Crystal Ear Tufts
+      const hoodDome = new THREE.Mesh(new THREE.SphereGeometry(0.47, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), clothMat);
+      hoodDome.position.set(0, 0.06, 0.04);
+      const furRuff = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.095, 8, 16), snowFurTrimMat);
+      furRuff.position.set(0, 0.04, -0.14);
+      const iceBrooch = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), accentGlowMat);
+      iceBrooch.position.set(0, 0.48, -0.18);
+      headGroup.add(hoodDome, furRuff, iceBrooch);
+    } else if (sid === 3) {
+      // Lava Season: Obsidian Horned Hunter Visor + Swept Volcanic Horns + Blazing Crest
+      const visor = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.46), obsidianMat);
+      visor.position.set(0, 0.08, 0.02);
+      const brow = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.036, 6, 16), accentGlowMat);
+      brow.rotation.x = Math.PI / 2;
+      brow.position.set(0, 0.14, 0.02);
+      headGroup.add(visor, brow);
+      for (const sx of [-1, 1]) {
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.46, 6), obsidianMat);
+        horn.position.set(sx * 0.34, 0.44, -0.02);
+        horn.rotation.z = -sx * 0.52;
+        horn.rotation.x = -0.25;
+        const hornTip = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 5), accentGlowMat);
+        hornTip.position.set(sx * 0.46, 0.64, -0.08);
+        hornTip.rotation.z = -sx * 0.52;
+        headGroup.add(horn, hornTip);
+      }
+    } else if (sid === 4) {
+      // Moonlit Season: Crescent Moon Tiara Hood
+      const cowl = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.46, 10), clothMat);
+      cowl.position.set(0, 0.48, 0.1);
+      cowl.rotation.x = 0.28;
+      const crescent = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.045, 6, 14, Math.PI * 1.35), accentGlowMat);
+      crescent.position.set(0, 0.52, -0.22);
+      crescent.rotation.z = Math.PI * 0.85;
+      headGroup.add(cowl, crescent);
+    } else if (sid === 5) {
+      // Shadow Season: Pointed Assassin Shadow Cowl + Amethyst Pin
+      const cowl = new THREE.Mesh(new THREE.ConeGeometry(0.44, 0.54, 8), clothMat);
+      cowl.position.set(0, 0.46, 0.08);
+      cowl.rotation.x = 0.22;
+      const pin = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), accentGlowMat);
+      pin.position.set(0, 0.38, -0.34);
+      headGroup.add(cowl, pin);
+    } else {
+      // Forest Season: Sculpted Ranger Hat with Folded Brim, Gold Hatband & Arched Golden Feather Plume
+      const hatBrim = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.055, 6, 14), m.emeraldCloth);
+      hatBrim.rotation.x = Math.PI / 2 + 0.2;
+      hatBrim.position.set(-0.02, 0.31, 0.05);
+      const hatBand = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.025, 6, 14), m.gold);
+      hatBand.rotation.x = Math.PI / 2 + 0.2;
+      hatBand.position.set(-0.02, 0.35, 0.06);
+      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.33, 0.42, 10), m.emeraldCloth);
+      hat.position.set(-0.04, 0.49, 0.1);
+      hat.rotation.x = 0.32;
+      hat.rotation.z = 0.14;
+      const feather = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.44, 5), m.gold);
+      feather.scale.set(0.55, 1, 1.25);
+      feather.position.set(0.22, 0.54, 0.06);
+      feather.rotation.z = -0.58;
+      feather.rotation.x = 0.2;
+      headGroup.add(hatBrim, hatBand, hat, feather);
+    }
 
-    // Leather Quiver on Back packed with 3 Visible Feathered Arrows
+    // Back Quiver with Seasonal Fletching
     const quiverGrp = new THREE.Group();
     quiverGrp.position.set(-0.2, 0.62, 0.3);
     quiverGrp.rotation.z = -0.32;
-    const quiver = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.085, 0.48, 8), m.leather);
-    const qTrim = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.022, 6, 10).rotateX(Math.PI / 2), m.gold);
+    const quiver = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.085, 0.48, 8), sid === 2 ? clothMat : m.leather);
+    const qTrim = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.022, 6, 10).rotateX(Math.PI / 2), trimMat);
     qTrim.position.y = 0.23;
     quiverGrp.add(quiver, qTrim);
     for (const [ax, az] of [[-0.04, 0.02], [0.04, 0.01], [0, -0.04]]) {
       const aShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.24, 5), m.wood);
       aShaft.position.set(ax, 0.32, az);
-      const fletch = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.09, 4), m.crimson);
+      const fletch = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.09, 4), sid === 1 ? m.crimson : accentGlowMat);
       fletch.position.set(ax, 0.44, az);
       quiverGrp.add(aShaft, fletch);
     }
     rig.add(quiverGrp);
 
-    // Real CC0 Quaternius Sculpted Golden Recurve Bow + Knocked Arrow (fitAxis: 'max' so arrow is exact 0.76m horizontal!)
-    const glbBow = AssetLibrary.instantiateStatic('weapons/bow_golden', 0.96, { fitAxis: 'max', castShadow: true, receiveShadow: false });
-    if (glbBow) {
-      glbBow.position.set(0.02, -0.42, -0.22);
-      glbBow.rotation.y = Math.PI / 2;
-      weaponPivot.add(glbBow);
-    } else {
-      const bowArc = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.045, 6, 16, Math.PI), m.wood);
+    // Seasonal Bow Silhouettes (Forest Golden Recurve GLB / Snow Crystal Frost Bow / Lava Serrated Ember Bow)
+    if (sid === 2 || sid === 3) {
+      const bowMat = sid === 2 ? icePlateMat : obsidianMat;
+      const bowArc = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.055, 6, 14, Math.PI), bowMat);
       bowArc.rotation.y = Math.PI / 2;
       bowArc.rotation.z = -Math.PI / 2;
-      bowArc.position.set(0, 0.05, -0.18);
-      const bowString = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.82, 4), m.muzzleCream);
-      bowString.position.set(0, 0.05, -0.16);
+      bowArc.position.set(0, 0.06, -0.2);
+      for (const ty of [-0.42, 0.42]) {
+        const limbTip = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), accentGlowMat);
+        limbTip.position.set(0, 0.06 + ty, -0.22);
+        weaponPivot.add(limbTip);
+      }
+      const bowString = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.88, 4), accentGlowMat);
+      bowString.position.set(0, 0.06, -0.18);
       weaponPivot.add(bowArc, bowString);
+    } else {
+      const glbBow = AssetLibrary.instantiateStatic('weapons/bow_golden', 0.96, { fitAxis: 'max', castShadow: true, receiveShadow: false });
+      if (glbBow) {
+        glbBow.position.set(0.02, -0.42, -0.22);
+        glbBow.rotation.y = Math.PI / 2;
+        weaponPivot.add(glbBow);
+      } else {
+        const bowArc = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.045, 6, 16, Math.PI), m.wood);
+        bowArc.rotation.y = Math.PI / 2;
+        bowArc.rotation.z = -Math.PI / 2;
+        bowArc.position.set(0, 0.05, -0.18);
+        weaponPivot.add(bowArc);
+      }
     }
     bowArrow = new THREE.Group();
-    const glbArrow = AssetLibrary.instantiateStatic('weapons/arrow', 0.76, { fitAxis: 'max', castShadow: false });
+    const glbArrow = sid === 1 ? AssetLibrary.instantiateStatic('weapons/arrow', 0.76, { fitAxis: 'max', castShadow: false }) : null;
     if (glbArrow) {
       glbArrow.rotation.y = Math.PI;
       glbArrow.position.set(0, 0.04, -0.36);
       bowArrow.add(glbArrow);
     } else {
-      const nockShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.68, 5).rotateX(Math.PI / 2), m.wood);
+      const nockShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.7, 5).rotateX(Math.PI / 2), trimMat);
       nockShaft.position.set(0, 0.05, -0.36);
-      const nockTip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.14, 4).rotateX(-Math.PI / 2), m.gold);
+      const nockTip = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.18, 4).rotateX(-Math.PI / 2), accentGlowMat);
       nockTip.position.set(0, 0.05, -0.74);
       bowArrow.add(nockShaft, nockTip);
     }
     weaponPivot.add(bowArrow);
   } else if (catClass === 'knight') {
-    // Sculpted Steel Breastplate, Gold Gorget Trim, Twin Pauldrons & Gold-Bordered Royal Crimson Cape
-    const armor = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.33, 0.54, 10), m.steel);
+    // Distinct Seasonal Knight Armor & Weapons (Royal Knight / Ice Guardian / Magma Berserker / Paladin / Void Knight)
+    const plateMat = sid === 2 ? icePlateMat : sid === 3 ? obsidianMat : m.steel;
+    const armor = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.33, 0.54, 10), plateMat);
     armor.position.set(0, 0.55, 0);
     rig.add(armor);
-    const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.38, 0.24), m.steel);
+    const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.38, 0.24), plateMat);
     chestPlate.position.set(0, 0.58, -0.2);
     rig.add(chestPlate);
-    const gorget = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.042, 6, 14), m.gold);
+    const gorget = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.042, 6, 14), sid === 2 ? snowFurTrimMat : trimMat);
     gorget.rotation.x = Math.PI / 2;
     gorget.position.set(0, 0.78, 0);
     rig.add(gorget);
@@ -438,200 +540,339 @@ export function createCatModel(catClass) {
     belt.position.set(0, 0.36, 0);
     rig.add(belt);
     for (const sx of [-0.36, 0.36]) {
-      const pauldron = new THREE.Mesh(g.catPauldron, m.steel);
+      const pauldron = new THREE.Mesh(g.catPauldron, plateMat);
       pauldron.position.set(sx, 0.74, -0.02);
       pauldron.rotation.z = sx < 0 ? 0.32 : -0.32;
-      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.02, 6, 12), m.gold);
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.02, 6, 12), trimMat);
       trim.rotation.x = Math.PI / 2;
       trim.position.y = 0.01;
       pauldron.add(trim);
+      if (sid === 3 || sid === 5) {
+        const spk = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.24, 5), accentGlowMat);
+        spk.position.set(0, 0.16, 0);
+        pauldron.add(spk);
+      }
       rig.add(pauldron);
     }
     capeMesh = new THREE.Group();
     capeMesh.position.set(0, 0.52, 0.16);
     capeMesh.rotation.x = 0.22;
-    const capeBody = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.39, 0.66, 8, 1, true, Math.PI * 0.72, Math.PI * 0.56), m.crimson);
-    capeBody.material.side = THREE.DoubleSide;
-    const capeHem = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.4, 0.08, 8, 1, true, Math.PI * 0.72, Math.PI * 0.56), m.gold);
+    const capeBodyMat = sid === 1 ? m.crimson : clothMat.clone();
+    capeBodyMat.side = THREE.DoubleSide;
+    const capeBody = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.39, 0.66, 8, 1, true, Math.PI * 0.72, Math.PI * 0.56), capeBodyMat);
+    const capeHem = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.4, 0.08, 8, 1, true, Math.PI * 0.72, Math.PI * 0.56), trimMat);
     capeHem.position.y = -0.3;
     capeMesh.add(capeBody, capeHem);
     rig.add(capeMesh);
 
-    // Steel Sallet Helm Band + Cheek Guard Wings + Sculpted Arched Crimson Plume Crest
-    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.44, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.46), m.steel);
+    // Distinct Seasonal Helmets
+    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.44, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.46), plateMat);
     helm.position.set(0, 0.07, 0.02);
     headGroup.add(helm);
-    const helmRim = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.028, 6, 16), m.gold);
+    const helmRim = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.028, 6, 16), trimMat);
     helmRim.rotation.x = Math.PI / 2;
     helmRim.position.set(0, 0.12, 0.02);
     headGroup.add(helmRim);
-    for (const sx of [-0.38, 0.38]) {
-      const cheekGuard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.18), m.steel);
-      cheekGuard.position.set(sx, 0.02, -0.14);
-      cheekGuard.rotation.z = sx < 0 ? 0.18 : -0.18;
-      headGroup.add(cheekGuard);
-    }
-    const plume = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.068, 7, 12, Math.PI * 0.85), m.crimson);
-    plume.rotation.y = Math.PI / 2;
-    plume.rotation.z = 0.25;
-    plume.position.set(0, 0.44, 0.06);
-    headGroup.add(plume);
 
-    // Real CC0 Quaternius Royal Heraldic Shield on left paw + Forged Golden Broadsword on right paw!
+    if (sid === 2) {
+      // Ice Guardian: Swept Glacial Crystal Horns + Frost Brow Gem
+      for (const sx of [-1, 1]) {
+        const hMesh = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.48, 5), accentGlowMat);
+        hMesh.position.set(sx * 0.36, 0.42, 0.02);
+        hMesh.rotation.z = -sx * 0.58;
+        headGroup.add(hMesh);
+      }
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), accentGlowMat);
+      gem.position.set(0, 0.22, -0.4);
+      headGroup.add(gem);
+    } else if (sid === 3) {
+      // Magma Berserker: Heavy Curved Volcanic Bull Horns + Glowing Ridge Crest
+      for (const sx of [-1, 1]) {
+        const h1 = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.52, 6), obsidianMat);
+        h1.position.set(sx * 0.38, 0.42, 0);
+        h1.rotation.z = -sx * 0.72;
+        headGroup.add(h1);
+      }
+      const crest = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.28, 0.46), accentGlowMat);
+      crest.position.set(0, 0.46, 0.04);
+      headGroup.add(crest);
+    } else {
+      for (const sx of [-0.38, 0.38]) {
+        const cheekGuard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.18), plateMat);
+        cheekGuard.position.set(sx, 0.02, -0.14);
+        cheekGuard.rotation.z = sx < 0 ? 0.18 : -0.18;
+        headGroup.add(cheekGuard);
+      }
+      const plume = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.068, 7, 12, Math.PI * 0.85), sid === 1 ? m.crimson : accentGlowMat);
+      plume.rotation.y = Math.PI / 2;
+      plume.rotation.z = 0.25;
+      plume.position.set(0, 0.44, 0.06);
+      headGroup.add(plume);
+    }
+
+    // Distinct Seasonal Shield + Weapon Silhouettes!
     const shieldGroup = new THREE.Group();
     shieldGroup.position.set(-0.46, 0.56, -0.22);
     shieldGroup.rotation.y = 0.42;
-    const glbShield = AssetLibrary.instantiateStatic('weapons/shield_celtic', 0.72, { castShadow: true, receiveShadow: false });
-    if (glbShield) {
-      glbShield.position.set(0, -0.34, 0);
-      glbShield.rotation.y = Math.PI;
-      shieldGroup.add(glbShield);
+    if (sid === 2) {
+      // Ice Guardian: Hexagonal Crystalline Ice Tower Shield
+      const hexShield = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.34, 0.12, 6).rotateX(Math.PI / 2), icePlateMat);
+      const hexCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), accentGlowMat);
+      hexCore.position.z = -0.08;
+      shieldGroup.add(hexShield, hexCore);
+    } else if (sid === 3) {
+      // Magma Berserker: Spiked Round Basalt Buckler with Molten Boss
+      const buckler = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.1, 10).rotateX(Math.PI / 2), obsidianMat);
+      const bossSpike = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.24, 6).rotateX(-Math.PI / 2), accentGlowMat);
+      bossSpike.position.z = -0.14;
+      shieldGroup.add(buckler, bossSpike);
     } else {
-      const shieldTop = new THREE.Mesh(g.catShieldTop, m.steel);
-      shieldTop.position.y = 0.12;
-      const shieldBot = new THREE.Mesh(g.catShieldBot, m.steel);
-      shieldBot.rotation.x = Math.PI;
-      shieldBot.rotation.y = Math.PI / 4;
-      shieldBot.scale.set(0.32, 1, 1.32);
-      shieldBot.position.y = -0.23;
-      shieldGroup.add(shieldTop, shieldBot);
+      const glbShield = AssetLibrary.instantiateStatic('weapons/shield_celtic', 0.72, { castShadow: true, receiveShadow: false });
+      if (glbShield) {
+        glbShield.position.set(0, -0.34, 0);
+        glbShield.rotation.y = Math.PI;
+        shieldGroup.add(glbShield);
+      } else {
+        const shieldTop = new THREE.Mesh(g.catShieldTop, plateMat);
+        shieldTop.position.y = 0.12;
+        shieldGroup.add(shieldTop);
+      }
     }
     rig.add(shieldGroup);
 
     weaponPivot.position.set(0.45, 0.62, -0.14);
-    const glbSword = AssetLibrary.instantiateStatic('weapons/sword_golden', 1.18, { castShadow: true, receiveShadow: false });
-    if (glbSword) {
-      glbSword.position.set(0, -0.18, 0);
-      weaponPivot.add(glbSword);
-    } else {
-      const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.075, 0.09), m.gold);
-      const blade = new THREE.Mesh(g.catBlade, m.steel);
-      blade.position.set(0, 0.4, 0);
-      const bladeTip = new THREE.Mesh(g.catBladeTip, m.steel);
-      bladeTip.rotation.y = Math.PI / 4;
-      bladeTip.scale.set(0.56, 1, 1.05);
-      bladeTip.position.set(0, 0.88, 0);
+    if (sid === 3) {
+      // Magma Berserker: Twin-Edged Molten Battle-Axe!
+      const haft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 1.15, 6), obsidianMat);
+      haft.position.y = 0.32;
+      const axeHead = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.46, 0.56), obsidianMat);
+      axeHead.position.y = 0.76;
+      const axeEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 8, 1, false, -0.8, 1.6).rotateZ(Math.PI / 2), accentGlowMat);
+      axeEdge.position.set(0, 0.76, -0.12);
+      weaponPivot.add(haft, axeHead, axeEdge);
+    } else if (sid === 2) {
+      // Ice Guardian: Glowing Crystal Frost Greatsword!
+      const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.1), trimMat);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.88, 0.18), icePlateMat);
+      blade.position.y = 0.48;
+      const bladeTip = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.28, 4), accentGlowMat);
+      bladeTip.position.y = 1.04;
       weaponPivot.add(hilt, blade, bladeTip);
+    } else {
+      const glbSword = AssetLibrary.instantiateStatic('weapons/sword_golden', 1.18, { castShadow: true, receiveShadow: false });
+      if (glbSword) {
+        glbSword.position.set(0, -0.18, 0);
+        weaponPivot.add(glbSword);
+      } else {
+        const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.075, 0.09), m.gold);
+        const blade = new THREE.Mesh(g.catBlade, m.steel);
+        blade.position.set(0, 0.4, 0);
+        weaponPivot.add(hilt, blade);
+      }
     }
   } else if (catClass === 'mage') {
-    // Layered Starry Royal Indigo Robe + Gold-Trimmed Shoulder Capelet
-    const robe = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.88, 12), m.indigoCloth);
+    // Distinct Seasonal Mage Robe, Hat/Crown & Staff!
+    const robeMat = sid === 1 ? m.indigoCloth : clothMat;
+    const robe = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.88, 12), robeMat);
     robe.position.set(0, 0.44, 0);
-    const capelet = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.34, 12), m.indigoCloth);
+    const capelet = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.34, 12), sid === 2 ? snowFurTrimMat : robeMat);
     capelet.position.set(0, 0.72, 0);
-    const capeTrim = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.032, 6, 14).rotateX(Math.PI / 2), m.gold);
+    const capeTrim = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.032, 6, 14).rotateX(Math.PI / 2), trimMat);
     capeTrim.position.set(0, 0.56, 0);
-    const sash = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.042, 6, 14).rotateX(Math.PI / 2), m.gold);
+    const sash = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.042, 6, 14).rotateX(Math.PI / 2), trimMat);
     sash.position.set(0, 0.42, 0);
     rig.add(robe, capelet, capeTrim, sash);
 
-    // Storybook Bent-Tip Wizard Hat with Gold Band & Star Buckle
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.6, 0.06, 16), m.indigoCloth);
-    brim.position.set(0, 0.34, 0.02);
-    const coneLow = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, 0.44, 12), m.indigoCloth);
-    coneLow.position.set(0, 0.56, 0.04);
-    coneLow.rotation.x = 0.14;
-    const coneTip = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.52, 10), m.indigoCloth);
-    coneTip.position.set(0.08, 0.92, 0.18);
-    coneTip.rotation.x = 0.58;
-    coneTip.rotation.z = -0.24;
-    const tipStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), m.gold);
-    tipStar.position.set(0.16, 1.12, 0.34);
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.042, 6, 16).rotateX(Math.PI / 2), m.gold);
-    band.position.set(0, 0.38, 0.02);
-    const buckle = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), m.arcaneCrystal);
-    buckle.position.set(0, 0.4, -0.35);
-    headGroup.add(brim, coneLow, coneTip, tipStar, band, buckle);
+    if (sid === 2) {
+      // Snow Sorcerer: 5-Spike Crystalline Snowflake Diadem Crown!
+      const crownRing = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.04, 6, 16).rotateX(Math.PI / 2), icePlateMat);
+      crownRing.position.set(0, 0.34, 0);
+      headGroup.add(crownRing);
+      for (let sp = 0; sp < 5; sp++) {
+        const ang = (sp / 5) * Math.PI * 2;
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.075, sp === 0 ? 0.56 : 0.38, 4), accentGlowMat);
+        spike.position.set(Math.sin(ang) * 0.33, 0.54 + (sp === 0 ? 0.08 : 0), -Math.cos(ang) * 0.33);
+        headGroup.add(spike);
+      }
+    } else if (sid === 3) {
+      // Ember Wizard: Blazing Flame-Crest Crown!
+      const circlet = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.045, 6, 16).rotateX(Math.PI / 2), obsidianMat);
+      circlet.position.set(0, 0.34, 0);
+      headGroup.add(circlet);
+      for (const [fx, fy, fz, h] of [[0, 0.62, -0.34, 0.52], [-0.26, 0.52, -0.22, 0.36], [0.26, 0.52, -0.22, 0.36]]) {
+        const fl = new THREE.Mesh(new THREE.ConeGeometry(0.09, h, 5), accentGlowMat);
+        fl.position.set(fx, fy, fz);
+        headGroup.add(fl);
+      }
+    } else {
+      // Forest / Moonlit / Shadow Wizard Hat
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.6, 0.06, 16), robeMat);
+      brim.position.set(0, 0.34, 0.02);
+      const coneLow = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, 0.44, 12), robeMat);
+      coneLow.position.set(0, 0.56, 0.04);
+      coneLow.rotation.x = 0.14;
+      const coneTip = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.52, 10), robeMat);
+      coneTip.position.set(0.08, 0.92, 0.18);
+      coneTip.rotation.x = 0.58;
+      coneTip.rotation.z = -0.24;
+      const tipStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), trimMat);
+      tipStar.position.set(0.16, 1.12, 0.34);
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.042, 6, 16).rotateX(Math.PI / 2), trimMat);
+      band.position.set(0, 0.38, 0.02);
+      const buckle = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), accentGlowMat);
+      buckle.position.set(0, 0.4, -0.35);
+      headGroup.add(brim, coneLow, coneTip, tipStar, band, buckle);
+    }
 
-    // Arcane Crystal Staff with Golden Crescent Cradle + Orbiting Mini Rune Orb
-    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.38, 8), m.wood);
+    // Seasonal Magic Staff
+    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.38, 8), sid === 2 ? icePlateMat : sid === 3 ? obsidianMat : m.wood);
     staff.position.set(0, 0.25, -0.15);
-    const cradle = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.036, 6, 14, Math.PI * 1.35), m.gold);
+    const cradle = new THREE.Mesh(
+      sid === 3 ? new THREE.TorusGeometry(0.26, 0.045, 6, 14) : new THREE.TorusGeometry(0.24, 0.036, 6, 14, Math.PI * 1.35),
+      trimMat
+    );
     cradle.position.set(0, 1.0, -0.15);
     cradle.rotation.z = Math.PI * 0.82;
-    crystalMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), m.arcaneCrystal);
+    crystalMesh = new THREE.Mesh(
+      sid === 3 ? new THREE.DodecahedronGeometry(0.2, 0) : new THREE.OctahedronGeometry(0.24, 0),
+      sid === 1 ? m.arcaneCrystal : accentGlowMat
+    );
     crystalMesh.position.set(0, 1.02, -0.15);
-    orbitOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), m.gold);
+    orbitOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), trimMat);
     orbitOrb.position.set(-0.34, 0.95, -0.2);
     weaponPivot.position.set(0.42, 0.52, -0.1);
     weaponPivot.add(staff, cradle, crystalMesh, orbitOrb);
   } else if (catClass === 'cannon') {
-    // Engineer Vest, Brass-Brimmed Artillery Cap, Brass Goggles & Glowing Slow-Match Linstock Torch
-    const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.39, 0.54, 10), m.leather);
+    // Distinct Seasonal Artillery Engineer & Cannon!
+    const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.39, 0.54, 10), sid === 1 ? m.leather : clothMat);
     vest.position.set(0, 0.52, 0);
-    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.038, 6, 12).rotateX(Math.PI / 2), m.brass);
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.038, 6, 12).rotateX(Math.PI / 2), trimMat);
     belt.position.set(0, 0.38, 0);
     rig.add(vest, belt);
 
-    const engCap = new THREE.Mesh(new THREE.SphereGeometry(0.43, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), m.leather);
+    const engCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.43, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45),
+      sid === 2 ? snowFurTrimMat : sid === 3 ? obsidianMat : m.leather
+    );
     engCap.position.set(0, 0.1, 0.02);
-    const capBrim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 6, 14).rotateX(Math.PI / 2), m.brass);
+    const capBrim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 6, 14).rotateX(Math.PI / 2), trimMat);
     capBrim.position.set(0, 0.15, 0.02);
     headGroup.add(engCap, capBrim);
     for (const gx of [-0.15, 0.15]) {
-      const goggle = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.034, 6, 12), m.brass);
+      const goggle = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.034, 6, 12), trimMat);
       goggle.position.set(gx, 0.22, -0.37);
-      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.085, 8), m.arcaneCrystal);
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.085, 8), sid === 1 ? m.arcaneCrystal : accentGlowMat);
       lens.position.set(gx, 0.22, -0.38);
       lens.rotation.y = Math.PI;
       headGroup.add(goggle, lens);
     }
 
-    // Slow-match linstock igniter torch held ready in right paw
     const torchStick = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.62, 6), m.wood);
     torchStick.position.set(0, 0.22, -0.1);
-    const torchEmber = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), new THREE.MeshBasicMaterial({ color: 0xffa638, toneMapped: false }));
+    const torchEmber = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.095, 0),
+      new THREE.MeshBasicMaterial({ color: sid === 2 ? 0x7ef6ff : 0xffa638, toneMapped: false })
+    );
     torchEmber.position.set(0, 0.56, -0.1);
     weaponPivot.position.set(-0.34, 0.55, -0.2);
     weaponPivot.add(torchStick, torchEmber);
 
-    // Offset cat cleanly beside its Royal Bombard Cannon
     rig.position.set(0.64, 0, 0.18);
 
-    // Ornate Brass-and-Oak Royal Bombard Cannon (spoked wheels, iron rims, trunnion brackets & breech cascabel!)
+    // Distinct Seasonal Cannon Barrel & Carriage Geometry
     const cannonGroup = new THREE.Group();
-    const carriage = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34, 0.98), m.wood);
+    const carriageMat = sid === 2 ? icePlateMat : sid === 3 ? obsidianMat : m.wood;
+    const barrelMat = sid === 2 ? icePlateMat : sid === 3 ? obsidianMat : m.darkSteel;
+    const bandMat = sid === 1 ? m.brass : accentGlowMat;
+    const carriage = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34, 0.98), carriageMat);
     carriage.position.set(0, 0.32, 0);
     carriage.castShadow = true;
     cannonGroup.add(carriage);
     for (const wx of [-0.46, 0.46]) {
       const wheelGrp = new THREE.Group();
       wheelGrp.position.set(wx, 0.32, 0.05);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.055, 6, 14).rotateY(Math.PI / 2), m.darkSteel);
-      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.14, 8).rotateZ(Math.PI / 2), m.brass);
-      const sp1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.54, 0.06), m.wood);
-      const sp2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.54), m.wood);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.055, 6, 14).rotateY(Math.PI / 2), barrelMat);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.14, 8).rotateZ(Math.PI / 2), bandMat);
+      const sp1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.54, 0.06), carriageMat);
+      const sp2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.54), carriageMat);
       wheelGrp.add(rim, hub, sp1, sp2);
       cannonGroup.add(wheelGrp);
-      // Trunnion brass side cheek brackets
-      const trun = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.38, 0.24), m.brass);
+      const trun = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.38, 0.24), bandMat);
       trun.position.set(wx * 0.78, 0.56, 0.04);
       cannonGroup.add(trun);
     }
     cannonBarrel = new THREE.Group();
     cannonBarrel.position.set(0, 0.7, 0);
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.35, 1.4, 14), m.darkSteel);
+    // Hexagonal Glacier Mortar (Snow) vs Flanged Dragon-Jaw Magma Cannon (Lava) vs Round Brass Bombard (Forest)
+    const tubeSegs = sid === 2 ? 6 : sid === 3 ? 8 : 14;
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.36, 1.42, tubeSegs), barrelMat);
     tube.rotation.x = Math.PI / 2;
     tube.position.set(0, 0, -0.2);
     tube.castShadow = true;
-    const muzzleRing = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.058, 8, 16), m.brass);
+    const muzzleRing = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.06, 8, tubeSegs), bandMat);
     muzzleRing.position.set(0, 0, -0.88);
-    const midRing = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.042, 6, 16), m.brass);
+    const midRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.044, 6, tubeSegs), bandMat);
     midRing.position.set(0, 0, -0.24);
-    const breechRing = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.058, 8, 16), m.brass);
+    const breechRing = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.058, 8, tubeSegs), bandMat);
     breechRing.position.set(0, 0, 0.38);
-    const cascabel = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), m.brass);
+    const cascabel = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), bandMat);
     cascabel.position.set(0, 0, 0.58);
     cannonBarrel.add(tube, muzzleRing, midRing, breechRing, cascabel);
+    if (sid === 3) {
+      // Volcanic Dragon-Jaw Horns on barrel muzzle!
+      for (const sx of [-0.26, 0.26]) {
+        const jawSpike = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.34, 5), accentGlowMat);
+        jawSpike.rotation.x = -Math.PI / 2;
+        jawSpike.position.set(sx, 0.16, -0.95);
+        cannonBarrel.add(jawSpike);
+      }
+    } else if (sid === 2) {
+      // Floating frost crystal fins on glacier mortar
+      for (const sx of [-0.32, 0.32]) {
+        const fin = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), accentGlowMat);
+        fin.scale.set(0.5, 1.0, 2.2);
+        fin.position.set(sx, 0.06, -0.3);
+        cannonBarrel.add(fin);
+      }
+    }
     cannonGroup.add(cannonBarrel);
     root.add(cannonGroup);
   }
 
-  // Evolution Aura Ring (hidden at lv1-2, glowing gold at lv3+)
+  // Evolution Aura Ring (hidden at lv1-2, glowing at lv3+) + Knight Guardian Aura Ring (hidden until Guardian Aura / Battle Formation)
   const evoRing = new THREE.Mesh(g.ringAura, m.evoAura);
   evoRing.position.set(0, 0.06, 0);
   evoRing.visible = false;
   root.add(evoRing);
+
+  let auraRing = null;
+  if (catClass === 'knight') {
+    const auraMat = getSeasonalMat(
+      'knightGuardianRing',
+      () =>
+        new THREE.MeshBasicMaterial({
+          color: 0x7ef6d8,
+          transparent: true,
+          opacity: 0.42,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+    );
+    auraRing = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.38, 28).rotateX(-Math.PI / 2), auraMat);
+    auraRing.position.set(0, 0.08, 0);
+    auraRing.visible = false;
+    root.add(auraRing);
+  }
+
+  // Keep shadow silhouette crisp on torso/head/weapon while skipping tiny micro facial details from shadow pass
+  headGroup.traverse((c) => {
+    if (c.isMesh && c.geometry) {
+      if (!c.geometry.boundingSphere) c.geometry.computeBoundingSphere();
+      if (c.geometry.boundingSphere && c.geometry.boundingSphere.radius < 0.22) {
+        c.castShadow = false;
+      }
+    }
+  });
 
   return {
     root,
@@ -646,6 +887,7 @@ export function createCatModel(catClass) {
     capeMesh,
     feet,
     evoRing,
+    auraRing,
   };
 }
 

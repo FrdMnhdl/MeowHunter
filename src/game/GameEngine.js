@@ -180,6 +180,13 @@ export class GameEngine {
       if (this.menuScene) this.menuScene.resize(w, h);
       this.renderer.setSize(w, h);
       this.composer.setSize(w, h);
+      if (this.qualityMode === 'auto') {
+        const autoQ = detectDeviceQuality();
+        if (autoQ !== this.quality) {
+          this.applyQuality('auto', false);
+          if (this.hooks.onQualityChange) this.hooks.onQualityChange(this.quality);
+        }
+      }
     };
     window.addEventListener('resize', this._onResize);
   }
@@ -246,6 +253,7 @@ export class GameEngine {
     this.victory = false;
     this.collapsing = false;
     this.mode = 'menu';
+    if (this.menuScene) this.menuScene.triggerGateOpen(false);
     this.audio.setIntensity('normal');
     this.audio.setMusicTheme('menu');
     this.audio.setAmbience('forest');
@@ -259,6 +267,10 @@ export class GameEngine {
 
   onMenuHover(key) {
     if (this.menuScene) this.menuScene.reactToButton(key);
+  }
+
+  triggerMenuGateOpen(open = true) {
+    if (this.menuScene) this.menuScene.triggerGateOpen(open);
   }
 
   updateAudioSettings(partial) {
@@ -615,7 +627,7 @@ export class GameEngine {
       pendingRewards: [],
     };
 
-    this.combatSystem.syncCatRoster(this.state.catCounts, this.state.catLevels);
+    this.combatSystem.syncCatRoster(this.state.catCounts, this.state.catLevels, this.state.seasonId);
     this.recomputeSynergies(true);
     this.hooks.onHudUpdate(this);
   }
@@ -713,7 +725,7 @@ export class GameEngine {
     if (this.state.gold < cost) return false;
     this.state.gold -= cost;
     this.state.catCounts[classId] += 1;
-    this.combatSystem.syncCatRoster(this.state.catCounts, this.state.catLevels);
+    this.combatSystem.syncCatRoster(this.state.catCounts, this.state.catLevels, this.state.seasonId);
     this.audio.play('upgrade');
     this.hooks.onHudUpdate(this);
     return true;
@@ -733,7 +745,7 @@ export class GameEngine {
   }
 
   refreshCatVisuals() {
-    this.combatSystem.syncCatRoster(this.state.catCounts, this.state.catLevels);
+    this.combatSystem.syncCatRoster(this.state.catCounts, this.state.catLevels, this.state.seasonId);
     for (const c of this.combatSystem.cats) {
       this.vfx.burst(c.x, c.y + 1.0, c.z, 0xffd85c, 8, 4.5, 0.85, 1.5);
     }
@@ -810,6 +822,7 @@ export class GameEngine {
       const unlocked = s.check(this.state);
       if (unlocked && !this.activeSynergies.has(s.id)) {
         this.activeSynergies.add(s.id);
+        this.storage.markSynergyDiscovered(s.id);
         if (!silent) {
           this.hooks.onSynergyUnlock(s);
           this.audio.play('levelup');
@@ -912,10 +925,13 @@ export class GameEngine {
     const sk = this.state.skills;
     const hasRelic = (eff) => this.state.relics.some((r) => r.effect === eff);
 
-    // Boss Magma Shield adds temporary +15% armor; armor capped fairly so physical builds stay viable
+    // Boss Magma Shield adds temporary +15% armor; Armor Breaker shreds enemy armor!
     let effectiveArmor = Math.min(0.58, enemy.armor + (enemy.shieldTimer > 0 ? 0.15 : 0));
+    if (enemy.armorShredTimer > 0 && enemy.armorShredAmt > 0) {
+      effectiveArmor *= 1 - enemy.armorShredAmt;
+    }
     if (opts.isMagic || opts.isLightning) {
-      effectiveArmor *= 0.2;
+      effectiveArmor *= (sk.manaOverload || 0) >= 5 ? 0 : 0.2;
     } else if (sk.piercing >= 6) {
       effectiveArmor *= 0.35;
     } else if (sk.piercing >= 5) {
@@ -926,11 +942,65 @@ export class GameEngine {
 
     let dmg = Math.max(1, Math.round(rawDamage * (1 - effectiveArmor)));
 
-    // Frozen vulnerability from Ice Skill Lv.3+ and Glacier Relic
+    // Cross-Cat Arcane Infusion + Guardian Arcane synergy bonus magic damage!
+    if (opts.isArcaneInfused && !opts.isMagic) {
+      const infLv = sk.arcaneInfusion || 0;
+      const infMult = [0, 0.16, 0.24, 0.32, 0.40, 0.48, 0.58][infLv] || 0;
+      const synBonus = this.activeSynergies.has('guardian_arcane') ? 0.22 : 0;
+      dmg += Math.max(1, Math.round(rawDamage * (infMult + synBonus) * 0.92));
+    }
+
+    // Vulnerability bonuses: Frozen (Ice / Frost Nova), Stunned (Shield Bash Lv 5+), Armor Shred (Armor Breaker Lv 3+)
     if (enemy.slowTimer > 0) {
-      const iceVuln = sk.iceArrows >= 6 ? 1.30 : sk.iceArrows >= 5 ? 1.22 : sk.iceArrows >= 3 ? 1.12 : 1.0;
+      const iceVuln = sk.iceArrows >= 6 ? 1.30 : sk.iceArrows >= 5 ? 1.22 : sk.iceArrows >= 3 ? 1.12 : (sk.frostNova || 0) >= 5 ? 1.20 : 1.0;
       const relicVuln = hasRelic('frozenBonusDamage') ? 1.22 : 1.0;
       dmg = Math.round(dmg * iceVuln * relicVuln);
+    }
+    if (enemy.stunTimer > 0 && (sk.shieldBash || 0) >= 5) {
+      dmg = Math.round(dmg * 1.18);
+    }
+    if (enemy.armorShredTimer > 0 && (sk.armorBreaker || 0) >= 3) {
+      const abVuln = (sk.armorBreaker || 0) >= 6 ? 1.25 : (sk.armorBreaker || 0) >= 5 ? 1.18 : 1.10;
+      dmg = Math.round(dmg * abVuln);
+    }
+
+    // Cross-Cat Mana Resonance Echo when non-Mage units hit a Mana-Primed enemy!
+    if (enemy.manaPrimedTimer > 0 && opts.fromClass && opts.fromClass !== 'mage' && !opts.isResonanceEcho) {
+      const mrLv = sk.manaResonance || 0;
+      if (mrLv > 0) {
+        enemy.manaPrimedTimer = 0;
+        const echoMult = [0, 0.22, 0.30, 0.34, 0.40, 0.46, 0.52][mrLv] || 0.22;
+        const echoDmg = Math.max(2, Math.round(dmg * echoMult));
+        dmg += echoDmg;
+        this.vfx.spawnRing(enemy.x, 0.18, enemy.z, 0xc87dff, mrLv >= 3 ? 2.4 : 1.5, 0.28, 1.7);
+        if (mrLv >= 5) this.state.castleHp = Math.min(this.state.castleMaxHp, this.state.castleHp + 3);
+      }
+    }
+
+    // Season 1 Exclusive: Forest Thorns vine snare & poison ticks on ground enemies!
+    const ftLv = sk.forestThorns || 0;
+    if (ftLv > 0 && !enemy.flying && !opts.isVineProc && Math.random() < [0, 0.18, 0.24, 0.28, 0.32, 0.38, 0.45][ftLv]) {
+      enemy.slowTimer = Math.max(enemy.slowTimer, 2.5);
+      enemy.slowMult = Math.min(enemy.slowMult, 0.45);
+      enemy.burnTimer = Math.max(enemy.burnTimer, 2.5);
+      enemy.burnDps = Math.max(enemy.burnDps, 8 + ftLv * 5);
+      this.vfx.spawnRing(enemy.x, 0.15, enemy.z, 0x58d464, ftLv >= 3 ? 2.4 : 1.4, 0.34, 1.5);
+      if (ftLv >= 5) this.state.castleHp = Math.min(this.state.castleMaxHp, this.state.castleHp + 4);
+    }
+
+    // Season 4 Exclusive: Lunar Eclipse crescent moonbeam wave on critical hits!
+    const leLv = sk.lunarEclipse || 0;
+    if (leLv > 0 && opts.isCrit && !opts.isEclipseProc) {
+      const ecDmg = Math.round(dmg * (0.35 + leLv * 0.11));
+      this.vfx.spawnRing(enemy.x, 0.25, enemy.z, 0x9ef8ff, 3.0, 0.32, 1.8);
+      if (leLv >= 4) this.state.castleHp = Math.min(this.state.castleMaxHp, this.state.castleHp + 4);
+      this.spatialGrid.queryRadius(enemy.x, enemy.z, 3.0, this._queryBuf);
+      const snap = this._queryBuf.slice();
+      for (let k = 0; k < snap.length; k++) {
+        if (snap[k] !== enemy && snap[k].active) {
+          this._damageEnemy(snap[k], ecDmg, { isMagic: true, isEclipseProc: true, color: 0x9ef8ff });
+        }
+      }
     }
 
     enemy.hp -= dmg;
@@ -1049,6 +1119,29 @@ export class GameEngine {
       this._triggerFrostNova({ x: ex, z: ez }, Math.round(18 + this.state.wave * 4));
     }
 
+    // Season 5 Exclusive: Void Rift death implosion pulling & damaging nearby foes!
+    const vrLv = sk.voidRift || 0;
+    if (vrLv > 0) {
+      const vrRad = 2.4 + vrLv * 0.25;
+      this.vfx.spawnRing(ex, 0.2, ez, 0xd874ff, vrRad, 0.42, 1.9);
+      this.spatialGrid.queryRadius(ex, ez, vrRad, this._queryBuf);
+      const vrSnap = this._queryBuf.slice();
+      const vrDmg = Math.round((20 + vrLv * 8 + this.state.wave * 4) * (isElite || isBoss ? 1.5 : 1));
+      for (let i = 0; i < vrSnap.length; i++) {
+        const other = vrSnap[i];
+        if (!other.active) continue;
+        if (!other.isBoss) {
+          other.x += (ex - other.x) * 0.28;
+          other.z += (ez - other.z) * 0.28;
+        }
+        if (vrLv >= 3) {
+          other.armorShredTimer = Math.max(other.armorShredTimer, 3.0);
+          other.armorShredAmt = Math.max(other.armorShredAmt, 0.2);
+        }
+        this._damageEnemy(other, vrDmg, { isMagic: true, color: 0xe07dff });
+      }
+    }
+
     if (hasRelic('goldenBell') && Math.random() < 0.14) {
       this.addGold(enemy.gold);
       this.state.castleHp = Math.min(this.state.castleMaxHp, this.state.castleHp + 3);
@@ -1162,16 +1255,22 @@ export class GameEngine {
 
   _applyCastleDamage(amount, attacker = null) {
     if (this.gameOver || this.victory) return;
-    this.state.castleHp = Math.max(0, this.state.castleHp - amount);
+    // Knight Counter Thorns & Guardian Aura reduce incoming gate damage!
+    const ctLv = this.state.skills.counterThorns || 0;
+    const gaLv = this.state.skills.guardianAura || 0;
+    const ctMit = [0, 0.08, 0.14, 0.16, 0.20, 0.25, 0.30][ctLv] || 0;
+    const gaMit = gaLv >= 5 ? 0.14 : gaLv >= 3 ? 0.08 : 0;
+    const finalAmt = Math.max(1, Math.round(amount * (1 - Math.min(0.45, ctMit + gaMit))));
+    this.state.castleHp = Math.max(0, this.state.castleHp - finalAmt);
     this.env.flashCastle();
-    this.addCameraShake(amount > 50 ? 0.45 : 0.16);
+    this.addCameraShake(finalAmt > 50 ? 0.45 : 0.16);
     this.vfx.burst(0, 1.8, 11.4, 0xff5a38, 8, 5.2, 0.9, 1.5);
     this.audio.play('castle_hit');
-    if (this.hooks.onCastleHit) this.hooks.onCastleHit(amount, this.state.castleHp / Math.max(1, this.state.castleMaxHp));
+    if (this.hooks.onCastleHit) this.hooks.onCastleHit(finalAmt, this.state.castleHp / Math.max(1, this.state.castleMaxHp));
 
-    const thornsLv = (this.state.castleServices.gateThorns || 0) + (this.state.skills.fortressAura || 0);
+    const thornsLv = (this.state.castleServices.gateThorns || 0) + (this.state.skills.fortressAura || 0) + ctLv;
     if (attacker && thornsLv > 0) {
-      const reflect = Math.round(14 * thornsLv + amount * 0.28);
+      const reflect = Math.round(14 * thornsLv + amount * (0.28 + ctLv * 0.04));
       this._damageEnemy(attacker, reflect, { color: 0xffd15c });
     }
 

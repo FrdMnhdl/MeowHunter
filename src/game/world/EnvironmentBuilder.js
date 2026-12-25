@@ -1731,11 +1731,15 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
       builtGlbTrees = true;
     }
   }
-  // Outer forest backdrop skips shadow-map pass (cuts ~240k shadow triangles with zero visible loss!)
+  // Outer forest backdrop skips shadow-map pass & scales down cleanly on mobile (cuts ~100k+ backdrop triangles!)
+  const outerTreeInstMeshes = [];
   for (const [key, list] of outerTreeBuckets.entries()) {
     const instGrp = AssetLibrary.createInstancedGroup(key, list, { ...baseTreeOpts, castShadow: false });
     if (instGrp) {
       envRoot.add(instGrp);
+      instGrp.traverse((c) => {
+        if (c.isInstancedMesh) outerTreeInstMeshes.push({ mesh: c, max: list.length });
+      });
       builtGlbTrees = true;
     }
   }
@@ -2130,7 +2134,7 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
   });
   if (fenceGrp) envRoot.add(fenceGrp);
 
-  // 2) Roadside Medieval Standing Torch Lanterns (KayKit torch_lit GLB — warm flame glow, zero extra dynamic lights!)
+  // 2) Roadside Medieval Standing Torch Lanterns (KayKit torch_lit GLB, warm flame glow, zero extra dynamic lights!)
   const lanternCoords = [
     [-3.7, 3.6], [3.7, 3.6],
     [-4.5, -3.4], [4.5, -3.4],
@@ -2550,7 +2554,16 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
       animatedLeaves[i].mesh.visible = q !== 'low';
     }
     windUniforms.uWindAmp.value = q === 'low' ? 0.0 : q === 'medium' ? 0.72 : 1.0;
-    grassMesh.count = q === 'low' ? 96 : q === 'medium' ? 240 : maxGrass;
+    for (const ot of outerTreeInstMeshes) {
+      ot.mesh.count = q === 'low' ? Math.max(1, Math.ceil(ot.max * 0.24)) : q === 'medium' ? Math.max(2, Math.ceil(ot.max * 0.44)) : ot.max;
+    }
+    for (const grp of [fenceGrp, lanternGrp, logInstGrp, stumpInstGrp, shrineGrp, campGrp, courtyardGlbs]) {
+      if (!grp) continue;
+      grp.traverse((c) => {
+        if (c.isMesh) c.castShadow = q === 'high';
+      });
+    }
+    grassMesh.count = q === 'low' ? 96 : q === 'medium' ? 220 : maxGrass;
     if (flowerMesh) flowerMesh.count = q === 'low' ? 14 : q === 'medium' ? 24 : flowerTfs.length;
     for (const fl of floraInstMeshes) {
       fl.mesh.count = q === 'low' ? Math.ceil(fl.max * 0.45) : q === 'medium' ? Math.ceil(fl.max * 0.75) : fl.max;

@@ -209,6 +209,10 @@ export class EnemySystem {
     e.burnDps = 0;
     e.slowTimer = 0;
     e.slowMult = 1;
+    e.stunTimer = 0;
+    e.armorShredTimer = 0;
+    e.armorShredAmt = 0;
+    e.manaPrimedTimer = 0;
     e.hitFlash = 0;
     e.attackTimer = 0.6 + Math.random() * 0.6;
     e.summonTimer = isBoss ? 7.0 : 0;
@@ -523,10 +527,20 @@ export class EnemySystem {
         }
       }
 
-      // Frost Slow decay
+      // Frost Slow, Stun, Armor Shred & Mana Prime decay
       if (e.slowTimer > 0) {
         e.slowTimer -= dt;
         if (e.slowTimer <= 0) e.slowMult = 1;
+      }
+      if (e.stunTimer > 0) {
+        e.stunTimer = Math.max(0, e.stunTimer - dt);
+      }
+      if (e.armorShredTimer > 0) {
+        e.armorShredTimer = Math.max(0, e.armorShredTimer - dt);
+        if (e.armorShredTimer <= 0) e.armorShredAmt = 0;
+      }
+      if (e.manaPrimedTimer > 0) {
+        e.manaPrimedTimer = Math.max(0, e.manaPrimedTimer - dt);
       }
 
       // Hit flash decay + tactile squash-stretch hit reaction
@@ -586,7 +600,7 @@ export class EnemySystem {
         }
       }
 
-      const effSpeed = e.speed * e.slowMult;
+      const effSpeed = e.stunTimer > 0 ? 0 : e.speed * e.slowMult;
       const isRangedUnit = e.def.behavior === 'ranged';
       const isBossRanged = e.def.behavior === 'boss_ranged';
       let faceX = e.targetX;

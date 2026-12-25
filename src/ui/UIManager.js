@@ -8,6 +8,7 @@ import {
   SYNERGIES,
   TRAPS,
   WAVES_PER_LEVEL,
+  getSeasonCatRoster,
 } from '../game/data/gameData.js';
 import {
   SEASONS,
@@ -16,34 +17,24 @@ import {
   getSeasonConfig,
   getSeasonLevels,
 } from '../game/data/levelConfigs.js';
+import { getBossMeta, getBossPortraitSvg } from '../game/config/bossDatabase.js';
+import { buildSeasonRoadSvg, getLevelPathConfig, getSeasonPathBackdropSvg } from '../game/config/levelPathConfig.js';
+import { bindResponsiveLayout } from '../game/config/responsiveLayout.js';
 import { getCardArtUrl } from './cardArt.js';
 
-// Crafted Bahasa Indonesia UI Controller:
-// - Full-screen Living 3D Main Menu (floating title + bottom game action bar)
-// - Interactive Winding Expedition World Map for 5 Seasons x 10 Levels (NO generic 10-card grid!)
-// - Restored 3 Chibi Boss Face markers on the 30-wave HUD track
-// - Dark Royal Oak & Brass upgrade/reward modals with original stylized SVG artwork
+// Crafted Bahasa Indonesia UI Controller (Stage 9):
+// - Dedicated 4-tier responsive layout (Mobile Portrait, Mobile Landscape, Tablet, Desktop)
+// - Distinct Winding Expedition Map Paths & Bespoke 10-Boss Portraits per Season
+// - Seasonal Cat Roster UI, Expanded 26-Skill Cards with Rarity/Class/Synergy Preview & Synergy Codex
+// - Compact Non-Blocking Mobile Wave & Dual-Icon Synergy Notifications
 
 const PANEL_META = {
   cats: { title: 'Pasukan Kucing' },
   defense: { title: 'Pertahanan Benteng' },
   traps: { title: 'Jebakan' },
   abilities: { title: 'Jurus Khusus' },
+  synergies: { title: 'Kitab Sinergi' },
 };
-
-// Gentle, scenic winding S-curve nestled cleanly across the realm terrain (never spiking into empty sky!)
-const MAP_WAYPOINTS = [
-  { x: 9, y: 72 },  // Pos 1 (near Cat Castle)
-  { x: 18, y: 56 }, // Pos 2
-  { x: 27, y: 44 }, // Pos 3
-  { x: 37, y: 55 }, // Pos 4
-  { x: 47, y: 71 }, // Pos 5 (Middle Boss Bastion!)
-  { x: 57, y: 57 }, // Pos 6
-  { x: 66, y: 43 }, // Pos 7
-  { x: 75, y: 56 }, // Pos 8
-  { x: 83, y: 70 }, // Pos 9
-  { x: 91, y: 46 }, // Pos 10 (Major Boss Citadel!)
-];
 
 function renderStarsHtml(filledCount, maxCount, highlightNewIndex = -1) {
   let out = '';
@@ -56,27 +47,8 @@ function renderStarsHtml(filledCount, maxCount, highlightNewIndex = -1) {
   return out;
 }
 
-function getBossFaceSvg(bossKind, size = 28, bossCategory = 'middle') {
-  const isMajor = bossCategory === 'major';
-  const stroke = isMajor ? '#f5c65b' : '#eb7a44';
-  const fill = isMajor ? '#2c1738' : '#332838';
-  const eye = isMajor ? '#ff5978' : '#ffe066';
-  if (isMajor) {
-    return `<svg viewBox="0 0 28 28" width="${size}" height="${size}" fill="none">
-      <path d="M7 8L9.5 2.5L14 5.8L18.5 2.5L21 8Z" fill="#f5c65b" stroke="#4a2e08" stroke-width="1.2" stroke-linejoin="round"/>
-      <path d="M5 11L3 5.5L8.5 9H19.5L25 5.5L23 11V18.5C23 22.2 19 25 14 25C9 25 5 22.2 5 18.5V11Z" fill="${fill}" stroke="${stroke}" stroke-width="1.8" stroke-linejoin="round"/>
-      <circle cx="10.5" cy="15.2" r="2.3" fill="${eye}"/>
-      <circle cx="17.5" cy="15.2" r="2.3" fill="${eye}"/>
-      <path d="M10 20L12 21.6L14 20L16 21.6L18 20" stroke="#ffe484" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>`;
-  }
-  return `<svg viewBox="0 0 28 28" width="${size}" height="${size}" fill="none">
-    <path d="M5.5 10.5L3.5 4.5L9.5 8H18.5L24.5 4.5L22.5 10.5V18.5C22.5 22 18.8 24.5 14 24.5C9.2 24.5 5.5 22 5.5 18.5V10.5Z" fill="${fill}" stroke="${stroke}" stroke-width="1.9" stroke-linejoin="round"/>
-    <path d="M11 8L14 11.5L17 8" stroke="${stroke}" stroke-width="1.5" stroke-linecap="round"/>
-    <circle cx="10.5" cy="15" r="2.2" fill="${eye}"/>
-    <circle cx="17.5" cy="15" r="2.2" fill="${eye}"/>
-    <path d="M10.5 19.5H17.5" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/>
-  </svg>`;
+function getBossFaceSvg(bossKind, size = 28) {
+  return getBossPortraitSvg(bossKind, size);
 }
 
 function getFinalWaveFlagSvg(size = 18) {
@@ -96,138 +68,8 @@ function getCatPawBadgeSvg(size = 28) {
   </svg>`;
 }
 
-// Handcrafted full-bleed scenic fantasy realm map SVG backdrops per Season (zero generic boxes!)
 function getSeasonMapBackdropSvg(seasonId) {
-  if (seasonId === 2) {
-    // Frozen Kingdom Map: snowy mountain ridges, icy river, evergreen frost pines & aurora sky
-    return `<svg viewBox="0 0 1000 460" preserveAspectRatio="xMidYMid slice">
-      <defs>
-        <linearGradient id="m2bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1d395c"/><stop offset="45%" stop-color="#3b6e99"/><stop offset="100%" stop-color="#2a4c6e"/></linearGradient>
-        <linearGradient id="aurora" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#5cf2ff" stop-opacity="0"/><stop offset="50%" stop-color="#7ef6d8" stop-opacity="0.28"/><stop offset="100%" stop-color="#7a9cff" stop-opacity="0"/></linearGradient>
-      </defs>
-      <rect width="1000" height="460" fill="url(#m2bg)"/>
-      <path d="M0 78Q280 18 520 72Q780 120 1000 46V128Q740 165 480 108Q240 62 0 116Z" fill="url(#aurora)"/>
-      <polygon points="-20,240 120,68 260,240" fill="#5e8db3"/><polygon points="120,68 162,126 78,126" fill="#e6f5ff"/>
-      <polygon points="210,250 380,54 550,250" fill="#4f7ea6"/><polygon points="380,54 426,118 334,118" fill="#eef9ff"/>
-      <polygon points="520,245 710,48 890,245" fill="#5b8bb3"/><polygon points="710,48 758,116 662,116" fill="#e6f5ff"/>
-      <polygon points="790,245 940,74 1060,245" fill="#467399"/><polygon points="940,74 978,128 902,128" fill="#eef9ff"/>
-      <path d="M0 198Q240 164 500 194Q760 224 1000 182V460H0Z" fill="#7aa6c4"/>
-      <path d="M0 296Q260 258 530 298Q780 330 1000 282V460H0Z" fill="#6994b5"/>
-      <path d="M0 365Q280 315 510 370Q750 420 1000 356V404Q750 456 500 408Q260 360 0 402Z" fill="#4ec7e8" opacity="0.48"/>
-      <g fill="#2c5978" opacity="0.72">
-        <polygon points="62,285 78,238 94,285"/><polygon points="124,410 142,358 160,410"/><polygon points="315,212 332,164 349,212"/>
-        <polygon points="535,232 552,184 569,232"/><polygon points="810,224 828,174 846,224"/><polygon points="916,386 934,334 952,386"/>
-      </g>
-    </svg>`;
-  }
-  if (seasonId === 3) {
-    // Volcanic Kingdom Map: caldera mountains, glowing lava rivers & dark basalt plains
-    return `<svg viewBox="0 0 1000 460" preserveAspectRatio="xMidYMid slice">
-      <defs>
-        <linearGradient id="m3bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#210d12"/><stop offset="48%" stop-color="#591f17"/><stop offset="100%" stop-color="#291716"/></linearGradient>
-      </defs>
-      <rect width="1000" height="460" fill="url(#m3bg)"/>
-      <circle cx="840" cy="86" r="56" fill="#ff7a2b" opacity="0.24"/>
-      <polygon points="-20,248 150,72 320,248" fill="#2e191a"/><polygon points="132,96 150,72 168,96 158,136 142,136" fill="#ff6e24"/>
-      <polygon points="410,244 610,54 810,244" fill="#261416"/><polygon points="586,80 610,54 634,80 620,132 600,132" fill="#ff7b29"/>
-      <polygon points="760,248 920,88 1060,248" fill="#331c1c"/>
-      <path d="M0 198Q260 172 520 202Q780 228 1000 186V460H0Z" fill="#3a2422"/>
-      <path d="M0 302Q280 264 540 304Q790 338 1000 288V460H0Z" fill="#2e1c1b"/>
-      <path d="M148 228Q240 280 320 356Q420 426 540 388Q680 342 820 412" fill="none" stroke="#ff621c" stroke-width="26" stroke-linecap="round" opacity="0.72"/>
-      <path d="M148 228Q240 280 320 356Q420 426 540 388Q680 342 820 412" fill="none" stroke="#ffcf54" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
-    </svg>`;
-  }
-  if (seasonId === 4) {
-    // Moonlit Kingdom Map: full silver moon, starry indigo sky, bioluminescent cyan forest & glowing river
-    return `<svg viewBox="0 0 1000 460" preserveAspectRatio="xMidYMid slice">
-      <defs>
-        <linearGradient id="m4bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0d1630"/><stop offset="50%" stop-color="#1b3259"/><stop offset="100%" stop-color="#15323d"/></linearGradient>
-      </defs>
-      <rect width="1000" height="460" fill="url(#m4bg)"/>
-      <circle cx="835" cy="76" r="40" fill="#e6f7ff" opacity="0.92"/>
-      <circle cx="835" cy="76" r="68" fill="#7ef6e8" opacity="0.16"/>
-      <path d="M0 194Q240 156 500 188Q760 220 1000 178V460H0Z" fill="#183847"/>
-      <path d="M0 294Q270 256 540 296Q790 330 1000 282V460H0Z" fill="#132c38"/>
-      <path d="M0 368Q250 322 500 374Q740 422 1000 358V398Q740 448 500 402Q250 356 0 398Z" fill="#46d4d8" opacity="0.34"/>
-      <g opacity="0.82">
-        <ellipse cx="122" cy="242" rx="28" ry="12" fill="#4ce3d4"/><rect x="117" y="248" width="10" height="22" fill="#3b3d63"/>
-        <ellipse cx="430" cy="212" rx="24" ry="10" fill="#b47dff"/><rect x="426" y="218" width="8" height="20" fill="#3b3d63"/>
-        <ellipse cx="786" cy="248" rx="30" ry="13" fill="#4ce3d4"/><rect x="781" y="255" width="10" height="24" fill="#3b3d63"/>
-        <ellipse cx="290" cy="396" rx="26" ry="11" fill="#b47dff"/><rect x="286" y="402" width="8" height="20" fill="#3b3d63"/>
-      </g>
-    </svg>`;
-  }
-  if (seasonId === 5) {
-    // Shadow Kingdom Map: gothic dark peaks, violet mist canyon, glowing magenta runes & monoliths
-    return `<svg viewBox="0 0 1000 460" preserveAspectRatio="xMidYMid slice">
-      <defs>
-        <linearGradient id="m5bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#12091f"/><stop offset="50%" stop-color="#33164d"/><stop offset="100%" stop-color="#1b1229"/></linearGradient>
-      </defs>
-      <rect width="1000" height="460" fill="url(#m5bg)"/>
-      <circle cx="500" cy="96" r="88" fill="#ff4fa0" opacity="0.16"/>
-      <polygon points="-20,248 110,68 230,248" fill="#1c112b"/>
-      <polygon points="270,242 420,58 570,242" fill="#231436"/>
-      <polygon points="620,246 790,62 960,246" fill="#1c112b"/>
-      <path d="M0 198Q260 166 520 196Q770 226 1000 184V460H0Z" fill="#261938"/>
-      <path d="M0 298Q270 264 530 302Q780 336 1000 286V460H0Z" fill="#1e132d"/>
-      <path d="M0 374Q270 330 510 382Q750 428 1000 364V402Q750 454 510 410Q270 364 0 404Z" fill="#9b42e0" opacity="0.38"/>
-      <g fill="#c964ff" opacity="0.65">
-        <polygon points="154,234 166,184 178,234"/><polygon points="524,218 536,166 548,218"/><polygon points="848,232 860,178 872,232"/>
-      </g>
-    </svg>`;
-  }
-  // Default Season 1: Forest Kingdom Map (sunlit distant peaks, fluffy clouds, cozy cat castle on left, pine groves & winding river)
-  return `<svg viewBox="0 0 1000 460" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="m1bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3a74b5"/><stop offset="38%" stop-color="#9ad0e8"/><stop offset="56%" stop-color="#f2dfb8"/><stop offset="100%" stop-color="#356130"/></linearGradient>
-      <radialGradient id="sunGlow" cx="86%" cy="16%" r="24%"><stop offset="0%" stop-color="#fff8d6" stop-opacity="0.95"/><stop offset="45%" stop-color="#ffe08c" stop-opacity="0.32"/><stop offset="100%" stop-color="#ffe08c" stop-opacity="0"/></radialGradient>
-    </defs>
-    <rect width="1000" height="460" fill="url(#m1bg)"/>
-    <rect width="1000" height="460" fill="url(#sunGlow)"/>
-    <circle cx="860" cy="72" r="28" fill="#fff7d4"/>
-    <!-- Fluffy layered clouds -->
-    <g fill="#fffaf0" opacity="0.82">
-      <ellipse cx="180" cy="64" rx="46" ry="15"/><ellipse cx="152" cy="70" rx="28" ry="12"/><ellipse cx="212" cy="70" rx="30" ry="11"/>
-      <ellipse cx="540" cy="54" rx="54" ry="16"/><ellipse cx="504" cy="60" rx="32" ry="12"/><ellipse cx="578" cy="60" rx="34" ry="12"/>
-      <ellipse cx="730" cy="86" rx="34" ry="11"/><ellipse cx="755" cy="90" rx="22" ry="9"/>
-    </g>
-    <!-- Distant blue-green mountain range -->
-    <polygon points="-30,210 120,104 270,210" fill="#5e879c" opacity="0.72"/>
-    <polygon points="180,215 360,92 540,215" fill="#527c91" opacity="0.68"/>
-    <polygon points="460,215 660,86 860,215" fill="#5e879c" opacity="0.72"/>
-    <polygon points="730,215 910,98 1060,215" fill="#4f758a" opacity="0.76"/>
-    <!-- Rolling sunlit meadow hills -->
-    <path d="M0 172Q220 124 440 166Q700 122 1000 162V460H0Z" fill="#4f8541"/>
-    <path d="M0 248Q260 206 520 244Q780 280 1000 228V460H0Z" fill="#3f7236"/>
-    <path d="M0 330Q260 292 520 338Q780 378 1000 322V460H0Z" fill="#315e2c"/>
-    <!-- Winding kingdom river with soft banks & wooden bridge -->
-    <path d="M0 386Q240 342 490 392Q740 440 1000 378V422Q740 472 490 426Q240 380 0 422Z" fill="#2d8e99"/>
-    <path d="M0 396Q240 354 490 404Q740 450 1000 390" fill="none" stroke="#8ef0f5" stroke-width="4" opacity="0.45"/>
-    <!-- Cozy Cat Castle landmark silhouette on the far-left ridge -->
-    <g transform="translate(24,142)" opacity="0.92">
-      <rect x="18" y="34" width="52" height="36" fill="#d9cbb5" stroke="#5c4d3c" stroke-width="2"/>
-      <polygon points="14,34 44,10 74,34" fill="#2e5278"/>
-      <polygon points="24,22 30,6 38,20" fill="#2e5278"/><polygon points="64,22 58,6 50,20" fill="#2e5278"/>
-      <rect x="4" y="42" width="16" height="28" fill="#cfc0a8"/><polygon points="2,42 12,24 22,42" fill="#2e5278"/>
-      <rect x="68" y="42" width="16" height="28" fill="#cfc0a8"/><polygon points="66,42 76,24 86,42" fill="#2e5278"/>
-      <path d="M36 70V54Q44 46 52 54V70Z" fill="#5c361a"/>
-    </g>
-    <!-- Layered storybook pine clusters -->
-    <g fill="#214c24">
-      <polygon points="122,232 138,192 154,232"/><polygon points="126,210 138,178 150,210"/>
-      <polygon points="318,198 336,154 354,198"/><polygon points="322,174 336,142 350,174"/>
-      <polygon points="528,208 546,164 564,208"/><polygon points="532,184 546,152 560,184"/>
-      <polygon points="782,202 800,158 818,202"/><polygon points="786,178 800,146 814,178"/>
-      <polygon points="224,358 240,318 256,358"/><polygon points="228,336 240,304 252,336"/>
-      <polygon points="620,348 638,304 656,348"/><polygon points="624,324 638,292 652,324"/>
-      <polygon points="894,354 912,310 930,354"/><polygon points="898,330 912,298 926,330"/>
-    </g>
-    <!-- Subtle compass rose watermark in bottom-left sky corner -->
-    <g transform="translate(935,388)" opacity="0.22" stroke="#fff3cf" stroke-width="1.5" fill="none">
-      <circle cx="0" cy="0" r="24"/><path d="M0 -30V30M-30 0H30"/>
-      <polygon points="0,-24 5,-5 24,0 5,5 0,24 -5,5 -24,0 -5,-5" fill="#fff3cf" opacity="0.35"/>
-    </g>
-  </svg>`;
+  return getSeasonPathBackdropSvg(seasonId);
 }
 
 function formatDuration(sec) {
@@ -255,12 +97,13 @@ export class UIManager {
     this._authMode = 'login';
     this._authBusy = false;
     this._lastWaveMarkerSig = '';
-    this._portraitHintDismissed = false;
     this._transitionTimers = [];
     this._transitionSeq = 0;
     this._vignetteTimeout = null;
     this._levelUpToastTimeout = null;
+    this._synToastTimeout = null;
     this._bossHudVisible = false;
+    this._layoutCtrl = bindResponsiveLayout();
 
     this.el = {
       loading: document.getElementById('loading-screen'),
@@ -288,6 +131,7 @@ export class UIManager {
       btnMenuCredits: document.getElementById('btn-menu-credits'),
 
       levelSelect: document.getElementById('level-select-overlay'),
+      mapViewport: document.getElementById('expedition-map-viewport'),
       seasonTabs: document.getElementById('season-tabs'),
       seasonHeroTitle: document.getElementById('season-hero-title'),
       mapBackdrop: document.getElementById('map-art-backdrop'),
@@ -313,8 +157,12 @@ export class UIManager {
       btnSetQuality: document.getElementById('btn-set-quality'),
       btnSetReducedMotion: document.getElementById('btn-set-reduced-motion'),
       btnSetResetCam: document.getElementById('btn-set-reset-cam'),
-      portraitHint: document.getElementById('portrait-hint'),
-      btnDismissPortrait: document.getElementById('btn-dismiss-portrait'),
+      synergyToast: document.getElementById('synergy-toast'),
+      synToastArtA: document.getElementById('syn-toast-art-a'),
+      synToastArtB: document.getElementById('syn-toast-art-b'),
+      synToastName: document.getElementById('syn-toast-name'),
+      synToastDesc: document.getElementById('syn-toast-desc'),
+      navSynCount: document.getElementById('nav-syn-count'),
 
       bossWarningVignette: document.getElementById('boss-warning-vignette'),
       levelupBurstToast: document.getElementById('levelup-burst-toast'),
@@ -574,19 +422,18 @@ export class UIManager {
     this.el.btnNextWave.classList.add('hidden');
     if (this.el.bossWarningVignette) this.el.bossWarningVignette.classList.add('hidden');
     if (this.el.levelupBurstToast) this.el.levelupBurstToast.classList.add('hidden');
+    if (this.el.synergyToast) this.el.synergyToast.classList.add('hidden');
     this._bossHudVisible = false;
     this.el.bossHud.classList.add('hidden');
 
     if (!playing) {
       this._clearGameModals();
       this._refreshMainMenuMeta();
-      if (this.el.portraitHint) this.el.portraitHint.classList.add('hidden');
     } else {
       this._clearGameModals();
       this._lastSkillSig = null;
       this._lastRelicSig = null;
       this._lastWaveMarkerSig = '';
-      this._updatePortraitHint();
       this.syncHud();
     }
   }
@@ -602,7 +449,6 @@ export class UIManager {
         hEl.classList.add('hud-reveal');
       }
     }
-    this._updatePortraitHint();
     this.syncHud();
   }
 
@@ -625,10 +471,11 @@ export class UIManager {
     this._clearGameModals();
 
     if (!showCurtain) {
-      // Main Menu / Level Select -> Gameplay: sleek short fade-out + direct 3D cinematic camera zoom-in!
+      // Main Menu / Level Select -> Gameplay: swing arched oak castle gate open + smooth camera zoom-in!
+      if (this.game.triggerMenuGateOpen) this.game.triggerMenuGateOpen(true);
       const t1 = setTimeout(() => {
         this.game.startLevel(targetLv, bypassLock, { skipIntro: false, isNewSeason: false });
-      }, reduced ? 40 : 210);
+      }, reduced ? 40 : 280);
       this._transitionTimers.push(t1);
       return;
     }
@@ -764,19 +611,38 @@ export class UIManager {
     this.el.btnMenuPlaySub.textContent = `${cfg.seasonName} · Level ${nextLv}`;
   }
 
-  openLevelSelect() {
+  openLevelSelect(forceSeasonId = null) {
     this.game.audio.unlock();
     this.game.audio.play('ui_modal');
     if (this.game.mode === 'playing') {
       this.game.returnToMenu();
     }
     this._closeModal(this.el.mainMenu);
-    if (!this.game.storage.isLevelUnlocked(this._selectedLevelId)) {
-      this._selectedLevelId = this.game.storage.getHighestUnlockedLevel();
+    if (forceSeasonId && forceSeasonId >= 1 && forceSeasonId <= SEASONS.length) {
+      this._selectedSeasonId = forceSeasonId;
+      const sLevels = getSeasonLevels(forceSeasonId);
+      const openInSeason = sLevels.filter((lv) => this.game.storage.isLevelUnlocked(lv.id));
+      this._selectedLevelId = openInSeason.length > 0 ? openInSeason[openInSeason.length - 1].id : sLevels[0].id;
+    } else {
+      if (!this.game.storage.isLevelUnlocked(this._selectedLevelId)) {
+        this._selectedLevelId = this.game.storage.getHighestUnlockedLevel();
+      }
+      this._selectedSeasonId = getLevelConfig(this._selectedLevelId).seasonId;
     }
-    this._selectedSeasonId = getLevelConfig(this._selectedLevelId).seasonId;
     this._renderExpeditionMap();
     this._openModal(this.el.levelSelect);
+    this._scrollMapToSelectedNode();
+  }
+
+  _scrollMapToSelectedNode() {
+    if (!this.el.mapViewport) return;
+    requestAnimationFrame(() => {
+      const sel = this.el.levelCardsGrid.querySelector('.map-node.selected');
+      if (!sel) return;
+      const vp = this.el.mapViewport;
+      const targetLeft = sel.offsetLeft - vp.clientWidth * 0.5;
+      vp.scrollLeft = Math.max(0, Math.min(vp.scrollWidth - vp.clientWidth, targetLeft));
+    });
   }
 
   _renderExpeditionMap() {
@@ -803,55 +669,46 @@ export class UIManager {
         const openInSeason = sLevels.filter((lv) => this.game.storage.isLevelUnlocked(lv.id));
         this._selectedLevelId = openInSeason.length > 0 ? openInSeason[openInSeason.length - 1].id : sLevels[0].id;
         this._renderExpeditionMap();
+        this._scrollMapToSelectedNode();
       });
       tabsEl.appendChild(tab);
     }
 
-    // 2. Scenic Realm Backdrop & Header Info
+    // 2. Season-Specific Scenic Realm Backdrop, Unique Winding Path & Header Info
     const activeSeason = getSeasonConfig(this._selectedSeasonId);
     const seasonLevels = getSeasonLevels(activeSeason.id);
+    const pathCfg = getLevelPathConfig(activeSeason.id);
+    const waypoints = pathCfg.waypoints;
     this.el.seasonHeroTitle.textContent = `${activeSeason.badge}: ${activeSeason.name}`;
     this.el.mapBackdrop.innerHTML = getSeasonMapBackdropSvg(activeSeason.id);
 
-    // 3. Winding Expedition Road SVG connecting all 10 Waypoint Nodes
-    let roadHtml = '';
-    for (let i = 0; i < MAP_WAYPOINTS.length - 1; i++) {
-      const a = MAP_WAYPOINTS[i];
-      const b = MAP_WAYPOINTS[i + 1];
-      const x1 = a.x * 10;
-      const y1 = a.y * 4.6;
-      const x2 = b.x * 10;
-      const y2 = b.y * 4.6;
-      const mx = (x1 + x2) * 0.5;
-      const my = (y1 + y2) * 0.5 + (i % 2 === 0 ? -24 : 24);
-      const nextLvUnlocked = this.game.storage.isLevelUnlocked(seasonLevels[i + 1].id);
-      const d = `M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`;
-      roadHtml += `<path d="${d}" fill="none" stroke="rgba(14,10,8,0.65)" stroke-width="12" stroke-linecap="round"/>`;
-      roadHtml += nextLvUnlocked
-        ? `<path d="${d}" fill="none" stroke="#f0be4a" stroke-width="5.5" stroke-linecap="round"/>`
-        : `<path d="${d}" fill="none" stroke="#857b70" stroke-width="4" stroke-dasharray="10 10" stroke-linecap="round" opacity="0.72"/>`;
-    }
-    this.el.roadSvg.innerHTML = roadHtml;
+    // 3. Unique Per-Season Winding Road SVG connecting all 10 Waypoint Nodes
+    this.el.roadSvg.innerHTML = buildSeasonRoadSvg(
+      activeSeason.id,
+      seasonLevels,
+      (lvId) => this.game.storage.isLevelUnlocked(lvId)
+    );
 
-    // 4. 10 Organic Map Waypoint Nodes (Medallions, Bronze Mid-Boss Keep, Gold Major-Boss Citadel)
+    // 4. 10 Organic Map Waypoint Nodes with Bespoke Unique Boss Portraits per Season!
     const layer = this.el.levelCardsGrid;
     layer.innerHTML = '';
     const highestOpen = this.game.storage.getHighestUnlockedLevel();
 
     seasonLevels.forEach((cfg, idx) => {
-      const pt = MAP_WAYPOINTS[idx];
+      const pt = waypoints[idx];
       const unlocked = this.game.storage.isLevelUnlocked(cfg.id);
       const completed = this.game.storage.isLevelCompleted(cfg.id);
       const selected = this._selectedLevelId === cfg.id;
       const isCurrentTarget = cfg.id === highestOpen;
       const tierClass = cfg.bossCategory === 'major' ? 'tier-major' : cfg.bossCategory === 'middle' ? 'tier-middle' : '';
+      const bossMeta = cfg.bossCategory !== 'none' ? getBossMeta(cfg.bossId) : null;
 
       const node = document.createElement('button');
       node.type = 'button';
       node.className = `map-node ${tierClass} ${unlocked ? 'unlocked' : 'locked'} ${completed ? 'completed' : ''} ${selected ? 'selected' : ''}`;
       node.style.left = `${pt.x}%`;
       node.style.top = `${pt.y}%`;
-      node.style.animationDelay = `${idx * 0.035}s`;
+      node.style.animationDelay = `${idx * 0.012}s`;
       node.dataset.levelId = String(cfg.id);
       node.setAttribute(
         'aria-label',
@@ -860,10 +717,13 @@ export class UIManager {
 
       let discContent = `${cfg.id}`;
       let cornerBadge = '';
+      let discStyle = '';
       if (cfg.bossCategory === 'middle') {
-        discContent = getBossFaceSvg(cfg.bossId, 34, 'middle');
+        discContent = getBossFaceSvg(cfg.bossId, 38);
+        discStyle = `style="border-color:${bossMeta.borderColor};background:${bossMeta.badgeBg}"`;
       } else if (cfg.bossCategory === 'major') {
-        discContent = getBossFaceSvg(cfg.bossId, 40, 'major');
+        discContent = getBossFaceSvg(cfg.bossId, 44);
+        discStyle = `style="border-color:${bossMeta.borderColor};background:${bossMeta.badgeBg}"`;
       } else if (!unlocked) {
         discContent = `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="4" y="9" width="12" height="9" rx="2" fill="currentColor"/><path d="M6.5 9V6.5C6.5 4.6 8.1 3 10 3C11.9 3 13.5 4.6 13.5 6.5V9" stroke="currentColor" stroke-width="2" fill="none"/></svg>`;
       }
@@ -875,14 +735,14 @@ export class UIManager {
       }
       const pointerHtml = isCurrentTarget ? `<span class="map-node-pointer">Aktif</span>` : '';
       const tagText = cfg.bossCategory === 'major'
-        ? `Bos Utama · Lv.${cfg.id}`
+        ? `${cfg.bossName}`
         : cfg.bossCategory === 'middle'
-          ? `Bos Tengah · Lv.${cfg.id}`
+          ? `${cfg.bossName}`
           : cfg.newEnemyName;
 
       node.innerHTML = `
         ${pointerHtml}
-        <span class="map-node-disc">${discContent}${cornerBadge}</span>
+        <span class="map-node-disc" ${discStyle}>${discContent}${cornerBadge}</span>
         <span class="map-node-tag">${tagText}</span>
       `;
 
@@ -1090,13 +950,12 @@ export class UIManager {
         this.closeSettings();
       });
     }
-    if (this.el.btnDismissPortrait) {
-      this.el.btnDismissPortrait.addEventListener('click', () => {
-        this._portraitHintDismissed = true;
-        this.el.portraitHint.classList.add('hidden');
+    if (this.el.synergyToast) {
+      this.el.synergyToast.addEventListener('click', () => {
+        this.el.synergyToast.classList.add('hidden');
+        this.openPanel('synergies');
       });
     }
-    window.addEventListener('resize', () => this._updatePortraitHint());
     this.el.btnCloseSettings.addEventListener('click', () => this.closeSettings());
     this.el.btnDoneSettings.addEventListener('click', () => this.closeSettings());
     this.el.settingsBackdrop.addEventListener('click', (ev) => {
@@ -1239,6 +1098,18 @@ export class UIManager {
         ev.preventDefault();
         this.game.showPerf = !this.game.showPerf;
         this.el.perfOverlay.classList.toggle('hidden', !this.game.showPerf);
+        if (this.game.showPerf) {
+          const activeProj = this.game.combatSystem
+            ? this.game.combatSystem.projectiles.reduce((n, p) => n + (p.active ? 1 : 0), 0)
+            : 0;
+          this.updatePerf({
+            fps: this.game._fps || 60,
+            enemies: this.game.enemySystem ? this.game.enemySystem.active.length : 0,
+            projectiles: activeProj,
+            drawCalls: this.game.renderer?.info?.render?.calls || 0,
+            triangles: this.game.renderer?.info?.render?.triangles || 0,
+          });
+        }
         return;
       }
 
@@ -1253,6 +1124,7 @@ export class UIManager {
       else if (k === 'q') this.openPanel('cats');
       else if (k === 'e') this.openPanel('defense');
       else if (k === 'r') this.openPanel('traps');
+      else if (k === 's') this.openPanel('synergies');
     });
   }
 
@@ -1367,10 +1239,11 @@ export class UIManager {
     };
 
     if (this.activePanel === 'cats') {
+      const seasonRoster = getSeasonCatRoster(st.seasonId || 1);
       const grid = document.createElement('div');
       grid.className = 'card-list';
-      for (const classId of Object.keys(CAT_CLASSES)) {
-        const def = CAT_CLASSES[classId];
+      for (const classId of Object.keys(seasonRoster)) {
+        const def = seasonRoster[classId];
         const count = st.catCounts[classId];
         const lv = st.catLevels[classId];
         const recruitCost = this.game.getRecruitCost(classId);
@@ -1391,7 +1264,7 @@ export class UIManager {
                   <span class="pill-lv">Lv. ${lv}</span>
                 </div>
               </div>
-              <span class="card-meta">${def.role} (${def.damageType})</span>
+              <span class="card-meta">${def.role} · ${def.passiveTag}</span>
             </div>
           </div>
           <p class="card-desc">${def.desc}</p>
@@ -1416,6 +1289,47 @@ export class UIManager {
           if (ok) this.renderPanelBody();
         });
       });
+      return;
+    }
+
+    if (this.activePanel === 'synergies') {
+      const activeSet = this.game.activeSynergies;
+      const summary = document.createElement('div');
+      summary.className = 'syn-codex-summary';
+      const discCount = SYNERGIES.filter((s) => activeSet.has(s.id) || this.game.storage.isSynergyDiscovered(s.id)).length;
+      summary.innerHTML = `
+        <span>Aktif Pertempuran Ini: <strong>${activeSet.size}</strong></span>
+        <span>Ditemukan: <strong>${discCount}/${SYNERGIES.length}</strong></span>
+      `;
+      body.appendChild(summary);
+
+      const grid = document.createElement('div');
+      grid.className = 'card-list syn-codex-grid';
+      const sorted = SYNERGIES.slice().sort((a, b) => Number(activeSet.has(b.id)) - Number(activeSet.has(a.id)));
+      for (const syn of sorted) {
+        const isActive = activeSet.has(syn.id);
+        const isDiscovered = isActive || this.game.storage.isSynergyDiscovered(syn.id);
+        const card = document.createElement('article');
+        card.className = `upgrade-card syn-codex-card ${isActive ? 'is-active' : isDiscovered ? 'is-discovered' : 'is-locked'}`;
+        if (isActive) card.style.borderColor = syn.color;
+        const badgeText = isActive ? 'AKTIF' : isDiscovered ? 'TERBUKA' : 'BELUM DITEMUKAN';
+        card.innerHTML = `
+          <div class="syn-codex-top">
+            <div class="syn-codex-pair">
+              <img src="${getCardArtUrl(syn.artA)}" width="40" height="28" alt="" />
+              <span class="syn-plus-sm">+</span>
+              <img src="${getCardArtUrl(syn.artB)}" width="40" height="28" alt="" />
+            </div>
+            <span class="syn-state-badge ${isActive ? 'active' : ''}">${badgeText}</span>
+          </div>
+          <h3>${isDiscovered ? syn.name : 'Sinergi Misterius'}</h3>
+          <span class="card-meta">${syn.reqText}</span>
+          <p class="card-desc">${isDiscovered ? syn.desc : 'Gabungkan kedua skill di atas dalam satu permainan untuk membuka efek sinergi ini.'}</p>
+        `;
+        grid.appendChild(card);
+      }
+      body.appendChild(grid);
+      applyCardEnter();
       return;
     }
 
@@ -1643,9 +1557,14 @@ export class UIManager {
       const bKey = `${bCat}_${bKind}`;
       if (bKey !== this._lastBossKey) {
         this._lastBossKey = bKey;
-        this.el.bossIcon.innerHTML = getBossFaceSvg(bKind, 28, bCat);
+        const bMeta = getBossMeta(bKind);
+        this.el.bossIcon.innerHTML = getBossFaceSvg(bKind, 32);
+        this.el.bossIcon.style.borderColor = bMeta.borderColor;
+        this.el.bossIcon.style.background = bMeta.badgeBg;
+        this.el.bossHud.style.borderColor = bMeta.borderColor;
+        this.el.bossBar.style.background = bMeta.barGradient;
         this.el.bossHud.classList.toggle('tier-major', bCat === 'major');
-        this.el.bossTier.textContent = bCat === 'major' ? 'BOS UTAMA' : 'BOS MENENGAH';
+        this.el.bossTier.textContent = bMeta.titleTag;
       }
       this.el.bossName.textContent = boss.bossTitle;
       if (boss.bossPhase > 1) {
@@ -1669,12 +1588,20 @@ export class UIManager {
     this.el.synergyStrip.innerHTML = '';
     for (const s of SYNERGIES) {
       if (this.game.activeSynergies.has(s.id)) {
-        const tag = document.createElement('span');
+        const tag = document.createElement('button');
+        tag.type = 'button';
         tag.className = 'syn-pill';
         tag.style.borderColor = s.color;
         tag.textContent = s.name;
+        tag.title = `${s.name}: ${s.desc}`;
+        tag.addEventListener('click', () => this.openPanel('synergies'));
         this.el.synergyStrip.appendChild(tag);
       }
+    }
+    if (this.el.navSynCount) {
+      const sc = this.game.activeSynergies.size;
+      this.el.navSynCount.textContent = String(sc);
+      this.el.navSynCount.classList.toggle('hidden', sc === 0);
     }
 
     const canAffordCat = Object.keys(CAT_CLASSES).some(
@@ -1754,7 +1681,26 @@ export class UIManager {
   }
 
   showSynergyUnlock(synergy) {
-    this.showWaveBanner('SINERGI BARU TERBUKA', synergy.name, false, null, synergy.desc || '');
+    const toast = this.el.synergyToast;
+    if (!toast) {
+      this.showWaveBanner('SINERGI DITEMUKAN', synergy.name, false, null, synergy.desc || '');
+      return;
+    }
+    clearTimeout(this._synToastTimeout);
+    this.el.synToastArtA.src = getCardArtUrl(synergy.artA || 'magic_fire');
+    this.el.synToastArtB.src = getCardArtUrl(synergy.artB || 'arrow_multi');
+    this.el.synToastName.textContent = synergy.name;
+    this.el.synToastDesc.textContent = synergy.desc || '';
+    toast.style.borderColor = synergy.color || '#f5c65b';
+    toast.classList.remove('is-leaving', 'hidden');
+    void toast.offsetWidth;
+    this._synToastTimeout = setTimeout(() => {
+      toast.classList.add('is-leaving');
+      setTimeout(() => {
+        toast.classList.remove('is-leaving');
+        toast.classList.add('hidden');
+      }, 260);
+    }, 3400);
   }
 
   setTrapMode(trapDef) {
@@ -1798,12 +1744,14 @@ export class UIManager {
       let levelRowHtml = '';
       if (!isRelic && item.kind === 'skill') {
         const tagClass = item.isUpgrade ? 'tag-upgrade' : 'tag-new';
-        const tagText = item.isUpgrade ? 'UPGRADE SKILL' : 'SKILL BARU';
-        const lvText = item.isUpgrade ? `Lv. ${item.currentLevel} → Lv. ${item.nextLevel}` : 'Lv. 1';
+        const tagText = item.isUpgrade ? 'UPGRADE' : 'BARU';
+        const lvText = item.isUpgrade ? `Lv. ${item.currentLevel} → ${item.nextLevel}` : 'Lv. 1';
         const stars = renderStarsHtml(item.nextLevel, item.maxLevel, item.nextLevel - 1);
+        const classBadge = item.catClassLabel ? `<span class="reward-class-chip">${item.catClassLabel}</span>` : '';
         levelRowHtml = `
           <div class="reward-lv-row">
             <span class="reward-type-tag ${tagClass}">${tagText}</span>
+            ${classBadge}
             <span class="reward-lv-pill">${lvText}</span>
           </div>
           <div class="reward-stars">${stars}</div>
@@ -1815,16 +1763,21 @@ export class UIManager {
           </div>
         `;
       }
+      const synHintHtml = item.synergyPreview
+        ? `<div class="reward-syn-hint ${item.synergyReady ? 'is-ready' : ''}" ${item.synergyColor ? `style="border-color:${item.synergyColor}"` : ''}>${item.synergyPreview}</div>`
+        : '';
 
       btn.setAttribute('aria-label', `Pilih ${item.name}: ${item.desc}`);
       btn.innerHTML = `
         <div class="reward-art-frame">
           <img class="reward-art" src="${getCardArtUrl(item.art)}" width="200" height="140" alt="${item.name}" />
+          ${item.rarityLabel ? `<span class="reward-rar-pip rar-${item.rarity}">${item.rarityLabel}</span>` : ''}
         </div>
         <div class="reward-card-body">
           ${levelRowHtml}
           <h3>${item.name}</h3>
           <p>${item.desc}</p>
+          ${synHintHtml}
         </div>
       `;
       btn.addEventListener('click', () => {

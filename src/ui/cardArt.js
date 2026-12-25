@@ -409,6 +409,223 @@ const ART_DEFS = {
      <polygon points="100,32 108,46 100,56 92,46" fill="#ff5ca2"/>
      <rect x="90" y="84" width="20" height="26" fill="#b84cff"/>`
   ),
+
+  // Stage 9 Seasonal Cat Roster Portraits (Snow & Lava Unique Silhouettes)
+  cat_archer_snow: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="35%" r="72%"><stop offset="0%" stop-color="#3a7aa3"/><stop offset="100%" stop-color="#14293d"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <path d="M56 140L72 86H128L144 140Z" fill="#24567d"/><path d="M68 92Q100 104 132 92" fill="none" stroke="#eef9ff" stroke-width="10" stroke-linecap="round"/>
+     <ellipse cx="100" cy="68" rx="33" ry="29" fill="#e6f0f7" stroke="#5d84a6" stroke-width="2"/>
+     <path d="M68 56Q100 18 132 56" fill="#265a82" stroke="#d9f4ff" stroke-width="5"/>
+     <circle cx="87" cy="66" r="7" fill="#18222e"/><circle cx="87" cy="66" r="4.6" fill="#5ce8ff"/><circle cx="85" cy="64" r="1.8" fill="#fff"/>
+     <circle cx="113" cy="66" r="7" fill="#18222e"/><circle cx="113" cy="66" r="4.6" fill="#5ce8ff"/><circle cx="111" cy="64" r="1.8" fill="#fff"/>
+     <path d="M96 74H104L100 78Z" fill="#f292a8"/>
+     <path d="M38 28C62 56 62 92 38 118" fill="none" stroke="#8ef2ff" stroke-width="6" stroke-linecap="round"/>
+     <line x1="26" y1="73" x2="78" y2="73" stroke="#d9fbff" stroke-width="4" stroke-linecap="round"/><polygon points="18,73 34,66 34,80" fill="#8ef2ff"/>`
+  ),
+  cat_knight_snow: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="35%" r="72%"><stop offset="0%" stop-color="#2c6391"/><stop offset="100%" stop-color="#112238"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <path d="M56 140L72 86H128L144 140Z" fill="#2b6e9e"/>
+     <path d="M74 44L60 16L84 36M126 44L140 16L116 36" fill="#9ef6ff" stroke="#245c85" stroke-width="2"/>
+     <ellipse cx="100" cy="68" rx="32" ry="28" fill="#eef6fc" stroke="#5b84a6" stroke-width="2"/>
+     <path d="M68 54C78 28 122 28 132 54Z" fill="#8ad8f5" stroke="#2a648f" stroke-width="2"/>
+     <circle cx="87" cy="66" r="7" fill="#18222e"/><circle cx="87" cy="66" r="4.8" fill="#70f0ff"/><circle cx="85" cy="64" r="1.8" fill="#fff"/>
+     <circle cx="113" cy="66" r="7" fill="#18222e"/><circle cx="113" cy="66" r="4.8" fill="#70f0ff"/><circle cx="111" cy="64" r="1.8" fill="#fff"/>
+     <polygon points="52,72 70,84 70,114 52,130 34,114 34,84" fill="#8ef2ff" stroke="#ffffff" stroke-width="3"/>
+     <polygon points="156,16 164,34 162,102 150,102 148,34" fill="#c7fcff" stroke="#3c8cc2" stroke-width="2"/>`
+  ),
+  cat_mage_snow: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="35%" r="72%"><stop offset="0%" stop-color="#245d85"/><stop offset="100%" stop-color="#0e1e33"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <path d="M54 140L72 88H128L146 140Z" fill="#1d4269" stroke="#9ef6ff" stroke-width="2"/>
+     <ellipse cx="96" cy="74" rx="31" ry="27" fill="#d9e8f5" stroke="#4d799e" stroke-width="2"/>
+     <polygon points="66,54 78,24 90,46 96,12 104,46 116,24 126,54" fill="#9ef6ff" stroke="#245c85" stroke-width="2" stroke-linejoin="round"/>
+     <circle cx="84" cy="72" r="7" fill="#132233"/><circle cx="84" cy="72" r="4.8" fill="#78f6ff"/>
+     <circle cx="108" cy="72" r="7" fill="#132233"/><circle cx="108" cy="72" r="4.8" fill="#78f6ff"/>
+     <line x1="154" y1="52" x2="148" y2="140" stroke="#9ecae6" stroke-width="6" stroke-linecap="round"/>
+     <polygon points="154,22 170,46 154,70 138,46" fill="#c7fcff" stroke="#5cc4f0" stroke-width="2.5"/>`
+  ),
+  cat_cannon_snow: () => wrapSvg(
+    `<radialGradient id="bg" cx="45%" cy="40%" r="72%"><stop offset="0%" stop-color="#366b8c"/><stop offset="100%" stop-color="#132638"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <polygon points="22,64 110,54 114,96 26,98" fill="#5da8d4" stroke="#d9fbff" stroke-width="2.5"/>
+     <ellipse cx="24" cy="81" rx="10" ry="18" fill="#1a3b57" stroke="#9ef6ff" stroke-width="3.5"/>
+     <circle cx="68" cy="108" r="22" fill="#2d4b66" stroke="#9ef6ff" stroke-width="3.5"/>
+     <ellipse cx="146" cy="64" rx="28" ry="25" fill="#d4e4f0" stroke="#4d7599" stroke-width="2"/>
+     <circle cx="135" cy="48" r="9" fill="#7ef2ff" stroke="#eef9ff" stroke-width="3.5"/><circle cx="157" cy="48" r="9" fill="#7ef2ff" stroke="#eef9ff" stroke-width="3.5"/>
+     <circle cx="136" cy="67" r="5.5" fill="#162433"/><circle cx="156" cy="67" r="5.5" fill="#162433"/>`
+  ),
+  cat_archer_lava: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="35%" r="72%"><stop offset="0%" stop-color="#7a2a19"/><stop offset="100%" stop-color="#210d0c"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <path d="M56 140L72 86H128L144 140Z" fill="#3b1b18" stroke="#ff7d29" stroke-width="2"/>
+     <ellipse cx="100" cy="68" rx="33" ry="29" fill="#e07434" stroke="#5c1d12" stroke-width="2"/>
+     <path d="M68 50L58 24L84 42H116L142 24L132 50Z" fill="#2b181a" stroke="#ff8224" stroke-width="2"/>
+     <circle cx="87" cy="66" r="7" fill="#1a0d0c"/><circle cx="87" cy="66" r="4.8" fill="#ffd24c"/>
+     <circle cx="113" cy="66" r="7" fill="#1a0d0c"/><circle cx="113" cy="66" r="4.8" fill="#ffd24c"/>
+     <path d="M38 28C62 56 62 92 38 118" fill="none" stroke="#ff7324" stroke-width="6" stroke-linecap="round"/>
+     <line x1="24" y1="73" x2="78" y2="73" stroke="#ffbe4a" stroke-width="4.5" stroke-linecap="round"/><polygon points="16,73 34,64 34,82" fill="#ff541c"/>`
+  ),
+  cat_knight_lava: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="35%" r="72%"><stop offset="0%" stop-color="#872617"/><stop offset="100%" stop-color="#210c0c"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <path d="M54 140L70 86H130L146 140Z" fill="#2e1d1e" stroke="#ff6e24" stroke-width="2"/>
+     <path d="M74 44L56 14L86 36M126 44L144 14L114 36" fill="#ff7b29" stroke="#2b120e" stroke-width="2"/>
+     <ellipse cx="100" cy="68" rx="32" ry="28" fill="#4f3b3c" stroke="#241516" stroke-width="2"/>
+     <path d="M68 54C78 28 122 28 132 54Z" fill="#291c1e" stroke="#ff8a2b" stroke-width="2"/>
+     <circle cx="87" cy="66" r="7" fill="#180c0c"/><circle cx="87" cy="66" r="4.8" fill="#ff9d2b"/>
+     <circle cx="113" cy="66" r="7" fill="#180c0c"/><circle cx="113" cy="66" r="4.8" fill="#ff9d2b"/>
+     <path d="M148 22C176 28 178 66 150 74L146 116" fill="#ff6a1f" stroke="#ffd24c" stroke-width="3"/>`
+  ),
+  cat_mage_lava: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="35%" r="72%"><stop offset="0%" stop-color="#852614"/><stop offset="100%" stop-color="#1f0a0a"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <path d="M54 140L72 88H128L146 140Z" fill="#6b1a14" stroke="#ffb842" stroke-width="2"/>
+     <ellipse cx="96" cy="74" rx="31" ry="27" fill="#332528" stroke="#181012" stroke-width="2"/>
+     <path d="M66 54L78 20L94 42L100 10L108 42L122 22L126 54Z" fill="#ff661c" stroke="#ffd86b" stroke-width="2"/>
+     <circle cx="84" cy="72" r="7" fill="#140909"/><circle cx="84" cy="72" r="4.8" fill="#ffcf42"/>
+     <circle cx="108" cy="72" r="7" fill="#140909"/><circle cx="108" cy="72" r="4.8" fill="#ffcf42"/>
+     <line x1="154" y1="54" x2="146" y2="140" stroke="#3d221c" stroke-width="6" stroke-linecap="round"/>
+     <circle cx="154" cy="44" r="18" fill="#ff641c" stroke="#ffe478" stroke-width="3"/><circle cx="154" cy="44" r="9" fill="#fff4b8"/>`
+  ),
+  cat_cannon_lava: () => wrapSvg(
+    `<radialGradient id="bg" cx="45%" cy="40%" r="72%"><stop offset="0%" stop-color="#7a2814"/><stop offset="100%" stop-color="#1f0b0a"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <polygon points="20,64 112,52 114,98 24,100" fill="#2b1e20" stroke="#ff7324" stroke-width="3"/>
+     <ellipse cx="24" cy="82" rx="10" ry="18" fill="#ff5a1c" stroke="#ffd24c" stroke-width="3.5"/>
+     <circle cx="68" cy="108" r="22" fill="#38221e" stroke="#ff8a2b" stroke-width="3.5"/>
+     <ellipse cx="146" cy="64" rx="28" ry="25" fill="#824c36" stroke="#361c14" stroke-width="2"/>
+     <circle cx="135" cy="48" r="9" fill="#ff7d24" stroke="#ffd24c" stroke-width="3.5"/><circle cx="157" cy="48" r="9" fill="#ff7d24" stroke="#ffd24c" stroke-width="3.5"/>
+     <circle cx="136" cy="67" r="5.5" fill="#1a0c0a"/><circle cx="156" cy="67" r="5.5" fill="#1a0c0a"/>`
+  ),
+
+  // Stage 9 Expanded Skill Icons (Archer, Knight, Mage, Cannon, Cross-Cat, Season Exclusives)
+  skill_rain_volley: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="35%" r="72%"><stop offset="0%" stop-color="#6b4b1a"/><stop offset="100%" stop-color="#1f150a"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <g stroke="#ffe478" stroke-width="4.5" stroke-linecap="round">
+       <line x1="48" y1="18" x2="72" y2="96"/><line x1="88" y1="12" x2="108" y2="108"/>
+       <line x1="128" y1="16" x2="146" y2="98"/><line x1="156" y1="30" x2="170" y2="102"/>
+     </g>
+     <ellipse cx="110" cy="112" rx="68" ry="16" fill="none" stroke="#ffcf54" stroke-width="3.5" opacity="0.72"/>`
+  ),
+  skill_shield_bash: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="50%" r="72%"><stop offset="0%" stop-color="#3a5980"/><stop offset="100%" stop-color="#141e2b"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <circle cx="100" cy="70" r="54" fill="none" stroke="#ffd454" stroke-width="4" stroke-dasharray="10 8" opacity="0.65"/>
+     <path d="M64 26L100 16L136 26V76C136 104 100 124 100 124C100 124 64 104 64 76Z" fill="#b8c9de" stroke="#f5c65b" stroke-width="5"/>
+     <polygon points="100,40 110,64 130,68 110,74 100,98 90,74 70,68 90,64" fill="#ffe678"/>`
+  ),
+  skill_whirlwind: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="50%" r="72%"><stop offset="0%" stop-color="#693424"/><stop offset="100%" stop-color="#21120e"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <path d="M44 74A56 36 0 1 1 156 74" fill="none" stroke="#ffe478" stroke-width="9" stroke-linecap="round"/>
+     <path d="M156 66A56 36 0 1 1 44 66" fill="none" stroke="#ff9438" stroke-width="6" stroke-linecap="round"/>
+     <polygon points="100,24 108,70 100,116 92,70" fill="#eef6ff" stroke="#526073" stroke-width="2"/>`
+  ),
+  skill_guardian_aura: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="50%" r="72%"><stop offset="0%" stop-color="#2d6654"/><stop offset="100%" stop-color="#11241e"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <circle cx="100" cy="70" r="52" fill="#5ce8a8" opacity="0.16"/>
+     <circle cx="100" cy="70" r="46" fill="none" stroke="#ffd86b" stroke-width="4"/>
+     <path d="M74 42L100 32L126 42V76C126 96 100 110 100 110C100 110 74 96 74 76Z" fill="#327a5e" stroke="#ffe484" stroke-width="3.5"/>
+     <path d="M100 50V92M82 70H118" stroke="#fff2b8" stroke-width="6" stroke-linecap="round"/>`
+  ),
+  skill_frost_nova: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="50%" r="72%"><stop offset="0%" stop-color="#1e6b8a"/><stop offset="100%" stop-color="#0d2233"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <circle cx="100" cy="70" r="52" fill="none" stroke="#8ef4ff" stroke-width="5" opacity="0.5"/>
+     <circle cx="100" cy="70" r="34" fill="#5cd8ff" opacity="0.28" stroke="#d9fcff" stroke-width="3"/>
+     <polygon points="100,16 112,56 156,70 112,84 100,124 88,84 44,70 88,56" fill="#d9fcff"/>`
+  ),
+  skill_mana_overload: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="50%" r="72%"><stop offset="0%" stop-color="#3c2980"/><stop offset="100%" stop-color="#130e2b"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <ellipse cx="100" cy="70" rx="58" ry="22" fill="none" stroke="#7ef6ff" stroke-width="4" transform="rotate(-24 100 70)"/>
+     <ellipse cx="100" cy="70" rx="58" ry="22" fill="none" stroke="#d482ff" stroke-width="4" transform="rotate(24 100 70)"/>
+     <circle cx="100" cy="70" r="22" fill="#9ef8ff" stroke="#ffffff" stroke-width="3"/>`
+  ),
+  skill_cluster_bomb: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="50%" r="72%"><stop offset="0%" stop-color="#78311a"/><stop offset="100%" stop-color="#21110d"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <circle cx="100" cy="54" r="24" fill="#2c303b" stroke="#ff9d3b" stroke-width="3.5"/>
+     <circle cx="56" cy="98" r="16" fill="#2c303b" stroke="#ff7324" stroke-width="3"/>
+     <circle cx="100" cy="108" r="16" fill="#2c303b" stroke="#ff7324" stroke-width="3"/>
+     <circle cx="144" cy="98" r="16" fill="#2c303b" stroke="#ff7324" stroke-width="3"/>
+     <circle cx="100" cy="24" r="9" fill="#ffe66b"/>`
+  ),
+  skill_armor_breaker: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="50%" r="72%"><stop offset="0%" stop-color="#5c3b28"/><stop offset="100%" stop-color="#1c1512"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <path d="M58 26L94 20L88 64L96 118L58 92Z" fill="#8b9ab0" stroke="#e2ecf7" stroke-width="2.5"/>
+     <path d="M142 26L106 20L114 64L104 118L142 92Z" fill="#6f7e94" stroke="#e2ecf7" stroke-width="2.5"/>
+     <polyline points="100,16 92,52 108,74 96,124" fill="none" stroke="#ff8224" stroke-width="5" stroke-linecap="round"/>`
+  ),
+  skill_shockwave: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="60%" r="72%"><stop offset="0%" stop-color="#694324"/><stop offset="100%" stop-color="#1f140d"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <ellipse cx="100" cy="92" rx="74" ry="24" fill="none" stroke="#ffb84c" stroke-width="5"/>
+     <ellipse cx="100" cy="92" rx="48" ry="15" fill="none" stroke="#ffe478" stroke-width="4.5"/>
+     <circle cx="100" cy="76" r="20" fill="#323742" stroke="#ffd24c" stroke-width="3.5"/>`
+  ),
+  skill_formation: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="50%" r="72%"><stop offset="0%" stop-color="#315e46"/><stop offset="100%" stop-color="#14241c"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <polygon points="100,24 152,110 48,110" fill="none" stroke="#ffd454" stroke-width="4" stroke-dasharray="8 6"/>
+     <circle cx="100" cy="30" r="15" fill="#e6b347" stroke="#1e1714" stroke-width="2.5"/>
+     <circle cx="52" cy="104" r="15" fill="#4da6ed" stroke="#1e1714" stroke-width="2.5"/>
+     <circle cx="148" cy="104" r="15" fill="#5ce896" stroke="#1e1714" stroke-width="2.5"/>`
+  ),
+  skill_arcane_infusion: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="50%" r="72%"><stop offset="0%" stop-color="#274e78"/><stop offset="100%" stop-color="#101a2e"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <line x1="24" y1="108" x2="156" y2="34" stroke="#8ef6ff" stroke-width="8" stroke-linecap="round"/>
+     <polygon points="178,22 142,26 156,48" fill="#ffffff"/>
+     <ellipse cx="96" cy="68" rx="46" ry="18" fill="none" stroke="#ffd86b" stroke-width="3" transform="rotate(-30 96 68)"/>`
+  ),
+  skill_elemental_ammo: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="50%" r="72%"><stop offset="0%" stop-color="#5e2a4a"/><stop offset="100%" stop-color="#1b1024"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <circle cx="100" cy="70" r="34" fill="#2b2d38" stroke="#ffd24c" stroke-width="4"/>
+     <circle cx="62" cy="46" r="14" fill="#ff6a24"/><circle cx="138" cy="46" r="14" fill="#6beeff"/><circle cx="100" cy="112" r="14" fill="#ffe66b"/>`
+  ),
+  skill_mana_resonance: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="50%" r="72%"><stop offset="0%" stop-color="#4e2678"/><stop offset="100%" stop-color="#160c29"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <circle cx="100" cy="70" r="50" fill="none" stroke="#d482ff" stroke-width="3" opacity="0.55"/>
+     <circle cx="100" cy="70" r="32" fill="none" stroke="#7ef6ff" stroke-width="4"/>
+     <polygon points="100,44 114,70 100,96 86,70" fill="#ffffff"/>`
+  ),
+  skill_forest_thorns: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="50%" r="72%"><stop offset="0%" stop-color="#2b6b33"/><stop offset="100%" stop-color="#102614"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <path d="M26 112Q72 34 108 74Q142 110 176 28" fill="none" stroke="#58d464" stroke-width="8" stroke-linecap="round"/>
+     <polygon points="64,60 76,42 82,66" fill="#a8ff78"/><polygon points="122,82 140,66 134,94" fill="#a8ff78"/>`
+  ),
+  skill_glacier_blizzard: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="40%" r="72%"><stop offset="0%" stop-color="#28749e"/><stop offset="100%" stop-color="#0e2236"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <polygon points="48,22 66,82 36,70" fill="#a8f7ff"/><polygon points="104,14 126,96 90,82" fill="#ffffff"/>
+     <polygon points="154,28 170,92 140,80" fill="#7eeeff"/>`
+  ),
+  skill_magma_fissure: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="60%" r="72%"><stop offset="0%" stop-color="#872814"/><stop offset="100%" stop-color="#1f0c0a"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <ellipse cx="100" cy="96" rx="72" ry="24" fill="#ff5a1c" stroke="#ffd24c" stroke-width="3.5"/>
+     <path d="M62 88L92 54L114 82L136 46L146 92" fill="#ffaa2b"/>`
+  ),
+  skill_lunar_eclipse: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="50%" r="72%"><stop offset="0%" stop-color="#1e3c73"/><stop offset="100%" stop-color="#0c152e"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <path d="M124 24A48 48 0 1 0 124 116A36 36 0 1 1 124 24Z" fill="#9ef8ff" stroke="#ffffff" stroke-width="2.5"/>`
+  ),
+  skill_void_rift: () => wrapSvg(
+    `<radialGradient id="bg" cx="50%" cy="50%" r="72%"><stop offset="0%" stop-color="#4e1e75"/><stop offset="100%" stop-color="#12091f"/></radialGradient>`,
+    `<rect width="200" height="140" fill="url(#bg)"/>
+     <ellipse cx="100" cy="70" rx="52" ry="34" fill="#170826" stroke="#e07dff" stroke-width="5"/>
+     <ellipse cx="100" cy="70" rx="28" ry="18" fill="none" stroke="#ff5ca2" stroke-width="3.5"/>`
+  ),
 };
 
 const ALIASES = {

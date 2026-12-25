@@ -662,7 +662,7 @@ button:disabled {
 }
 
 /* =========================================================================
-   WINDING EXPEDITION WORLD MAP (Full-Screen Fantasy Level Map — ZERO Card Grid!)
+   WINDING EXPEDITION WORLD MAP (Full-Screen Fantasy Level Map, ZERO Card Grid!)
    ========================================================================= */
 .level-select-overlay {
   position: fixed;
@@ -765,11 +765,19 @@ button:disabled {
   opacity: 0.85;
 }
 
-/* Full-bleed Illustrated Winding Map Stage */
-.expedition-map-stage {
+/* Full-bleed Illustrated Winding Map Stage (horizontally scrollable on narrow mobile!) */
+.expedition-map-viewport {
   position: relative;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
+  background: #1a241c;
+}
+
+.expedition-map-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
   background: #274429;
 }
@@ -1544,6 +1552,25 @@ button:disabled {
 .orb-defense { border-color: #5483b8; }
 .orb-traps { border-color: #c97b3b; }
 .orb-abilities { border-color: #c79a38; }
+.orb-synergies { border-color: #4eb8b2; }
+
+.orb-count {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--gold-bright);
+  border: 1.5px solid var(--oak);
+  color: #1c1105;
+  font-size: 10px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+}
 
 .orb-label {
   font-size: 10.5px;
@@ -1684,7 +1711,7 @@ button:disabled {
    ========================================================================= */
 .synergy-strip {
   position: fixed;
-  top: 106px;
+  top: 130px;
   left: max(12px, env(safe-area-inset-left));
   z-index: 14;
   display: flex;
@@ -1695,12 +1722,154 @@ button:disabled {
 }
 
 .syn-pill {
-  padding: 3px 8px;
+  padding: 4px 9px;
   border-radius: var(--r-sm);
-  background: var(--oak);
+  background: rgba(30, 25, 22, 0.94);
   border: 1.5px solid var(--gold);
   font-size: 11px;
   font-weight: 700;
+  color: var(--ink);
+  pointer-events: auto;
+  white-space: nowrap;
+}
+.syn-pill:hover {
+  background: var(--oak-raised);
+}
+
+/* Compact Non-Blocking Synergy Discovery Ribbon (Dual Skill Icon Combination!) */
+.synergy-toast {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 22;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 14px;
+  border-radius: var(--r-md);
+  background: rgba(24, 19, 16, 0.96);
+  border: 2px solid var(--gold-bright);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.58);
+  max-width: min(440px, calc(100vw - 24px));
+  cursor: pointer;
+  animation: wave-banner-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.synergy-toast.is-leaving {
+  animation: wave-banner-out 0.25s ease-in forwards;
+}
+.syn-toast-icons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.syn-toast-art {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1.5px solid var(--gold);
+  background: #14100e;
+}
+.syn-toast-plus {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--gold-bright);
+}
+.syn-toast-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.syn-toast-kicker {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--gold-bright);
+}
+.syn-toast-copy strong {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 15px;
+  color: var(--ink);
+  line-height: 1.15;
+}
+.syn-toast-copy span:last-child {
+  font-size: 11px;
+  color: var(--ink-dim);
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Synergy Codex Panel inside Modal */
+.syn-codex-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: var(--r-sm);
+  background: #15110f;
+  border: 1px solid var(--oak-border);
+  font-size: 12.5px;
+  color: var(--ink-dim);
+}
+.syn-codex-summary strong {
+  color: var(--gold-bright);
+  font-variant-numeric: tabular-nums;
+}
+.syn-codex-card {
+  gap: 6px;
+}
+.syn-codex-card.is-locked {
+  opacity: 0.72;
+}
+.syn-codex-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.syn-codex-pair {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.syn-codex-pair img {
+  width: 40px;
+  height: 28px;
+  border-radius: 5px;
+  object-fit: cover;
+  border: 1px solid var(--oak-border);
+}
+.syn-plus-sm {
+  font-weight: 900;
+  font-size: 12px;
+  color: var(--gold-bright);
+}
+.syn-state-badge {
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: #2c2623;
+  color: var(--ink-dim);
+  border: 1px solid var(--oak-border);
+}
+.syn-state-badge.active {
+  background: var(--pine);
+  color: #e6fff0;
+  border-color: #4eb882;
+}
+.syn-codex-card h3 {
+  margin: 2px 0 0;
+  font-size: 14.5px;
   color: var(--ink);
 }
 
@@ -1970,7 +2139,28 @@ button:disabled {
 
 .modal-body {
   overflow-y: auto;
-  padding-right: 2px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(232, 185, 78, 0.45) rgba(20, 16, 13, 0.55);
+}
+.modal-body::-webkit-scrollbar,
+.reward-grid::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.modal-body::-webkit-scrollbar-track,
+.reward-grid::-webkit-scrollbar-track {
+  background: rgba(16, 13, 11, 0.6);
+  border-radius: 99px;
+}
+.modal-body::-webkit-scrollbar-thumb,
+.reward-grid::-webkit-scrollbar-thumb {
+  background: rgba(232, 185, 78, 0.42);
+  border-radius: 99px;
+}
+.modal-body::-webkit-scrollbar-thumb:hover,
+.reward-grid::-webkit-scrollbar-thumb:hover {
+  background: rgba(242, 198, 91, 0.72);
 }
 
 .card-list {
@@ -2078,7 +2268,7 @@ button:disabled {
   font-size: 12.5px;
 }
 
-/* Reward Selection Modal (Direct-Click Cards — Rarity Communicated via Card Frame Color) */
+/* Reward Selection Modal (Direct-Click Cards, Rarity Communicated via Card Frame Color) */
 .reward-sheet {
   width: min(860px, 95vw);
 }
@@ -2119,6 +2309,8 @@ button:disabled {
   gap: 14px;
   overflow-y: auto;
   padding: 2px 2px 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(232, 185, 78, 0.45) rgba(20, 16, 13, 0.55);
 }
 
 .reward-card {
@@ -2170,10 +2362,56 @@ button:disabled {
 .reward-card.rarity-legendary { border-color: var(--rar-legendary); background: #2e2416; }
 
 .reward-art-frame {
+  position: relative;
   width: 100%;
-  aspect-ratio: 10 / 7;
+  aspect-ratio: 16 / 10;
   background: #14100e;
   overflow: hidden;
+}
+
+.reward-rar-pip {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(16, 13, 11, 0.88);
+  border: 1px solid var(--rar-common);
+  color: var(--ink);
+}
+.reward-rar-pip.rar-rare { border-color: var(--rar-rare); color: #9ed2ff; }
+.reward-rar-pip.rar-epic { border-color: var(--rar-epic); color: #dec2ff; }
+.reward-rar-pip.rar-legendary { border-color: var(--rar-legendary); color: #ffe58f; }
+
+.reward-class-chip {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #14100e;
+  border: 1px solid var(--oak-border);
+  color: var(--ink-dim);
+}
+
+.reward-syn-hint {
+  margin-top: 3px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: rgba(18, 14, 12, 0.82);
+  border: 1px dashed var(--oak-border);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-dim);
+  line-height: 1.3;
+}
+.reward-syn-hint.is-ready {
+  border-style: solid;
+  background: rgba(34, 62, 48, 0.72);
+  color: #fff3c4;
 }
 
 .reward-art {
@@ -2336,7 +2574,10 @@ button:disabled {
 }
 
 /* =========================================================================
-   RESPONSIVE: TABLET, MOBILE PORTRAIT & MOBILE LANDSCAPE (Thumb-First!)
+   STAGE 9 DEDICATED 4-TIER RESPONSIVE SYSTEM:
+   Desktop (>1080) | Tablet (681-1080) | Mobile Landscape | Mobile Portrait
+   Mobile is a FIRST-CLASS layout (bottom thumb nav, compact non-blocking banners,
+   touch-scrollable map, horizontal skill cards, safe-area aware, >=44px targets!)
    ========================================================================= */
 @media (max-width: 1140px) {
   .hud-btn-desktop {
@@ -2344,120 +2585,461 @@ button:disabled {
   }
 }
 
-@media (max-width: 920px) {
+/* TABLET TIER (Dedicated balanced middle state, never stretched or crammed!) */
+body[data-layout="tablet"] .camera-hint {
+  display: none !important;
+}
+@media (max-width: 1080px) {
+  .camera-hint {
+    display: none !important;
+  }
+}
+
+@media (max-width: 1080px) and (min-width: 681px) {
+  .wave-card { min-width: 210px; padding: 6px 10px 8px; }
+  .boss-hp-box { min-width: min(280px, 42vw); }
+  .map-node-disc { width: 44px; height: 44px; font-size: 15px; }
+  .map-node.tier-middle .map-node-disc { width: 56px; height: 56px; }
+  .map-node.tier-major .map-node-disc { width: 64px; height: 64px; }
+  .map-node-tag { font-size: 10px; max-width: 96px; }
+  .reward-sheet { width: min(740px, 94vw); }
+  .reward-grid { gap: 10px; }
+}
+
+/* =========================================================================
+   MOBILE PORTRAIT FIRST-CLASS DESIGN (e.g., 390x844, 375x812, 412x915)
+   ========================================================================= */
+@media (max-width: 680px) and (orientation: portrait) {
+  .hud-btn-desktop,
   .camera-hint {
     display: none !important;
   }
 
-  .wave-card {
-    min-width: 186px;
-    padding: 6px 9px 7px;
+  /* Main Menu: Unobstructed central 3D Castle + Fishing Pond diorama */
+  .menu-overlay {
+    padding: max(12px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom));
   }
-
-  .boss-hp-box {
-    min-width: min(260px, 52vw);
-  }
-
-  .map-node-disc { width: 42px; height: 42px; font-size: 14px; }
-  .map-node.tier-middle .map-node-disc { width: 52px; height: 52px; }
-  .map-node.tier-major .map-node-disc { width: 58px; height: 58px; }
-  .map-node-tag { font-size: 9.5px; max-width: 86px; }
-}
-
-@media (max-width: 640px) {
-  .card-list,
-  .reward-grid {
-    grid-template-columns: 1fr;
-  }
-
   .menu-account-bar {
     position: static;
     align-self: stretch;
     justify-content: space-between;
-    margin-bottom: 6px;
+    padding: 5px 8px 5px 10px;
   }
-
-  .auth-ledger {
-    padding: 16px 16px 14px;
-  }
-
+  .menu-crest-ring { width: 48px; height: 48px; }
+  .menu-crest-ring svg { width: 32px; height: 32px; }
+  .menu-title { font-size: 32px; }
+  .menu-bottom-stage { gap: 8px; }
   .menu-action-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
     gap: 8px;
   }
-
   .menu-hero-play {
-    width: 100%;
+    grid-column: 1 / -1;
     order: -1;
+    width: 100%;
+    min-width: 0;
+    min-height: 54px;
+    padding: 10px 18px;
+  }
+  .menu-play-main { font-size: 18px; }
+  .menu-side-btn {
+    justify-content: center;
+    padding: 10px 8px;
+    min-height: 44px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .menu-side-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+  /* Expedition Level Map: Horizontally scrollable season tabs & full touch-pan map stage! */
+  .expedition-topbar {
+    padding: max(10px, env(safe-area-inset-top)) 12px 8px;
+    gap: 8px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .expedition-brand {
+    justify-content: space-between;
+  }
+  .expedition-brand h2 { font-size: 16px; }
+  .btn-map-back { min-height: 40px; padding: 6px 12px; font-size: 12.5px; }
+  .season-ribbon-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .season-ribbon-tabs::-webkit-scrollbar { display: none; }
+  .season-ribbon-btn {
+    flex-shrink: 0;
+    min-height: 40px;
+    padding: 7px 11px;
+    font-size: 11.5px;
+  }
+  .expedition-map-viewport {
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+  .expedition-map-stage {
+    min-width: 780px;
+    height: 100%;
+  }
+  .map-node-disc { width: 48px; height: 48px; font-size: 15px; }
+  .map-node.tier-middle .map-node-disc { width: 58px; height: 58px; }
+  .map-node.tier-major .map-node-disc { width: 66px; height: 66px; }
+  .map-node-tag { font-size: 10px; max-width: 112px; }
+  .expedition-footer {
+    padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+    gap: 10px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .expedition-selected-meta { gap: 8px; }
+  .exp-selected-copy strong { font-size: 15px; }
+  .exp-selected-copy span { font-size: 11.5px; }
+  .btn-launch-level {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    font-size: 14px;
   }
 
-  .menu-side-btn {
-    padding: 11px 12px;
-    min-height: 44px;
+  /* Gameplay Top HUD: Ultra-clean compact 2-column grid, ZERO battlefield clog! */
+  .hud-top {
+    top: max(6px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 6px;
+    align-items: start;
+  }
+  .hud-left {
+    grid-column: 1;
+    grid-row: 1;
+    gap: 4px;
+    min-width: 0;
+  }
+  .wave-card {
+    min-width: 0;
+    width: 100%;
+    max-width: 204px;
+    padding: 5px 8px 6px;
+    border-radius: 10px;
+  }
+  .wave-head {
+    margin-bottom: 4px;
+    font-size: 11px;
+    gap: 5px;
+  }
+  .stage-chip { font-size: 10px; padding: 1px 6px; }
+  .wave-pip { height: 5px; }
+  .wave-end-marker { width: 18px; height: 18px; }
+  .hud-subrow { gap: 4px; width: 100%; }
+  .hud-pill {
+    padding: 3px 6px;
+    font-size: 11px;
+    border-radius: 8px;
+  }
+  .hud-label { font-size: 10px; }
+  .level-pill { min-width: 0; flex: 1; max-width: 126px; gap: 2px; }
+  .xp-text { font-size: 9.5px; }
+  .mini-bar { height: 4px; }
+
+  .hud-right {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 4px;
+    justify-items: end;
+    align-items: center;
+  }
+  .gold-pill {
+    grid-column: 1 / -1;
+    justify-self: end;
+    min-height: 28px;
+    padding: 3px 9px;
     font-size: 12.5px;
   }
-
-  .expedition-topbar {
-    padding: 10px 12px;
-    gap: 8px;
-  }
-
-  .expedition-sub {
-    display: none;
-  }
-
-  .season-ribbon-btn {
-    padding: 7px 9px;
-    min-height: 36px;
-    font-size: 11px;
-  }
-
-  .hud-top {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
   .hud-action-btn {
-    min-height: 38px;
-    padding: 6px 10px;
-    font-size: 12px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 4px 7px;
+    font-size: 11px;
+    border-radius: 8px;
   }
 
+  /* Boss HP Bar spans cleanly below top row when Boss appears */
   .hud-center {
-    order: 3;
+    grid-column: 1 / -1;
+    grid-row: 2;
     width: 100%;
     justify-content: center;
   }
+  .boss-hp-box {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 5px 9px;
+    gap: 8px;
+  }
+  .boss-portrait-badge { width: 32px; height: 32px; }
+  .boss-name { font-size: 12px; }
+  .boss-hp-num { font-size: 10.5px; }
+  .hp-track { height: 8px; }
 
-  .left-floating-nav { gap: 9px; }
-  .nav-orb { width: 50px; height: 50px; }
-  .orb-label { font-size: 8.5px; }
+  /* COMPACT NON-BLOCKING NOTIFICATIONS (NEVER FILLS SCREEN ON MOBILE!) */
+  .wave-banner {
+    top: calc(max(6px, env(safe-area-inset-top)) + 78px);
+    max-width: min(326px, calc(100vw - 20px));
+    padding: 6px 11px;
+    gap: 8px;
+    border-width: 1.5px;
+    border-radius: 10px;
+  }
+  .wave-banner-badge { width: 28px; height: 28px; }
+  .wave-banner-badge svg { width: 20px; height: 20px; }
+  .wave-banner-sub { font-size: 9px; letter-spacing: 0.08em; }
+  .wave-banner-title { font-size: 13px; line-height: 1.16; }
+  .wave-banner-hint { font-size: 10px; margin-top: 1px; }
 
-  .skill-slots-dock { width: 62px; padding: 6px 5px; }
-  .slot-art { height: 32px; }
+  .synergy-toast {
+    top: calc(max(6px, env(safe-area-inset-top)) + 78px);
+    max-width: min(334px, calc(100vw - 18px));
+    padding: 6px 10px;
+    gap: 8px;
+  }
+  .syn-toast-art { width: 26px; height: 26px; }
+  .syn-toast-copy strong { font-size: 13px; }
+  .syn-toast-copy span:last-child { font-size: 10px; -webkit-line-clamp: 1; }
 
+  .levelup-burst-toast {
+    top: 30%;
+    padding: 8px 18px;
+  }
+  .levelup-burst-toast strong { font-size: 17px; }
+
+  /* Synergy Strip tucked cleanly under top row */
+  .synergy-strip {
+    top: calc(max(6px, env(safe-area-inset-top)) + 72px);
+    left: 8px;
+    right: 8px;
+    max-width: none;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .synergy-strip::-webkit-scrollbar { display: none; }
+  .syn-pill { font-size: 10px; padding: 3px 7px; }
+
+  /* Horizontal 6-Slot Skill Strip right above Castle HP (Leaves 100% of left/right battlefield open!) */
+  .skill-slots-dock {
+    position: fixed;
+    top: auto;
+    right: auto;
+    left: 50%;
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 108px);
+    transform: translateX(-50%);
+    width: calc(100vw - 16px);
+    max-width: 404px;
+    max-height: none;
+    overflow: visible;
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 6px;
+    gap: 5px;
+    border-radius: 10px;
+  }
+  .skill-slots-dock.hud-reveal {
+    animation: hud-rise-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+  }
+  .skill-dock-head {
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    font-size: 9.5px;
+    min-width: 28px;
+    padding: 0;
+  }
+  .skill-slots-list {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .skill-slot-item.empty { height: 34px; }
+  .slot-art { height: 24px; }
+  .slot-stars { padding: 1px 0; }
+  .star { font-size: 6.5px; }
+  .relic-mini-strip {
+    padding-top: 0;
+    padding-left: 5px;
+    border-top: none;
+    border-left: 1px solid #4a3d33;
+  }
+  .relic-mini-badge { width: 22px; height: 22px; }
+
+  /* Slim Castle HP Dock nestled right above the Bottom Thumb Action Bar */
   .castle-hp-dock {
-    width: calc(100vw - 24px);
-    bottom: max(8px, env(safe-area-inset-bottom));
+    width: calc(100vw - 16px);
+    max-width: 404px;
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 62px);
+  }
+  .castle-hp-box { padding: 5px 10px; gap: 8px; border-radius: 10px; }
+  .castle-crest-badge { width: 28px; height: 28px; }
+  .castle-crest-badge svg { width: 17px; height: 17px; }
+  .castle-title { font-size: 11.5px; }
+  .castle-hp-pct { font-size: 11.5px; }
+  .castle-hp-num { font-size: 10.5px; }
+  .castle-track { height: 8px; }
+
+  /* Native Mobile Bottom Thumb Action Bar (Reflowed from Left Floating Nav!) */
+  .left-floating-nav {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    transform: none;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+    padding: 6px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    background: rgba(24, 19, 16, 0.97);
+    border-top: 1.5px solid var(--gold-deep);
+    box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.45);
+  }
+  .left-floating-nav.hud-reveal {
+    animation: hud-bottombar-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+  }
+  .nav-orb {
+    width: 100%;
+    height: 46px;
+    border-radius: 10px;
+    gap: 2px;
+  }
+  .nav-orb svg { width: 19px; height: 19px; }
+  .orb-label { font-size: 9.5px; }
+  .nav-orb:hover { transform: none; }
+
+  .next-wave-fab {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 158px);
+    min-height: 42px;
+    padding: 8px 18px;
+  }
+  .trap-banner {
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 162px);
+    max-width: calc(100vw - 20px);
+    padding: 6px 12px;
+    font-size: 12px;
   }
 
-  .wave-banner {
-    top: 142px;
-    max-width: calc(100vw - 24px);
-    padding: 9px 12px;
+  /* Bottom-Sheet Modals & Compact Horizontal 3-Card Skill Picker on Portrait! */
+  .modal-backdrop {
+    padding: 10px;
+    align-items: flex-end;
+  }
+  .modal-sheet {
+    width: 100%;
+    max-height: 86dvh;
+    padding: 14px 14px max(14px, env(safe-area-inset-bottom));
+    gap: 10px;
+    border-radius: 16px 16px 12px 12px;
+  }
+  .modal-header h2,
+  .compact-sheet h2 { font-size: 18px; }
+  .btn-icon-close { width: 40px; height: 40px; }
+  .card-list { grid-template-columns: 1fr; gap: 9px; }
+  .card-actions button { min-height: 42px; font-size: 12.5px; }
+
+  /* Skill Selection: 3 horizontal cards stacked so ALL 3 fit comfortably on one phone screen! */
+  .reward-backdrop { align-items: center; }
+  .reward-sheet { max-height: 90dvh; padding: 14px 12px; }
+  .reward-grid {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .reward-card {
+    flex-direction: row;
+    align-items: stretch;
+    min-height: 98px;
+  }
+  .reward-art-frame {
+    width: 96px;
+    min-width: 96px;
+    aspect-ratio: auto;
+  }
+  .reward-rar-pip {
+    top: 4px;
+    right: 4px;
+    left: 4px;
+    text-align: center;
+    font-size: 8.5px;
+    padding: 1px 4px;
+  }
+  .reward-card-body {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    gap: 3px;
+    justify-content: center;
+  }
+  .reward-card-body h3 { font-size: 14px; margin: 0; }
+  .reward-card-body p { font-size: 11.5px; line-height: 1.32; }
+  .reward-stars .star { font-size: 10.5px; }
+  .reward-syn-hint { font-size: 10px; padding: 3px 6px; }
+
+  .perf-overlay {
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 156px);
+    right: 8px;
+    font-size: 9.5px;
   }
 }
 
-/* Priority Mobile Landscape Gameplay Layout (e.g., 844x390, 915x412) */
-@media (max-height: 520px) and (orientation: landscape) {
+@keyframes hud-bottombar-in {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* =========================================================================
+   MOBILE LANDSCAPE FIRST-CLASS DESIGN (e.g., 844x390, 915x412, 667x375)
+   ========================================================================= */
+@media (max-height: 540px) and (orientation: landscape) {
   .hud-btn-desktop,
-  .camera-hint,
-  .portrait-hint {
+  .camera-hint {
     display: none !important;
   }
 
-  .menu-title { font-size: 30px; }
+  .menu-overlay {
+    padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  }
+  .menu-title { font-size: 28px; }
   .menu-crest-ring { display: none; }
   .menu-progress-ribbon { display: none; }
+  .menu-hero-play { min-width: 185px; padding: 9px 20px; }
+  .menu-play-main { font-size: 17px; }
+  .menu-side-btn { padding: 9px 12px; min-height: 40px; font-size: 12px; }
+
+  .expedition-topbar { padding: 6px max(14px, env(safe-area-inset-right)) 6px max(14px, env(safe-area-inset-left)); gap: 8px; }
+  .expedition-brand h2 { font-size: 15px; }
+  .season-ribbon-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .season-ribbon-btn { padding: 5px 9px; font-size: 11px; flex-shrink: 0; }
+  .map-node-disc { width: 38px; height: 38px; font-size: 13px; }
+  .map-node.tier-middle .map-node-disc { width: 48px; height: 48px; }
+  .map-node.tier-major .map-node-disc { width: 54px; height: 54px; }
+  .map-node-tag { font-size: 9px; max-width: 84px; padding: 1px 5px; }
+  .expedition-footer { padding: 7px max(14px, env(safe-area-inset-right)) max(7px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); gap: 10px; }
+  .exp-selected-copy strong { font-size: 14px; }
+  .exp-selected-copy span { font-size: 11px; }
+  .btn-launch-level { min-width: 156px; padding: 8px 14px; font-size: 13px; }
 
   .hud-top {
     top: max(6px, env(safe-area-inset-top));
@@ -2466,62 +3048,109 @@ button:disabled {
     gap: 6px;
     flex-wrap: nowrap;
   }
-
-  .hud-left { gap: 4px; }
-  .wave-card { min-width: 176px; padding: 5px 8px 6px; }
-  .wave-head { margin-bottom: 5px; font-size: 11.5px; }
+  .hud-left { gap: 3px; }
+  .wave-card { min-width: 168px; padding: 4px 8px 5px; }
+  .wave-head { margin-bottom: 4px; font-size: 11px; }
+  .wave-pip { height: 5px; }
+  .wave-end-marker { width: 18px; height: 18px; }
   .hud-subrow { gap: 4px; }
-  .hud-pill { padding: 3px 7px; font-size: 11.5px; }
-  .level-pill { min-width: 106px; }
-  .gold-pill { padding: 5px 9px; font-size: 13px; }
-  .hud-action-btn { min-height: 36px; padding: 5px 9px; font-size: 11.5px; }
+  .hud-pill { padding: 2px 7px; font-size: 11px; }
+  .hud-label { font-size: 10px; }
+  .level-pill { min-width: 102px; }
+  .gold-pill { min-height: 36px; padding: 4px 9px; font-size: 12.5px; }
+  .hud-action-btn { min-height: 36px; min-width: 38px; padding: 4px 9px; font-size: 11px; }
 
   .boss-hp-box {
-    min-width: 220px;
-    padding: 5px 9px;
+    min-width: 210px;
+    padding: 4px 8px;
     gap: 7px;
   }
-  .boss-portrait-badge { width: 32px; height: 32px; }
+  .boss-portrait-badge { width: 30px; height: 30px; }
+  .boss-name { font-size: 12px; }
+
+  /* Compact non-blocking notifications on Landscape */
+  .wave-banner {
+    top: 48px;
+    max-width: min(320px, 60vw);
+    padding: 5px 11px;
+    gap: 8px;
+    border-width: 1.5px;
+  }
+  .wave-banner-badge { width: 26px; height: 26px; }
+  .wave-banner-badge svg { width: 18px; height: 18px; }
+  .wave-banner-sub { font-size: 8.5px; }
+  .wave-banner-title { font-size: 12.5px; }
+  .wave-banner-hint { font-size: 9.5px; }
+
+  .synergy-toast {
+    top: 48px;
+    max-width: min(340px, 64vw);
+    padding: 5px 10px;
+    gap: 8px;
+  }
+  .syn-toast-art { width: 24px; height: 24px; }
+  .syn-toast-copy strong { font-size: 12.5px; }
+  .syn-toast-copy span:last-child { font-size: 9.5px; -webkit-line-clamp: 1; }
+
+  .synergy-strip {
+    top: 78px;
+    left: max(68px, env(safe-area-inset-left));
+    max-width: 240px;
+  }
+  .syn-pill { font-size: 9.5px; padding: 2px 6px; }
 
   .left-floating-nav {
-    left: max(10px, env(safe-area-inset-left));
-    top: 54%;
-    gap: 7px;
+    left: max(8px, env(safe-area-inset-left));
+    top: 56%;
+    gap: 5px;
   }
-  .nav-orb { width: 48px; height: 48px; }
-  .orb-label { font-size: 8.5px; }
+  .nav-orb { width: 42px; height: 42px; }
+  .nav-orb svg { width: 17px; height: 17px; }
+  .orb-label { font-size: 7.5px; }
 
-  /* Compact 2x3 right-edge skill grid so all 6 slots are thumb-reachable without overlapping HUD! */
+  /* Compact 2x3 right-edge skill grid so all 6 slots stay thumb-reachable without overlapping HUD! */
   .skill-slots-dock {
-    right: max(10px, env(safe-area-inset-right));
-    top: 54%;
-    width: 108px;
-    padding: 5px;
-    gap: 4px;
+    right: max(8px, env(safe-area-inset-right));
+    top: 56%;
+    width: 98px;
+    padding: 4px;
+    gap: 3px;
   }
   .skill-slots-list {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: 4px;
+    gap: 3px;
   }
   .skill-slot-item { width: auto; padding: 2px; }
-  .skill-slot-item.empty { height: 38px; }
-  .slot-art { height: 26px; }
-  .slot-stars { font-size: 7.5px; }
+  .skill-slot-item.empty { height: 34px; }
+  .slot-art { height: 22px; }
+  .slot-stars { font-size: 7px; }
 
   .castle-hp-dock {
-    width: min(310px, 44vw);
-    bottom: max(6px, env(safe-area-inset-bottom));
+    width: min(296px, 42vw);
+    bottom: max(5px, env(safe-area-inset-bottom));
   }
-  .castle-hp-box { padding: 5px 10px; gap: 8px; }
-  .castle-crest-badge { width: 28px; height: 28px; }
-  .castle-title { font-size: 11.5px; }
-  .castle-track { height: 8px; }
+  .castle-hp-box { padding: 4px 9px; gap: 7px; }
+  .castle-crest-badge { width: 26px; height: 26px; }
+  .castle-title { font-size: 11px; }
+  .castle-hp-pct { font-size: 11px; }
+  .castle-hp-num { font-size: 10px; }
+  .castle-track { height: 7px; }
+
+  .next-wave-fab {
+    right: max(112px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    padding: 7px 12px;
+    font-size: 11.5px;
+  }
 
   .modal-sheet {
     max-height: 92dvh;
-    padding: 12px 14px;
+    padding: 10px 14px;
+    gap: 8px;
   }
+  .modal-header { padding-bottom: 6px; }
+  .modal-header h2, .compact-sheet h2 { font-size: 17px; }
   .card-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
@@ -2530,10 +3159,18 @@ button:disabled {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
   }
-  .reward-art-frame { height: 74px; }
-  .reward-card-body { padding: 8px; }
-  .reward-card-body h3 { font-size: 13px; }
-  .reward-card-body p { font-size: 11px; }
+  .reward-art-frame { aspect-ratio: auto; height: 64px; }
+  .reward-card-body { padding: 7px 8px; gap: 3px; }
+  .reward-card-body h3 { font-size: 12.5px; margin: 0; }
+  .reward-card-body p { font-size: 10.5px; line-height: 1.28; }
+  .reward-syn-hint { font-size: 9.5px; padding: 2px 5px; }
+
+  .perf-overlay {
+    top: 48px;
+    right: max(8px, env(safe-area-inset-right));
+    bottom: auto;
+    font-size: 9.5px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2592,9 +3229,9 @@ button:disabled {
   to { opacity: 0; transform: scale(0.985); }
 }
 
-/* Staggered map waypoint nodes inside Level Selection */
+/* Staggered map waypoint nodes inside Level Selection (snappy reveal!) */
 .map-node {
-  animation: node-pop-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: node-pop-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes node-pop-in {
