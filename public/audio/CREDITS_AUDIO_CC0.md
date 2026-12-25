@@ -42,7 +42,7 @@ All external music tracks, environmental ambiences, and foley sound effects in `
 - **80 CC0 Creature SFX** by rubberduck (CC0 1.0): https://opengameart.org/content/80-cc0-creature-sfx
 - **40 CC0 Water / Splash / Slime SFX** by rubberduck (CC0 1.0): https://opengameart.org/content/40-cc0-water-splash-slime-sfx (including Stage 15 Fish Throw `fish_grab`, `fish_throw`, `fish_splash`, and `fish_crit` variants)
 - **25 CC0 Bang / Firework SFX** by rubberduck (CC0 1.0): https://opengameart.org/content/25-cc0-bang-firework-sfx
-- **RPG Sound Pack** by artisticdude (CC0 1.0): https://opengameart.org/content/rpg-sound-pack
+- **RPG Sound Pack** by artisticdude (CC0 1.0): https://opengameart.org/content/rpg-sound-pack (including Stage 16 layered fantasy Mage Cast, Arcane Orb, and Magic Impact SFX)
 - **Goblins Sound Pack** by artisticdude (CC0 1.0): https://opengameart.org/content/goblins-sound-pack
 - **Swishes Sound Pack** by artisticdude (CC0 1.0): https://opengameart.org/content/swishes-sound-pack
 - **Freeze Spell** by artisticdude (CC0 1.0): https://opengameart.org/content/freeze-spell-0

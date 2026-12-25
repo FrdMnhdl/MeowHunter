@@ -86,9 +86,17 @@ async function boot() {
             e.z = 6.6 + (i % 5) * 0.6;
           }
         }, 380);
+      } else if (qa === 'menu') {
+        setTimeout(() => {
+          ui._closeModal(ui.el.authOverlay, null, true);
+          ui._openModal(ui.el.mainMenu);
+        }, 320);
       } else if (qa === 'levels') {
         const sParam = Number(params.get('season') || 0);
-        setTimeout(() => ui.openLevelSelect(sParam || null), 350);
+        setTimeout(() => {
+          ui._closeModal(ui.el.authOverlay, null, true);
+          ui.openLevelSelect(sParam || null);
+        }, 350);
       } else if (qa === 'skills') {
         setTimeout(() => {
           game.startLevel(lvParam, true, { skipIntro: true });

@@ -1596,6 +1596,9 @@ export class CombatSystem {
         }
       } else if (p.kind === 'arrow') {
         this.audio.playAt(p.isIce ? 'frost_hit' : 'arrow_hit', hitEnemy.x, hitEnemy.y + 0.7, hitEnemy.z);
+      } else if (p.kind === 'mageOrb' || p.kind === 'arcaneOrb') {
+        const impactKey = p.isIce && !p.isFire ? 'frost_hit' : p.isFire && !p.isIce ? 'fire_spell' : 'magic_impact';
+        this.audio.playAt(impactKey, hitEnemy.x, hitEnemy.y + 0.85, hitEnemy.z);
       }
 
       // Season 1 Exclusive: Thorn Arrow splits into barbed forest splinters behind impact!

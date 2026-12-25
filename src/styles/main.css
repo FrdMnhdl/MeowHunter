@@ -809,10 +809,13 @@ button:disabled {
   z-index: 3;
 }
 
-/* Organic Map Waypoint Nodes along the winding road (strictly anchored - ZERO shift on hover/click!) */
-.map-node {
+/* Organic Map Waypoint Nodes along the winding road (ROOT FIX: strictly locked translate(-50%,-50%) on ALL states including :active!) */
+.map-node,
+.map-node:hover,
+.map-node:focus,
+.map-node:not(:disabled):active {
   position: absolute;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) !important;
   background: none;
   border: none;
   padding: 0;
@@ -829,6 +832,9 @@ button:disabled {
 }
 .map-node.unlocked:hover .map-node-disc {
   transform: scale(1.06);
+}
+.map-node:not(:disabled):active .map-node-disc {
+  transform: scale(0.95);
 }
 
 .map-node.selected {
@@ -2041,16 +2047,16 @@ button:disabled {
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: rgba(10, 8, 7, 0.74);
+  background: rgba(10, 8, 7, 0.78);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
-  animation: modal-bg-in 0.22s ease-out both;
+  animation: modal-bg-in 0.14s ease-out both;
 }
 
 .modal-backdrop.is-leaving {
-  animation: modal-bg-out 0.2s ease-in forwards;
+  animation: modal-bg-out 0.16s ease-in forwards;
   pointer-events: none;
 }
 
@@ -2067,7 +2073,7 @@ button:disabled {
   border: 2px solid var(--gold-deep);
   box-shadow: var(--shadow-modal);
   overflow: hidden;
-  animation: modal-sheet-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modal-sheet-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .modal-backdrop.is-leaving .modal-sheet {
@@ -2085,7 +2091,7 @@ button:disabled {
 }
 
 @keyframes modal-sheet-in {
-  from { opacity: 0; transform: translateY(14px) scale(0.975); }
+  from { opacity: 0.72; transform: translateY(10px) scale(0.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
@@ -5085,4 +5091,879 @@ body.mobile-portrait-locked #btn-next-wave {
   .cat-tile-art-wrap { max-height: 62px; }
   .cat-tile-copy strong { font-size: 10.5px; }
   .cat-tile-meta { font-size: 9px; }
+}
+
+/* =========================================================================
+   STAGE 16: NAVIGATION REDESIGN, LEVEL POPUP, PAUSE MENU & MOBILE-FIRST HUD
+   ========================================================================= */
+
+/* 1. Simplified 3-Button Main Menu */
+.menu-three-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: nowrap;
+}
+.menu-three-bar .menu-hero-play {
+  min-width: 196px;
+  padding: 14px 34px;
+}
+.menu-three-bar .menu-side-btn {
+  min-height: 52px;
+  padding: 12px 18px;
+  letter-spacing: 0.04em;
+}
+
+/* 2. Credits Modal (Exact Copy + Author Corner Signature) */
+.credits-sheet {
+  max-width: 460px;
+  text-align: center;
+  gap: 14px;
+}
+.credits-emblem {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #2d231a 0%, #1b1511 100%);
+  border: 1.5px solid var(--gold);
+  display: grid;
+  place-items: center;
+}
+.credits-quote {
+  margin: 0;
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: #14100e;
+  border-left: 3px solid var(--gold-bright);
+  font-size: 15px;
+  line-height: 1.55;
+  color: #f6eedf;
+  font-style: italic;
+}
+.credits-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 4px;
+}
+.credits-back-btn {
+  min-width: 160px;
+}
+.credits-sign {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+/* 3. Static Map Hint Bar + Level Detail Popup */
+.expedition-map-hint-bar {
+  height: 46px;
+  min-height: 46px;
+  max-height: 46px;
+  padding: 0 20px;
+}
+.expedition-map-hint {
+  font-size: 12.5px;
+  color: var(--ink-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.expedition-progress-tag {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--gold-bright);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.level-detail-backdrop {
+  z-index: 44;
+}
+.level-detail-sheet {
+  width: min(560px, 100%);
+  max-height: min(88dvh, 640px);
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.ld-hero-banner {
+  position: relative;
+  height: 118px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-bottom: 2px solid var(--gold-deep);
+}
+.ld-hero-art {
+  position: absolute;
+  inset: 0;
+  opacity: 0.72;
+}
+.ld-hero-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.ld-hero-overlay {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: linear-gradient(180deg, rgba(16, 13, 11, 0.32) 0%, rgba(18, 14, 12, 0.92) 100%);
+}
+.ld-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.ld-level-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--gold-bright);
+}
+.ld-status-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: 5px;
+}
+.ld-status-label.is-open {
+  background: rgba(240, 194, 82, 0.2);
+  color: var(--gold-bright);
+}
+.ld-status-label.is-done {
+  background: rgba(82, 196, 124, 0.22);
+  color: #8bf0ae;
+}
+.ld-status-label.is-locked {
+  background: rgba(150, 140, 136, 0.22);
+  color: #c2b8b2;
+}
+.ld-hero-overlay h2 {
+  margin: 0;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 22px;
+  color: #fbf4e6;
+  line-height: 1.15;
+}
+.ld-season-name {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.ld-body {
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+.ld-locked-note {
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: rgba(180, 62, 48, 0.16);
+  border-left: 3px solid #e06253;
+  font-size: 12.5px;
+  color: #ffd4cc;
+}
+.ld-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ld-section-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--gold-bright);
+}
+.ld-enemy-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+.ld-enemy-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(20, 16, 14, 0.72);
+  border: 1px solid rgba(255, 240, 210, 0.08);
+}
+.ld-enemy-item.is-new {
+  border-color: rgba(242, 198, 91, 0.45);
+  background: rgba(44, 34, 21, 0.65);
+}
+.ld-enemy-icon {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: #14100e;
+  display: grid;
+  place-items: center;
+}
+.ld-enemy-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ld-enemy-copy strong {
+  font-size: 13px;
+  color: #faf2e3;
+  line-height: 1.2;
+}
+.ld-enemy-copy span {
+  font-size: 11px;
+  color: var(--ink-dim);
+}
+.ld-new-tag {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #1c1105;
+  background: var(--gold-bright);
+  padding: 1px 5px;
+  border-radius: 4px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+.ld-boss-section {
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 240, 210, 0.1);
+}
+.ld-boss-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(84, 28, 22, 0.55) 0%, rgba(24, 18, 16, 0.85) 100%);
+  border-left: 3px solid #eb7a44;
+}
+.ld-boss-section.is-major .ld-boss-row {
+  background: linear-gradient(90deg, rgba(102, 20, 48, 0.62) 0%, rgba(24, 18, 16, 0.88) 100%);
+  border-left-color: var(--gold-bright);
+}
+.ld-boss-portrait {
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 2px solid var(--gold-bright);
+  display: grid;
+  place-items: center;
+}
+.ld-boss-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ld-boss-copy strong {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 15px;
+  color: #fff3d2;
+}
+.ld-boss-tier {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f4b278;
+}
+.ld-boss-copy p {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ink-dim);
+}
+.ld-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 18px;
+  background: #171311;
+  border-top: 1px solid rgba(255, 240, 210, 0.1);
+  flex-shrink: 0;
+}
+.ld-btn-back {
+  min-width: 118px;
+}
+.ld-btn-play {
+  min-width: 152px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+/* 4. Pause Menu Visual Icon Buttons & Confirmation Dialog + Settings Z-Index */
+#pause-backdrop {
+  z-index: 41;
+}
+#settings-backdrop {
+  z-index: 46;
+}
+#audio-showcase-backdrop {
+  z-index: 48;
+}
+.confirm-backdrop {
+  z-index: 49;
+}
+.setting-full-btn {
+  grid-column: 1 / -1;
+}
+.pause-sheet {
+  max-width: 440px;
+  gap: 16px;
+}
+.pause-head {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pause-head h2 {
+  margin: 0;
+}
+.pause-meta-line {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+.pause-btn-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pause-action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 82px;
+  padding: 12px 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--oak-border);
+  background: linear-gradient(180deg, #2a221c 0%, #1c1613 100%);
+  color: #f8f0e2;
+  box-shadow: 0 4px 0 rgba(10, 8, 6, 0.65);
+  cursor: pointer;
+}
+.pause-action-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold-bright);
+  filter: brightness(1.08);
+}
+.pause-btn-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: rgba(14, 11, 9, 0.55);
+  display: grid;
+  place-items: center;
+}
+.pause-btn-label {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-align: center;
+  line-height: 1.15;
+}
+.pause-action-btn.is-resume {
+  background: linear-gradient(180deg, #f5c65b 0%, #d4901e 100%);
+  border-color: #fff0b8;
+  color: #1c1105;
+  box-shadow: 0 4px 0 #7a4c09;
+}
+.pause-action-btn.is-resume .pause-btn-icon {
+  background: rgba(28, 17, 5, 0.14);
+}
+.pause-action-btn.is-settings {
+  border-color: rgba(130, 180, 232, 0.45);
+}
+.pause-action-btn.is-reset {
+  border-color: rgba(235, 152, 68, 0.5);
+  color: #ffe3c2;
+}
+.pause-action-btn.is-menu {
+  border-color: rgba(214, 88, 76, 0.5);
+  color: #ffd6d0;
+}
+
+.confirm-sheet {
+  max-width: 390px;
+  text-align: center;
+  gap: 12px;
+}
+.confirm-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.48;
+  color: var(--ink-dim);
+}
+.confirm-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 4px;
+}
+.confirm-ok-btn.is-danger {
+  background: linear-gradient(180deg, #d95648 0%, #9f2d22 100%);
+  border-color: #ffada4;
+  color: #fff6f4;
+  box-shadow: 0 3px 0 #5c1811;
+}
+
+/* 5. Redesigned Left Gameplay Toolbar (Sculpted Fantasy Shield Tiles + Exact Icon Centering) */
+.hud-pause-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.left-floating-nav {
+  gap: 8px;
+}
+.nav-orb {
+  width: 58px;
+  height: 58px;
+  border-radius: 13px;
+  border: 1.5px solid var(--oak-border);
+  background: linear-gradient(180deg, rgba(40, 32, 27, 0.96) 0%, rgba(22, 18, 15, 0.96) 100%);
+  box-shadow: 0 4px 0 rgba(10, 8, 6, 0.72), 0 8px 18px rgba(0, 0, 0, 0.38);
+  gap: 3px;
+  padding: 4px 2px;
+}
+.nav-icon-box {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.nav-icon-box svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+.nav-orb.selected {
+  background: linear-gradient(180deg, #f4c65b 0%, #c9861d 100%);
+  color: #1c1105;
+  border-color: #fff2be;
+  box-shadow: 0 3px 0 #7a4c09, 0 0 0 2px rgba(244, 198, 91, 0.35);
+}
+.nav-orb:disabled {
+  opacity: 0.45;
+  filter: grayscale(0.4);
+}
+.orb-label {
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+.orb-dot {
+  top: -3px;
+  right: -3px;
+  width: 10px;
+  height: 10px;
+}
+
+/* 6. Collapsible Right-Side Skill Acquired Sidebar (Desktop + Mobile!) */
+.skill-slots-dock {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: auto;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+  gap: 0;
+}
+.skill-dock-toggle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 40px;
+  min-height: 68px;
+  padding: 6px 4px;
+  border-radius: 11px 0 0 11px;
+  background: linear-gradient(180deg, rgba(40, 32, 26, 0.96) 0%, rgba(22, 18, 15, 0.96) 100%);
+  border: 1.5px solid var(--gold-deep);
+  border-right: none;
+  color: var(--ink);
+  box-shadow: -4px 4px 14px rgba(0, 0, 0, 0.38);
+  cursor: pointer;
+}
+.skill-dock-toggle strong {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--gold-bright);
+  font-variant-numeric: tabular-nums;
+}
+.skill-dock-chevron {
+  transition: transform 0.2s ease;
+  color: var(--ink-dim);
+}
+.skill-dock-panel {
+  width: 78px;
+  padding: 7px;
+  border-radius: 0 11px 11px 0;
+  background: rgba(24, 19, 16, 0.95);
+  border: 1.5px solid var(--oak-border);
+  box-shadow: var(--shadow-hud);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: calc(100dvh - 154px);
+  overflow-y: auto;
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.skill-slots-dock.is-collapsed .skill-dock-panel {
+  display: none;
+}
+.skill-slots-dock.is-collapsed .skill-dock-toggle {
+  border-right: 1.5px solid var(--gold-deep);
+  border-radius: 11px;
+}
+.skill-slots-dock.is-collapsed .skill-dock-chevron {
+  transform: rotate(180deg);
+}
+
+/* 7. Redesigned Clean Synergy Notification Card (Zero Nested Pills!) */
+.synergy-toast {
+  --syn-accent: #f5c65b;
+  top: 72px;
+  padding: 8px 13px 8px 11px;
+  gap: 10px;
+  border: 1px solid rgba(255, 240, 210, 0.16);
+  border-left: 4px solid var(--syn-accent);
+  border-radius: 10px;
+  background: rgba(22, 17, 15, 0.95);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+  max-width: min(410px, calc(100vw - 24px));
+}
+.syn-toast-result-wrap {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.syn-toast-result {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1.5px solid var(--syn-accent);
+  background: #14100e;
+  display: block;
+}
+.syn-toast-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: nowrap;
+}
+.syn-toast-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.syn-toast-mini {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 240, 210, 0.25);
+  display: block;
+}
+.syn-toast-plus {
+  font-size: 11px;
+  line-height: 1;
+}
+.syn-toast-cats {
+  display: inline-flex;
+  align-items: center;
+}
+.syn-toast-cats .cat-compat-row {
+  gap: 2px;
+}
+.syn-toast-cats .cat-face-portrait {
+  width: 20px;
+  height: 20px;
+}
+.syn-toast-desc {
+  font-size: 11px;
+  color: var(--ink-dim);
+  line-height: 1.28;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* 8. MOBILE-FIRST LANDSCAPE & DEVICE-MOBILE OVERHAUL (844x390, 915x412, 932x430) */
+body.device-mobile .synergy-strip {
+  display: none !important;
+}
+
+@media (max-height: 540px) and (orientation: landscape), (max-width: 960px) {
+  .synergy-strip {
+    display: none !important;
+  }
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  /* Main Menu 3-button horizontal row */
+  .menu-three-bar {
+    gap: 10px;
+  }
+  .menu-three-bar .menu-hero-play {
+    min-width: 156px;
+    padding: 10px 24px;
+  }
+  .menu-three-bar .menu-side-btn {
+    min-height: 44px;
+    padding: 9px 14px;
+    font-size: 12px;
+  }
+
+  /* Expedition Map fixed compact hint bar */
+  .expedition-map-hint-bar {
+    height: 36px;
+    min-height: 36px;
+    max-height: 36px;
+    padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
+  }
+  .expedition-map-hint,
+  .expedition-progress-tag {
+    font-size: 11px;
+  }
+
+  /* Level Detail Popup optimized for short mobile landscape screens */
+  .level-detail-sheet {
+    width: min(640px, calc(100vw - 24px));
+    max-height: 92dvh;
+  }
+  .ld-hero-banner {
+    height: 76px;
+  }
+  .ld-hero-overlay {
+    padding: 8px 14px;
+  }
+  .ld-hero-overlay h2 {
+    font-size: 17px;
+  }
+  .ld-body {
+    padding: 10px 14px;
+    gap: 10px;
+  }
+  .ld-enemy-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .ld-enemy-item {
+    padding: 5px 6px;
+    gap: 7px;
+  }
+  .ld-enemy-icon {
+    width: 30px;
+    height: 30px;
+  }
+  .ld-enemy-icon svg {
+    width: 26px;
+    height: 26px;
+  }
+  .ld-enemy-copy strong {
+    font-size: 11.5px;
+  }
+  .ld-enemy-copy span {
+    font-size: 10px;
+  }
+  .ld-boss-row {
+    padding: 7px 10px;
+    gap: 9px;
+  }
+  .ld-boss-portrait {
+    width: 42px;
+    height: 42px;
+  }
+  .ld-boss-copy strong {
+    font-size: 13px;
+  }
+  .ld-actions {
+    padding: 8px 14px;
+  }
+  .ld-actions button {
+    min-height: 38px;
+    padding: 6px 16px;
+  }
+
+  /* Pause Menu compact 4-button visual grid on mobile landscape */
+  .pause-sheet {
+    max-width: 420px;
+    padding: 12px 16px;
+    gap: 10px;
+  }
+  .pause-action-btn {
+    min-height: 62px;
+    padding: 8px 8px;
+    gap: 4px;
+  }
+  .pause-btn-icon {
+    width: 28px;
+    height: 28px;
+  }
+  .pause-btn-icon svg {
+    width: 18px;
+    height: 18px;
+  }
+  .pause-btn-label {
+    font-size: 11px;
+  }
+
+  /* Left Gameplay Toolbar: clean, touch-friendly, zero overlap with HUD or Castle HP */
+  .left-floating-nav {
+    left: max(8px, env(safe-area-inset-left));
+    right: auto;
+    top: 56%;
+    bottom: auto;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    background: none;
+    border-top: none;
+    box-shadow: none;
+    gap: 5px;
+  }
+  .nav-orb {
+    width: 46px;
+    height: 44px;
+    border-radius: 10px;
+    padding: 3px 2px;
+    gap: 1px;
+    box-shadow: 0 2px 0 rgba(10, 8, 6, 0.7);
+  }
+  .nav-icon-box {
+    width: 20px;
+    height: 20px;
+  }
+  .nav-icon-box svg {
+    width: 18px;
+    height: 18px;
+  }
+  .orb-label {
+    font-size: 8px;
+  }
+
+  /* Right Collapsible Skill Sidebar: crisp toggle tab + compact 2x3 grid when expanded */
+  .skill-slots-dock {
+    position: fixed;
+    left: auto;
+    right: max(8px, env(safe-area-inset-right));
+    top: 55%;
+    bottom: auto;
+    transform: translateY(-50%);
+    width: auto;
+    max-width: none;
+    padding: 0;
+  }
+  .skill-dock-toggle {
+    width: 36px;
+    min-height: 58px;
+    padding: 5px 3px;
+  }
+  .skill-dock-panel {
+    width: 100px;
+    padding: 5px;
+    gap: 4px;
+    max-height: calc(100dvh - 108px);
+  }
+  .skill-dock-head {
+    font-size: 9.5px;
+  }
+  .skill-slots-list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px;
+  }
+  .skill-slot-item.empty {
+    height: 34px;
+  }
+  .slot-art {
+    height: 22px;
+  }
+  .slot-stars {
+    padding: 1px 0;
+  }
+  .star {
+    font-size: 7px;
+  }
+
+  /* Compact non-blocking Mobile Synergy Notification */
+  .synergy-toast {
+    top: 46px;
+    max-width: min(356px, calc(100vw - 124px));
+    padding: 6px 10px 6px 9px;
+    gap: 8px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48);
+  }
+  .syn-toast-result-wrap,
+  .syn-toast-result {
+    width: 32px;
+    height: 32px;
+  }
+  .syn-toast-kicker {
+    font-size: 8.5px;
+  }
+  .syn-toast-mini {
+    width: 16px;
+    height: 16px;
+  }
+  .syn-toast-cats .cat-face-portrait {
+    width: 16px;
+    height: 16px;
+  }
+  .syn-toast-copy strong {
+    font-size: 12.5px;
+  }
+  .syn-toast-desc {
+    font-size: 10px;
+  }
+
+  /* Sleek Centered Castle HP Bar */
+  .castle-hp-dock {
+    width: min(268px, 42vw);
+    bottom: max(5px, env(safe-area-inset-bottom));
+  }
+  .next-wave-fab {
+    right: max(54px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
 }

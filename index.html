@@ -156,25 +156,19 @@
       </div>
 
       <div class="menu-bottom-stage">
-        <div class="menu-progress-ribbon" id="menu-progress-pill">0 / 50 Level · Musim 1</div>
-        <div class="menu-action-bar">
-          <button type="button" id="btn-menu-levels" class="menu-side-btn" data-hover="levels">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 6.5L9 4L15 6.5L21 4V17.5L15 20L9 17.5L3 20V6.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4V17.5M15 6.5V20" stroke="currentColor" stroke-width="1.8"/></svg>
-            <span>Peta Level</span>
-          </button>
-
+        <div class="menu-action-bar menu-three-bar">
           <button type="button" id="btn-menu-play" class="menu-hero-play" data-hover="play">
-            <span class="menu-play-main">Mainkan</span>
-            <span class="menu-play-sub" id="btn-menu-play-sub">Musim 1 · Level 1</span>
+            <span class="menu-play-main">MAIN</span>
           </button>
 
           <button type="button" id="btn-menu-settings" class="menu-side-btn" data-hover="settings">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5V5M12 19V21.5M4.8 5.2L6.6 7M17.4 17L19.2 18.8M2.5 12H5M19 12H21.5M4.8 18.8L6.6 17M17.4 7L19.2 5.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-            <span>Pengaturan</span>
+            <span>PENGATURAN</span>
           </button>
 
-          <button type="button" id="btn-menu-credits" class="menu-side-btn menu-btn-compact" data-hover="credits">
-            <span>Kredit</span>
+          <button type="button" id="btn-menu-credits" class="menu-side-btn" data-hover="credits">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 4H18V20L12 16.5L6 20V4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+            <span>KREDIT</span>
           </button>
         </div>
       </div>
@@ -200,19 +194,49 @@
           </div>
         </div>
 
-        <!-- Single Compact Bottom Expedition Command Strip -->
-        <footer class="expedition-footer">
-          <div class="expedition-selected-meta">
-            <span class="exp-badge" id="exp-selected-badge">Musim 1 · Level 1</span>
-            <div class="exp-selected-copy">
-              <strong id="exp-selected-title">Kerajaan Rimba 1</strong>
-              <span id="level-selected-info">Musuh Baru: Goblin Rimba (Penyerbu Cepat)</span>
-            </div>
-          </div>
-          <button type="button" id="btn-launch-level" class="btn-primary btn-launch-level">Mainkan Level 1</button>
+        <!-- Static Fixed-Height Map Instruction Strip (Zero layout shift on node click!) -->
+        <footer class="expedition-footer expedition-map-hint-bar">
+          <span class="expedition-map-hint">Pilih titik level pada peta untuk melihat daftar musuh dan memulai pertempuran.</span>
+          <span class="expedition-progress-tag" id="exp-season-progress">0 / 50 Level</span>
         </footer>
       </div>
     </section>
+
+    <!-- Stage 16 Level Detail Popup (MAIN MENU -> PETA LEVEL -> LEVEL DETAIL POPUP -> PLAY) -->
+    <div id="level-detail-backdrop" class="modal-backdrop level-detail-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ld-title">
+      <div class="modal-sheet level-detail-sheet">
+        <div class="ld-hero-banner" id="ld-hero-banner">
+          <div class="ld-hero-art" id="ld-hero-art" aria-hidden="true"></div>
+          <div class="ld-hero-overlay">
+            <div class="ld-hero-top">
+              <span class="ld-level-kicker" id="ld-level-kicker">MUSIM 1 · LEVEL 1</span>
+              <span class="ld-status-label" id="ld-status-label">TERBUKA</span>
+            </div>
+            <h2 id="ld-title">Kerajaan Rimba 1</h2>
+            <p class="ld-season-name" id="ld-season-name">Kerajaan Rimba</p>
+          </div>
+        </div>
+
+        <div class="ld-body">
+          <div class="ld-locked-note hidden" id="ld-locked-note"></div>
+
+          <section class="ld-section">
+            <h3 class="ld-section-title">MUSUH YANG AKAN DIHADAPI</h3>
+            <div class="ld-enemy-list" id="ld-enemy-list"></div>
+          </section>
+
+          <section class="ld-section ld-boss-section hidden" id="ld-boss-section">
+            <h3 class="ld-section-title" id="ld-boss-heading">BOS LEVEL</h3>
+            <div class="ld-boss-row" id="ld-boss-row"></div>
+          </section>
+        </div>
+
+        <div class="ld-actions">
+          <button type="button" id="btn-detail-back" class="btn-secondary ld-btn-back">KEMBALI</button>
+          <button type="button" id="btn-detail-play" class="btn-primary ld-btn-play">PLAY</button>
+        </div>
+      </div>
+    </div>
 
     <!-- Minimal Top HUD (Clean 10-Wave Indicator; Boss Portrait ONLY on Boss Levels!) -->
     <header id="hud-top" class="hud-top hidden">
@@ -284,27 +308,31 @@
         <button type="button" id="btn-quality" class="hud-action-btn hud-btn-desktop" aria-label="Ubah kualitas grafis" title="Kualitas Grafis">Tinggi</button>
         <button type="button" id="btn-music" class="hud-action-btn hud-btn-desktop" aria-label="Aktifkan atau matikan musik latar" title="Musik Latar">Musik</button>
         <button type="button" id="btn-audio" class="hud-action-btn hud-btn-desktop" aria-label="Aktifkan atau bisukan efek suara" title="Efek Suara">Suara</button>
-        <button type="button" id="btn-hud-settings" class="hud-action-btn" aria-label="Buka pengaturan audio dan grafis" title="Pengaturan">Atur</button>
-        <button type="button" id="btn-pause" class="hud-action-btn" aria-label="Jeda permainan" title="Jeda (P)">Jeda</button>
+        <button type="button" id="btn-hud-settings" class="hud-action-btn hud-btn-desktop" aria-label="Buka pengaturan audio dan grafis" title="Pengaturan">Atur</button>
+        <button type="button" id="btn-pause" class="hud-action-btn hud-pause-btn" aria-label="Jeda permainan" title="Jeda (P)">
+          <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="4.5" y="3.5" width="3.8" height="13" rx="1.2" fill="currentColor"/><rect x="11.7" y="3.5" width="3.8" height="13" rx="1.2" fill="currentColor"/></svg>
+          <span class="hud-pause-text">Jeda</span>
+        </button>
       </div>
     </header>
 
-    <!-- Compact Non-Blocking Synergy Discovery Ribbon (Merging Icons + Cat Face Portrait!) -->
+    <!-- Stage 16 Redesigned Non-Blocking Synergy Notification Card (Queued, Clean, Mobile-First!) -->
     <div id="synergy-toast" class="synergy-toast hidden" role="status" aria-live="polite">
-      <div class="syn-toast-icons" aria-hidden="true">
-        <img id="syn-toast-art-a" class="syn-toast-art syn-merge-a" width="32" height="32" alt="" />
-        <span class="syn-toast-plus">+</span>
-        <img id="syn-toast-art-b" class="syn-toast-art syn-merge-b" width="32" height="32" alt="" />
-        <span class="syn-toast-arrow">→</span>
-        <img id="syn-toast-result" class="syn-toast-art syn-toast-result" width="36" height="36" alt="" />
+      <div class="syn-toast-result-wrap" aria-hidden="true">
+        <img id="syn-toast-result" class="syn-toast-result" width="42" height="42" alt="" />
       </div>
       <div class="syn-toast-copy">
         <div class="syn-toast-head">
-          <span class="syn-toast-kicker">SINERGI TERBUKA!</span>
+          <span class="syn-toast-kicker">SINERGI AKTIF</span>
+          <div class="syn-toast-pair" aria-hidden="true">
+            <img id="syn-toast-art-a" class="syn-toast-mini" width="20" height="20" alt="" />
+            <span class="syn-toast-plus">+</span>
+            <img id="syn-toast-art-b" class="syn-toast-mini" width="20" height="20" alt="" />
+          </div>
           <span id="syn-toast-cats" class="syn-toast-cats"></span>
         </div>
         <strong id="syn-toast-name">Badai Bara Api</strong>
-        <span id="syn-toast-desc"></span>
+        <span id="syn-toast-desc" class="syn-toast-desc"></span>
       </div>
     </div>
 
@@ -352,63 +380,85 @@
       <button type="button" id="btn-cancel-trap" class="btn-ghost-sm">Batal</button>
     </div>
 
-    <!-- Left Floating Circular Action Medallions (4 clean controls) -->
+    <!-- Stage 16 Redesigned Left Fantasy Action Toolbar (Crisp Custom Icons + Uniform Alignment) -->
     <nav id="left-nav" class="left-floating-nav hidden" aria-label="Menu Pasukan dan Pertahanan">
       <button type="button" class="nav-orb orb-cats" data-panel="cats" aria-label="Pasukan Kucing" title="Pasukan Kucing (Q)">
-        <svg viewBox="0 0 28 28" width="23" height="23" aria-hidden="true">
-          <path d="M5 12L8 4L12.5 9H15.5L20 4L23 12V19C23 22.5 19 25 14 25C9 25 5 22.5 5 19V12Z" fill="currentColor"/>
-          <circle cx="10.5" cy="15.5" r="1.6" fill="#1e1714"/>
-          <circle cx="17.5" cy="15.5" r="1.6" fill="#1e1714"/>
-          <path d="M12.5 19L14 20.5L15.5 19" stroke="#1e1714" stroke-width="1.6" stroke-linecap="round" fill="none"/>
-        </svg>
+        <span class="nav-icon-box" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <path d="M5.5 11.5L7.5 4.2L12.2 8.8H15.8L20.5 4.2L22.5 11.5V18.2C22.5 22 18.8 24.5 14 24.5C9.2 24.5 5.5 22 5.5 18.2V11.5Z" fill="#f3c964" stroke="#1e1714" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M8.5 9L9.4 6.5L11.2 8.7M19.5 9L18.6 6.5L16.8 8.7" stroke="#d98c3f" stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="10.6" cy="14.8" r="1.7" fill="#1e1714"/>
+            <circle cx="17.4" cy="14.8" r="1.7" fill="#1e1714"/>
+            <path d="M12.3 18.5L14 19.8L15.7 18.5" stroke="#1e1714" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
         <span class="orb-label">Kucing</span>
         <span class="orb-dot hidden" data-dot="cats"></span>
       </button>
 
-      <button type="button" class="nav-orb orb-defense" data-panel="defense" aria-label="Pertahanan Kastil" title="Pertahanan Kastil (E)">
-        <svg viewBox="0 0 28 28" width="23" height="23" aria-hidden="true">
-          <path d="M14 4L22 7.5V14.5C22 19.5 18.4 23 14 24.5C9.6 23 6 19.5 6 14.5V7.5L14 4Z" fill="currentColor"/>
-          <path d="M14 8V20M10 12.5H18" stroke="#1e1714" stroke-width="2.2" stroke-linecap="round"/>
-        </svg>
+      <button type="button" class="nav-orb orb-defense" data-panel="defense" aria-label="Pertahanan Benteng" title="Pertahanan Benteng (E)">
+        <span class="nav-icon-box" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <path d="M5 23.5V10.5H8.5V13.5H11.5V10.5H16.5V13.5H19.5V10.5H23V23.5H17V18.2C17 16.5 15.7 15.2 14 15.2C12.3 15.2 11 16.5 11 18.2V23.5H5Z" fill="#8dc4f5" stroke="#1e1714" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M14 4L16.5 8.5H11.5L14 4Z" fill="#f3c964" stroke="#1e1714" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>
+        </span>
         <span class="orb-label">Benteng</span>
         <span class="orb-dot hidden" data-dot="defense"></span>
       </button>
 
       <button type="button" class="nav-orb orb-traps" data-panel="traps" aria-label="Jebakan Medan Perang" title="Jebakan (R)">
-        <svg viewBox="0 0 28 28" width="23" height="23" aria-hidden="true">
-          <path d="M5 21H23L21 15L18 18L14 8L10 18L7 15L5 21Z" fill="currentColor"/>
-        </svg>
+        <span class="nav-icon-box" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <path d="M4.5 21.5H23.5L21.5 16H6.5L4.5 21.5Z" fill="#9c8f82" stroke="#1e1714" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M7.5 16L9.5 8.5L12 16M12.2 16L14 6.5L15.8 16M16 16L18.5 8.5L20.5 16" fill="#f0a85b" stroke="#1e1714" stroke-width="1.6" stroke-linejoin="round"/>
+          </svg>
+        </span>
         <span class="orb-label">Jebakan</span>
         <span class="orb-dot hidden" data-dot="traps"></span>
       </button>
 
-      <button type="button" class="nav-orb orb-abilities" data-panel="abilities" aria-label="Kemampuan Khusus" title="Jurus Khusus (1-3)">
-        <svg viewBox="0 0 28 28" width="23" height="23" aria-hidden="true">
-          <path d="M16 4L7 15.5H13.5L12 24L21 12.5H14.5L16 4Z" fill="currentColor"/>
-        </svg>
+      <button type="button" class="nav-orb orb-abilities" data-panel="abilities" aria-label="Jurus Khusus" title="Jurus Khusus (1-3)">
+        <span class="nav-icon-box" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <path d="M15.8 3.8L7.2 15.2H13.4L11.8 24.2L20.8 12.6H14.6L15.8 3.8Z" fill="#ffd966" stroke="#1e1714" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>
+        </span>
         <span class="orb-label">Jurus</span>
         <span class="orb-dot hidden" data-dot="abilities"></span>
       </button>
 
       <button type="button" class="nav-orb orb-synergies" data-panel="synergies" aria-label="Sinergi Skill" title="Sinergi Skill (S)">
-        <svg viewBox="0 0 28 28" width="22" height="22" aria-hidden="true">
-          <circle cx="9.5" cy="14" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/>
-          <circle cx="18.5" cy="14" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/>
-          <circle cx="14" cy="14" r="2.2" fill="currentColor"/>
-        </svg>
+        <span class="nav-icon-box" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <circle cx="10.2" cy="14" r="5.6" stroke="#6ce2d6" stroke-width="2.4"/>
+            <circle cx="17.8" cy="14" r="5.6" stroke="#f3c964" stroke-width="2.4"/>
+            <circle cx="14" cy="14" r="2.2" fill="#fff3cf"/>
+          </svg>
+        </span>
         <span class="orb-label">Sinergi</span>
         <span class="orb-count hidden" id="nav-syn-count">0</span>
       </button>
     </nav>
 
-    <!-- Right-Side 6 Unique Skill Slots Dock (Horizontal strip above Castle HP on Mobile Portrait!) -->
+    <!-- Stage 16 Collapsible Right-Side Skill Acquired Sidebar (Toggleable on Desktop & Mobile!) -->
     <aside id="skill-slots-dock" class="skill-slots-dock hidden" aria-label="Enam Slot Skill Aktif">
-      <div class="skill-dock-head">
-        <span>Skill</span>
+      <button type="button" id="btn-toggle-skill-dock" class="skill-dock-toggle" aria-expanded="true" aria-controls="skill-dock-panel" title="Tampilkan atau sembunyikan daftar skill">
+        <svg class="skill-dock-toggle-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+          <path d="M10 2.5L12.1 7.2L17.2 7.8L13.4 11.2L14.4 16.3L10 13.7L5.6 16.3L6.6 11.2L2.8 7.8L7.9 7.2L10 2.5Z" fill="#f3c964" stroke="#1e1714" stroke-width="1.3" stroke-linejoin="round"/>
+        </svg>
         <strong id="skill-slot-count">0/6</strong>
+        <svg class="skill-dock-chevron" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+          <path d="M6 3.5L10.5 8L6 12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <div id="skill-dock-panel" class="skill-dock-panel">
+        <div class="skill-dock-head">
+          <span>Skill Aktif</span>
+        </div>
+        <div id="skill-slots-list" class="skill-slots-list"></div>
+        <div id="relic-mini-strip" class="relic-mini-strip hidden" aria-label="Relik Bos Terkumpul"></div>
       </div>
-      <div id="skill-slots-list" class="skill-slots-list"></div>
-      <div id="relic-mini-strip" class="relic-mini-strip hidden" aria-label="Relik Bos Terkumpul"></div>
     </aside>
 
     <!-- Fixed-Angle Camera Controls Hint -->
@@ -489,8 +539,11 @@
             <button type="button" id="btn-set-reduced-motion" class="btn-secondary">Gerak Minimal: Mati</button>
           </div>
           <div class="setting-toggles">
+            <button type="button" id="btn-set-fullscreen" class="btn-secondary">Layar Penuh: Mati</button>
             <button type="button" id="btn-set-reset-cam" class="btn-secondary">Reset Kamera</button>
-            <button type="button" id="btn-open-audio-showcase" class="btn-secondary">Galeri Audio</button>
+          </div>
+          <div class="setting-toggles">
+            <button type="button" id="btn-open-audio-showcase" class="btn-secondary setting-full-btn">Galeri Audio</button>
           </div>
         </div>
         <div class="modal-actions settings-footer">
@@ -550,34 +603,70 @@
       </div>
     </div>
 
-    <!-- Credits Modal -->
+    <!-- Stage 16 Credits Modal (Exact Copy + Author Corner Signature) -->
     <div id="credits-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="credits-title">
-      <div class="modal-sheet compact-sheet">
-        <h2 id="credits-title">MeowHunter</h2>
-        <div class="pause-stats">
-          <div class="stat-chip"><span>Grafis</span><strong>Three.js 0.188</strong></div>
-          <div class="stat-chip"><span>Level</span><strong>5 Musim · 50 Lv</strong></div>
-          <div class="stat-chip"><span>Bos</span><strong>5 Tengah · 5 Utama</strong></div>
-          <div class="stat-chip"><span>Audio</span><strong>Web Audio 3D</strong></div>
+      <div class="modal-sheet compact-sheet credits-sheet">
+        <div class="credits-emblem" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="38" height="38" fill="none">
+            <path d="M8 40V18H13V23H18V18H20V11L24 5L28 11V18H30V23H35V18H40V40H29V31C29 28 26.8 26 24 26C21.2 26 19 28 19 31V40H8Z" fill="#f3c964" stroke="#1e1714" stroke-width="2" stroke-linejoin="round"/>
+          </svg>
         </div>
-        <div class="modal-actions">
-          <button type="button" id="btn-close-credits" class="btn-primary">Tutup</button>
+        <h2 id="credits-title">Kredit</h2>
+        <blockquote class="credits-quote">Game meowhunter ini dibuat karena jujur gatau mungkin karena gabut aja</blockquote>
+        <div class="credits-footer">
+          <button type="button" id="btn-close-credits" class="btn-primary credits-back-btn">Kembali ke Menu</button>
+          <span class="credits-sign">By: Farid.</span>
         </div>
       </div>
     </div>
 
-    <!-- Pause Modal -->
-    <div id="pause-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
-      <div class="modal-sheet compact-sheet">
-        <h2 id="pause-title">Dijeda</h2>
-        <div class="pause-stats" id="pause-stats"></div>
-        <div class="modal-actions">
-          <button type="button" id="btn-resume" class="btn-primary">Lanjutkan</button>
-          <button type="button" id="btn-restart-pause" class="btn-secondary">Ulangi</button>
+    <!-- Stage 16 Visual Icon-Button Pause Modal -->
+    <div id="pause-backdrop" class="modal-backdrop pause-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="modal-sheet compact-sheet pause-sheet">
+        <div class="pause-head">
+          <h2 id="pause-title">Permainan Dijeda</h2>
+          <span class="pause-meta-line" id="pause-meta-line">Musim 1 · Level 1 · Gel. 1/10</span>
         </div>
-        <div class="modal-actions modal-actions-secondary">
-          <button type="button" id="btn-pause-levels" class="btn-ghost-sm">Peta Level</button>
-          <button type="button" id="btn-pause-menu" class="btn-ghost-sm">Menu Utama</button>
+        <div class="pause-btn-grid">
+          <button type="button" id="btn-resume" class="pause-action-btn is-resume">
+            <span class="pause-btn-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M7 5L19 12L7 19V5Z" fill="currentColor" stroke="#1c1105" stroke-width="1.4" stroke-linejoin="round"/></svg>
+            </span>
+            <span class="pause-btn-label">LANJUTKAN</span>
+          </button>
+
+          <button type="button" id="btn-pause-settings" class="pause-action-btn is-settings">
+            <span class="pause-btn-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none"><circle cx="12" cy="12" r="3.6" stroke="currentColor" stroke-width="2.1"/><path d="M12 2.8V5.2M12 18.8V21.2M4.9 5.3L6.6 7M17.4 17L19.1 18.7M2.8 12H5.2M18.8 12H21.2M4.9 18.7L6.6 17M17.4 7L19.1 5.3" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
+            </span>
+            <span class="pause-btn-label">PENGATURAN</span>
+          </button>
+
+          <button type="button" id="btn-restart-pause" class="pause-action-btn is-reset">
+            <span class="pause-btn-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M5 12A7 7 0 1 0 7.2 6.8L4.5 9.5M4.5 4.5V9.5H9.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <span class="pause-btn-label">RESET</span>
+          </button>
+
+          <button type="button" id="btn-pause-menu" class="pause-action-btn is-menu">
+            <span class="pause-btn-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M4 11.5L12 4.5L20 11.5V20H14.5V14.5H9.5V20H4V11.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+            </span>
+            <span class="pause-btn-label">KEMBALI KE MENU</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stage 16 Confirmation Dialog (for Reset & Back to Main Menu) -->
+    <div id="confirm-backdrop" class="modal-backdrop confirm-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
+      <div class="modal-sheet compact-sheet confirm-sheet">
+        <h2 id="confirm-title">Konfirmasi</h2>
+        <p id="confirm-desc" class="confirm-desc">Lanjutkan tindakan ini?</p>
+        <div class="confirm-actions">
+          <button type="button" id="btn-confirm-cancel" class="btn-secondary">Batal</button>
+          <button type="button" id="btn-confirm-ok" class="btn-primary confirm-ok-btn">Ya, Lanjutkan</button>
         </div>
       </div>
     </div>

@@ -50,6 +50,7 @@ import { CHARACTER_SKILL_DATABASE } from '../src/game/config/characterSkillDatab
 import { getSkillCompatibilitySummary } from '../src/game/config/skillCompatibility.js';
 import { SKILL_BALANCE, computeCappedSkillHeal } from '../src/game/config/skillBalanceConfig.js';
 import { getCatPortraitUrl, renderCatPortraitsHtml } from '../src/game/config/characterPortraitRegistry.js';
+import { getEnemyIconSvg } from '../src/game/config/enemyIconRegistry.js';
 import {
   CAT_IDLE_STATES,
   FISH_THROW_ANIM_CONFIG,
@@ -470,6 +471,7 @@ const copyFiles = [
   'src/game/config/skillBalanceConfig.js',
   'src/game/config/skillIconRegistry.js',
   'src/game/config/characterPortraitRegistry.js',
+  'src/game/config/enemyIconRegistry.js',
   'src/game/config/animationConfig.js',
   'src/game/config/skillSynergyDatabase.js',
   'src/game/config/skillDropSystem.js',
@@ -646,5 +648,52 @@ for (const rel of copyFiles) {
   assert.ok(combatSrc.includes("'fishThrow'"), 'CombatSystem must trigger direct hand fishThrow action');
 }
 
+// 11. Stage 16: Mage SFX Overhaul, 3-Button Main Menu, Exact Credits, Level Detail Popup, Pause + Confirm, Zero-Shift Map & Mobile-First HUD
+{
+  // Mage SFX including new magic_impact must all be registered CC0
+  for (const mk of ['magic', 'arcane_orb', 'magic_impact', 'fire_spell', 'frost_nova', 'frost_hit', 'lightning']) {
+    const def = SFX_REGISTRY[mk];
+    assert.ok(def && def.source === 'cc0' && def.paths.length >= 1, `Missing Stage 16 Mage CC0 SFX: ${mk}`);
+    for (const p of def.paths) {
+      const abs = path.join(process.cwd(), 'public', p.replace(/^\/+/, ''));
+      assert.ok(fs.existsSync(abs) && fs.statSync(abs).size > 500, `Invalid Mage SFX file: ${p}`);
+    }
+  }
+
+  // Every non-boss enemy must generate a valid SVG icon for Level Detail Popup
+  for (const eDef of Object.values(ENEMY_TYPES)) {
+    if (eDef.isBoss) continue;
+    const svg = getEnemyIconSvg(eDef, 36);
+    assert.ok(svg.startsWith('<svg ') && svg.includes('</svg>'), `Enemy ${eDef.id} must produce valid SVG icon`);
+  }
+
+  // Verify index.html structure: 3-button main menu, exact credits quote & signature, level detail popup, 4-button pause + confirm, collapsible skill dock
+  const html = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
+  assert.equal(html.includes('id="btn-menu-levels"'), false, 'Main Menu must NOT contain Peta Level button (3 buttons only)');
+  assert.ok(html.includes('id="btn-menu-play"'), 'Main Menu must have MAIN button');
+  assert.ok(html.includes('id="btn-menu-settings"'), 'Main Menu must have PENGATURAN button');
+  assert.ok(html.includes('id="btn-menu-credits"'), 'Main Menu must have KREDIT button');
+  assert.ok(
+    html.includes('Game meowhunter ini dibuat karena jujur gatau mungkin karena gabut aja'),
+    'Credits must display exact requested quote verbatim'
+  );
+  assert.ok(html.includes('By: Farid.'), 'Credits must display exact signature "By: Farid."');
+  assert.ok(html.includes('id="level-detail-backdrop"'), 'Level Detail Popup markup must exist');
+  assert.ok(html.includes('id="btn-pause-settings"'), 'Pause Menu must include Settings button');
+  assert.ok(html.includes('id="confirm-backdrop"'), 'Confirmation Dialog must exist for Reset & Main Menu');
+  assert.ok(html.includes('id="btn-toggle-skill-dock"'), 'Skill Acquired sidebar must have collapse toggle');
+
+  // Verify root fix for Level Map Node shift bug & mobile synergy strip removal in main.css
+  const css = fs.readFileSync(path.join(process.cwd(), 'src/styles/main.css'), 'utf8');
+  assert.ok(
+    css.includes('.map-node:not(:disabled):active') && css.includes('translate(-50%, -50%) !important'),
+    'main.css must lock .map-node translate(-50%,-50%) on :active to prevent click shift bug'
+  );
+  assert.ok(
+    css.includes('body.device-mobile .synergy-strip') && css.includes('display: none !important'),
+    'main.css must hide permanent top-left synergy strip on mobile'
+  );
+}
+
 console.log('BALANCE SIM (10 Waves):', buildReports.map((r) => `${r.name}(Lv${r.stageLevel}): DPS=${r.teamDps}, Gold=${r.totalGold}, AvgW=${r.avgWaveSec}s, Total=${r.levelMin}m, CastleHP=${r.castleHp}`).join(' | '));
-console.log('SELF-CHECK PASS: Stage 15 Full-Body Cat Menu, Direct Hand Fish Throw + unique CC0 Fish SFX, 6-state CatAnimator natural idle, flat spinning evoRing, and zero em dashes verified.');
+console.log('SELF-CHECK PASS: Stage 16 Mage SFX overhaul, 3-button Main Menu, exact Credits, zero-shift Level Map + Detail Popup, visual Pause Menu + Confirm, collapsible Skill Sidebar, and Mobile-First HUD verified.');

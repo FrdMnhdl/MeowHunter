@@ -27,6 +27,7 @@ import { bindResponsiveLayout, getOrientationState } from '../game/config/respon
 import { AMBIENT_TRACKS, MUSIC_TRACKS, SFX_CATEGORIES, SFX_REGISTRY } from '../game/config/audioRegistry.js';
 import { getCardArtUrl } from './cardArt.js';
 import { CatMenuPreview } from './CatMenuPreview.js';
+import { getEnemyIconSvg } from '../game/config/enemyIconRegistry.js';
 
 // Crafted Bahasa Indonesia UI Controller (Stage 10):
 // - Dedicated 4-tier responsive layout (Mobile Portrait, Mobile Landscape, Tablet, Desktop)
@@ -112,6 +113,10 @@ export class UIManager {
     this._layoutCtrl = null;
     this._selectedCatClass = 'archer';
     this._catPreview = new CatMenuPreview();
+    this._confirmCallback = null;
+    this._synergyQueue = [];
+    this._synergyToastShowing = false;
+    this._skillDockCollapsed = this._readInitialSkillDockState();
 
     this.el = {
       loading: document.getElementById('loading-screen'),
@@ -137,10 +142,7 @@ export class UIManager {
       menuAccountName: document.getElementById('menu-account-name'),
       menuSyncStatus: document.getElementById('menu-sync-status'),
       btnMenuLogout: document.getElementById('btn-menu-logout'),
-      menuProgressPill: document.getElementById('menu-progress-pill'),
       btnMenuPlay: document.getElementById('btn-menu-play'),
-      btnMenuPlaySub: document.getElementById('btn-menu-play-sub'),
-      btnMenuLevels: document.getElementById('btn-menu-levels'),
       btnMenuSettings: document.getElementById('btn-menu-settings'),
       btnMenuCredits: document.getElementById('btn-menu-credits'),
 
@@ -151,11 +153,22 @@ export class UIManager {
       mapBackdrop: document.getElementById('map-art-backdrop'),
       roadSvg: document.getElementById('expedition-road-svg'),
       levelCardsGrid: document.getElementById('level-cards-grid'),
-      expSelectedBadge: document.getElementById('exp-selected-badge'),
-      expSelectedTitle: document.getElementById('exp-selected-title'),
-      levelSelectedInfo: document.getElementById('level-selected-info'),
+      expSeasonProgress: document.getElementById('exp-season-progress'),
       btnLevelsBack: document.getElementById('btn-levels-back'),
-      btnLaunchLevel: document.getElementById('btn-launch-level'),
+
+      levelDetailBackdrop: document.getElementById('level-detail-backdrop'),
+      ldHeroArt: document.getElementById('ld-hero-art'),
+      ldLevelKicker: document.getElementById('ld-level-kicker'),
+      ldStatusLabel: document.getElementById('ld-status-label'),
+      ldTitle: document.getElementById('ld-title'),
+      ldSeasonName: document.getElementById('ld-season-name'),
+      ldLockedNote: document.getElementById('ld-locked-note'),
+      ldEnemyList: document.getElementById('ld-enemy-list'),
+      ldBossSection: document.getElementById('ld-boss-section'),
+      ldBossHeading: document.getElementById('ld-boss-heading'),
+      ldBossRow: document.getElementById('ld-boss-row'),
+      btnDetailBack: document.getElementById('btn-detail-back'),
+      btnDetailPlay: document.getElementById('btn-detail-play'),
 
       settingsBackdrop: document.getElementById('settings-backdrop'),
       btnCloseSettings: document.getElementById('btn-close-settings'),
@@ -174,6 +187,7 @@ export class UIManager {
       btnSetSfxToggle: document.getElementById('btn-set-sfx-toggle'),
       btnSetQuality: document.getElementById('btn-set-quality'),
       btnSetReducedMotion: document.getElementById('btn-set-reduced-motion'),
+      btnSetFullscreen: document.getElementById('btn-set-fullscreen'),
       btnSetResetCam: document.getElementById('btn-set-reset-cam'),
       btnOpenAudioShowcase: document.getElementById('btn-open-audio-showcase'),
       audioShowcaseBackdrop: document.getElementById('audio-showcase-backdrop'),
@@ -214,6 +228,7 @@ export class UIManager {
       castleTrail: document.getElementById('hud-castle-trail'),
       leftNav: document.getElementById('left-nav'),
       skillDock: document.getElementById('skill-slots-dock'),
+      btnToggleSkillDock: document.getElementById('btn-toggle-skill-dock'),
       skillSlotCount: document.getElementById('skill-slot-count'),
       skillSlotsList: document.getElementById('skill-slots-list'),
       relicMiniStrip: document.getElementById('relic-mini-strip'),
@@ -277,11 +292,17 @@ export class UIManager {
       rewardDetailDrawer: document.getElementById('reward-detail-drawer'),
 
       pauseBackdrop: document.getElementById('pause-backdrop'),
-      pauseStats: document.getElementById('pause-stats'),
+      pauseMetaLine: document.getElementById('pause-meta-line'),
       btnResume: document.getElementById('btn-resume'),
+      btnPauseSettings: document.getElementById('btn-pause-settings'),
       btnRestartPause: document.getElementById('btn-restart-pause'),
-      btnPauseLevels: document.getElementById('btn-pause-levels'),
       btnPauseMenu: document.getElementById('btn-pause-menu'),
+
+      confirmBackdrop: document.getElementById('confirm-backdrop'),
+      confirmTitle: document.getElementById('confirm-title'),
+      confirmDesc: document.getElementById('confirm-desc'),
+      btnConfirmOk: document.getElementById('btn-confirm-ok'),
+      btnConfirmCancel: document.getElementById('btn-confirm-cancel'),
 
       victoryBackdrop: document.getElementById('victory-backdrop'),
       victoryKicker: document.getElementById('victory-kicker'),
@@ -305,8 +326,45 @@ export class UIManager {
 
     this._bindEvents();
     this._syncAudioControls();
+    this._applySkillDockState();
     this._layoutCtrl = bindResponsiveLayout((_mode, state) => this._syncMobileGate(state));
     this._syncMobileGate(getOrientationState());
+  }
+
+  _readInitialSkillDockState() {
+    try {
+      const saved = sessionStorage.getItem('meowhunter_skill_dock_collapsed');
+      if (saved === '1') return true;
+      if (saved === '0') return false;
+    } catch {
+      // ignore storage errors
+    }
+    const orient = getOrientationState();
+    return Boolean(orient.isMobile);
+  }
+
+  _applySkillDockState() {
+    if (!this.el.skillDock) return;
+    this.el.skillDock.classList.toggle('is-collapsed', this._skillDockCollapsed);
+    if (this.el.btnToggleSkillDock) {
+      this.el.btnToggleSkillDock.setAttribute('aria-expanded', String(!this._skillDockCollapsed));
+    }
+  }
+
+  toggleSkillDock(forceCollapsed = null) {
+    this._skillDockCollapsed = forceCollapsed !== null ? Boolean(forceCollapsed) : !this._skillDockCollapsed;
+    try {
+      sessionStorage.setItem('meowhunter_skill_dock_collapsed', this._skillDockCollapsed ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+    this._applySkillDockState();
+  }
+
+  _setPauseButtonLabel(paused) {
+    if (!this.el.btnPause) return;
+    const lbl = this.el.btnPause.querySelector('.hud-pause-text');
+    if (lbl) lbl.textContent = paused ? 'Lanjut' : 'Jeda';
   }
 
   _syncMobileGate(state = getOrientationState()) {
@@ -562,6 +620,9 @@ export class UIManager {
     if (this.el.bossWarningVignette) this.el.bossWarningVignette.classList.add('hidden');
     if (this.el.levelupBurstToast) this.el.levelupBurstToast.classList.add('hidden');
     if (this.el.synergyToast) this.el.synergyToast.classList.add('hidden');
+    clearTimeout(this._synToastTimeout);
+    this._synergyQueue = [];
+    this._synergyToastShowing = false;
     this._bossHudVisible = false;
     this.el.bossHud.classList.add('hidden');
 
@@ -588,6 +649,7 @@ export class UIManager {
         hEl.classList.add('hud-reveal');
       }
     }
+    this._applySkillDockState();
     this.syncHud();
   }
 
@@ -606,6 +668,7 @@ export class UIManager {
 
     // Fade out active menu/modals smoothly first
     this._closeModal(this.el.mainMenu);
+    this._closeModal(this.el.levelDetailBackdrop, null, true);
     this._closeModal(this.el.levelSelect);
     this._clearGameModals();
 
@@ -734,20 +797,21 @@ export class UIManager {
 
   _clearGameModals() {
     this.closePanel(true);
+    this._closeModal(this.el.confirmBackdrop, null, true);
     this._closeModal(this.el.pauseBackdrop, null, true);
     this._closeModal(this.el.gameoverBackdrop, null, true);
     this._closeModal(this.el.victoryBackdrop, null, true);
     this._closeModal(this.el.rewardBackdrop, null, true);
+    this._confirmCallback = null;
     this._rewardPicking = false;
-    this.el.btnPause.textContent = 'Jeda';
+    this._setPauseButtonLabel(false);
   }
 
   _refreshMainMenuMeta() {
-    const completed = this.game.storage.data.completedLevels.length;
-    const nextLv = this.game.storage.getHighestUnlockedLevel();
-    const cfg = getLevelConfig(nextLv);
-    this.el.menuProgressPill.textContent = `${completed} / ${TOTAL_LEVELS} Level · ${cfg.seasonBadge}`;
-    this.el.btnMenuPlaySub.textContent = `${cfg.seasonName} · Level ${nextLv}`;
+    if (this.el.expSeasonProgress) {
+      const completed = this.game.storage.data.completedLevels.length;
+      this.el.expSeasonProgress.textContent = `${completed} / ${TOTAL_LEVELS} Level Selesai`;
+    }
   }
 
   openLevelSelect(forceSeasonId = null) {
@@ -886,11 +950,12 @@ export class UIManager {
         <span class="map-node-tag">${tagText}</span>
       `;
 
-      // Select node in-place without rebuilding DOM or shifting map layout/scroll!
+      // Select node in-place (ZERO layout/scroll shift!) and open Level Detail Popup!
       node.addEventListener('click', () => {
         this.game.audio.unlock();
         this.game.audio.play('ui_click');
         this._selectExpeditionLevel(cfg.id);
+        this.openLevelDetail(cfg.id);
       });
       layer.appendChild(node);
     });
@@ -904,38 +969,108 @@ export class UIManager {
     nodes.forEach((n) => {
       n.classList.toggle('selected', Number(n.dataset.levelId) === levelId);
     });
-    this._updateExpeditionFooter();
   }
 
   _updateExpeditionFooter() {
-    // 5. Compact Bottom Expedition Command Strip (fixed height to prevent map viewport shift!)
-    const activeCfg = getLevelConfig(this._selectedLevelId);
-    const canLaunch = this.game.storage.isLevelUnlocked(activeCfg.id);
-    const isReplay = this.game.storage.isLevelCompleted(activeCfg.id);
+    if (this.el.expSeasonProgress) {
+      const completed = this.game.storage.data.completedLevels.length;
+      this.el.expSeasonProgress.textContent = `${completed} / ${TOTAL_LEVELS} Level Selesai`;
+    }
+  }
 
-    this.el.expSelectedBadge.className = `exp-badge ${activeCfg.bossCategory === 'major' ? 'is-major' : activeCfg.bossCategory === 'middle' ? 'is-middle' : ''}`;
-    this.el.expSelectedBadge.textContent = activeCfg.bossCategory === 'major'
-      ? `Bos Utama · Lv.${activeCfg.id}`
-      : activeCfg.bossCategory === 'middle'
-        ? `Bos Menengah · Lv.${activeCfg.id}`
-        : `${activeCfg.seasonBadge} · Lv.${activeCfg.id}`;
+  openLevelDetail(levelId) {
+    const cfg = getLevelConfig(levelId);
+    const unlocked = this.game.storage.isLevelUnlocked(cfg.id);
+    const completed = this.game.storage.isLevelCompleted(cfg.id);
+    this._selectedLevelId = cfg.id;
 
-    this.el.expSelectedTitle.textContent = activeCfg.name;
-    if (!canLaunch) {
-      this.el.levelSelectedInfo.textContent = `Terkunci · Selesaikan Level ${activeCfg.id - 1} terlebih dahulu.`;
-    } else if (activeCfg.bossCategory !== 'none') {
-      const role = ENEMY_TYPES[activeCfg.bossId]?.role || 'Bos Musim';
-      this.el.levelSelectedInfo.textContent = `Hadapi ${activeCfg.bossName} (${role}) di Gelombang ${WAVES_PER_LEVEL}`;
-    } else {
-      this.el.levelSelectedInfo.textContent = `Musuh Baru: ${activeCfg.newEnemyName} (${activeCfg.newEnemyRole}) · ${activeCfg.cumulativeRoster.length} jenis musuh`;
+    if (this.el.ldHeroArt) {
+      this.el.ldHeroArt.innerHTML = getSeasonMapBackdropSvg(cfg.seasonId);
+    }
+    this.el.ldLevelKicker.textContent = `${cfg.seasonBadge.toUpperCase()} · LEVEL ${cfg.id}`;
+    this.el.ldTitle.textContent = cfg.name;
+    this.el.ldSeasonName.textContent = cfg.seasonName;
+
+    this.el.ldStatusLabel.className = `ld-status-label ${completed ? 'is-done' : unlocked ? 'is-open' : 'is-locked'}`;
+    this.el.ldStatusLabel.textContent = completed ? 'SELESAI' : unlocked ? 'TERBUKA' : 'TERKUNCI';
+
+    if (this.el.ldLockedNote) {
+      if (!unlocked) {
+        this.el.ldLockedNote.textContent = `Level terkunci. Selesaikan Level ${cfg.id - 1} terlebih dahulu untuk membuka level ini.`;
+        this.el.ldLockedNote.classList.remove('hidden');
+      } else {
+        this.el.ldLockedNote.classList.add('hidden');
+      }
     }
 
-    this.el.btnLaunchLevel.disabled = !canLaunch;
-    this.el.btnLaunchLevel.textContent = !canLaunch
-      ? `Level ${activeCfg.id} Terkunci`
-      : isReplay
-        ? `Mainkan Ulang Level ${activeCfg.id}`
-        : `Mainkan Level ${activeCfg.id}`;
+    // Exact enemies appearing in THIS level (strictly from cfg.cumulativeRoster!)
+    const enemyListEl = this.el.ldEnemyList;
+    enemyListEl.innerHTML = '';
+    for (const eid of cfg.cumulativeRoster) {
+      const eDef = ENEMY_TYPES[eid];
+      if (!eDef) continue;
+      const isNew = eid === cfg.newEnemyId && cfg.bossCategory === 'none';
+      const item = document.createElement('div');
+      item.className = `ld-enemy-item${isNew ? ' is-new' : ''}`;
+      item.innerHTML = `
+        <span class="ld-enemy-icon">${getEnemyIconSvg(eDef, 36)}</span>
+        <div class="ld-enemy-copy">
+          <strong>${eDef.name}${isNew ? ' <em class="ld-new-tag">BARU</em>' : ''}</strong>
+          <span>${eDef.role}</span>
+        </div>
+      `;
+      enemyListEl.appendChild(item);
+    }
+
+    // Boss block: strictly shown ONLY if this level has a Middle or Major Boss!
+    if (cfg.bossCategory !== 'none' && cfg.bossId) {
+      const bossDef = ENEMY_TYPES[cfg.bossId];
+      const bossMeta = getBossMeta(cfg.bossId);
+      const isMajor = cfg.bossCategory === 'major';
+      this.el.ldBossHeading.textContent = isMajor ? 'BOS UTAMA · GELOMBANG 10' : 'BOS MENENGAH · GELOMBANG 10';
+      this.el.ldBossSection.classList.toggle('is-major', isMajor);
+      this.el.ldBossRow.innerHTML = `
+        <span class="ld-boss-portrait" style="border-color:${bossMeta.borderColor};background:${bossMeta.badgeBg}">
+          ${getBossFaceSvg(cfg.bossId, 46)}
+        </span>
+        <div class="ld-boss-copy">
+          <strong>${cfg.bossName}</strong>
+          <span class="ld-boss-tier">${isMajor ? 'Major Boss' : 'Middle Boss'} · ${bossDef?.role || bossMeta.titleTag}</span>
+          <p>${bossMeta.mechanicHint || cfg.subtitle}</p>
+        </div>
+      `;
+      this.el.ldBossSection.classList.remove('hidden');
+    } else {
+      this.el.ldBossSection.classList.add('hidden');
+      this.el.ldBossRow.innerHTML = '';
+    }
+
+    this.el.btnDetailPlay.disabled = !unlocked;
+    this.el.btnDetailPlay.textContent = !unlocked ? 'TERKUNCI' : 'PLAY';
+
+    this.game.audio.play('ui_modal');
+    this._openModal(this.el.levelDetailBackdrop);
+    (unlocked ? this.el.btnDetailPlay : this.el.btnDetailBack).focus();
+  }
+
+  closeLevelDetail(instant = false) {
+    this._closeModal(this.el.levelDetailBackdrop, null, instant);
+  }
+
+  openConfirmDialog({ title, desc, okLabel = 'Ya, Lanjutkan', danger = false, onConfirm }) {
+    this._confirmCallback = onConfirm || null;
+    this.el.confirmTitle.textContent = title;
+    this.el.confirmDesc.textContent = desc;
+    this.el.btnConfirmOk.textContent = okLabel;
+    this.el.btnConfirmOk.classList.toggle('is-danger', Boolean(danger));
+    this.game.audio.play('ui_modal');
+    this._openModal(this.el.confirmBackdrop);
+    this.el.btnConfirmCancel.focus();
+  }
+
+  closeConfirmDialog() {
+    this._confirmCallback = null;
+    this._closeModal(this.el.confirmBackdrop);
   }
 
   openSettings() {
@@ -1189,6 +1324,10 @@ export class UIManager {
       this.el.btnSetReducedMotion.textContent = `Gerak Minimal: ${rm ? 'Aktif' : 'Mati'}`;
       document.body.classList.toggle('reduced-motion', rm);
     }
+    if (this.el.btnSetFullscreen) {
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      this.el.btnSetFullscreen.textContent = `Layar Penuh: ${isFs ? 'Aktif' : 'Mati'}`;
+    }
 
     this.el.btnMusic.textContent = a.musicEnabled ? 'Musik' : 'Musik Off';
     this.el.btnMusic.classList.toggle('muted', !a.musicEnabled);
@@ -1224,10 +1363,9 @@ export class UIManager {
 
     this.el.btnMenuPlay.addEventListener('click', () => {
       this.game.audio.unlock();
-      const targetLv = this.game.storage.getHighestUnlockedLevel();
-      this.launchLevelWithTransition(targetLv);
+      this.game.onMenuHover('levels');
+      this.openLevelSelect();
     });
-    this.el.btnMenuLevels.addEventListener('click', () => this.openLevelSelect());
     this.el.btnMenuSettings.addEventListener('click', () => this.openSettings());
     this.el.btnMenuCredits.addEventListener('click', () => {
       this.game.audio.unlock();
@@ -1272,11 +1410,54 @@ export class UIManager {
       await this.game.logoutPlayer();
       this._openAuthGate('login');
     });
-    this.el.btnLaunchLevel.addEventListener('click', () => {
-      if (this.game.storage.isLevelUnlocked(this._selectedLevelId)) {
-        this.launchLevelWithTransition(this._selectedLevelId);
-      }
-    });
+    if (this.el.btnDetailBack) {
+      this.el.btnDetailBack.addEventListener('click', () => {
+        this.game.audio.play('ui_click');
+        this.closeLevelDetail();
+      });
+    }
+    if (this.el.levelDetailBackdrop) {
+      this.el.levelDetailBackdrop.addEventListener('click', (ev) => {
+        if (ev.target === this.el.levelDetailBackdrop) {
+          this.game.audio.play('ui_click');
+          this.closeLevelDetail();
+        }
+      });
+    }
+    if (this.el.btnDetailPlay) {
+      this.el.btnDetailPlay.addEventListener('click', () => {
+        if (this.game.storage.isLevelUnlocked(this._selectedLevelId)) {
+          this.closeLevelDetail(true);
+          this.launchLevelWithTransition(this._selectedLevelId);
+        }
+      });
+    }
+    if (this.el.btnSetFullscreen) {
+      this.el.btnSetFullscreen.addEventListener('click', async () => {
+        this.game.audio.play('ui_click');
+        try {
+          const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+          if (isFs) {
+            if (document.exitFullscreen) await document.exitFullscreen();
+            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+          } else {
+            const root = document.documentElement;
+            if (root.requestFullscreen) await root.requestFullscreen();
+            else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+          }
+        } catch {
+          // Graceful fallback when fullscreen API is unavailable
+        }
+        this._syncAudioControls();
+      });
+      document.addEventListener('fullscreenchange', () => this._syncAudioControls());
+    }
+    if (this.el.btnToggleSkillDock) {
+      this.el.btnToggleSkillDock.addEventListener('click', () => {
+        this.game.audio.play('ui_click');
+        this.toggleSkillDock();
+      });
+    }
 
     const onSlider = (input, key) => {
       input.addEventListener('input', () => {
@@ -1430,10 +1611,6 @@ export class UIManager {
       this.game.restartCurrentLevel();
       this.syncHud();
     };
-    this.el.btnRestartPause.addEventListener('click', doRestart);
-    this.el.btnRestartGameover.addEventListener('click', doRestart);
-    this.el.btnReplayLevel.addEventListener('click', doRestart);
-
     const goLevels = () => {
       clearPendingTransitions();
       this.openLevelSelect();
@@ -1443,10 +1620,58 @@ export class UIManager {
       this.game.audio.play('ui_click');
       this.game.returnToMenu();
     };
-    this.el.btnPauseLevels.addEventListener('click', goLevels);
+
+    if (this.el.btnPauseSettings) {
+      this.el.btnPauseSettings.addEventListener('click', () => {
+        // Open Settings ON TOP of Pause without unpausing gameplay!
+        this.openSettings();
+      });
+    }
+    this.el.btnRestartPause.addEventListener('click', () => {
+      this.openConfirmDialog({
+        title: 'Reset Level Ini?',
+        desc: 'Gelombang, emas, dan skill sesi ini akan diulang dari awal. Progres permanen tetap aman.',
+        okLabel: 'Ya, Reset',
+        danger: true,
+        onConfirm: doRestart,
+      });
+    });
+    this.el.btnPauseMenu.addEventListener('click', () => {
+      this.openConfirmDialog({
+        title: 'Kembali ke Menu Utama?',
+        desc: 'Pertempuran saat ini akan dihentikan dan medan perang dibersihkan.',
+        okLabel: 'Ya, ke Menu',
+        danger: true,
+        onConfirm: goMenu,
+      });
+    });
+
+    if (this.el.btnConfirmCancel) {
+      this.el.btnConfirmCancel.addEventListener('click', () => {
+        this.game.audio.play('ui_click');
+        this.closeConfirmDialog();
+      });
+    }
+    if (this.el.confirmBackdrop) {
+      this.el.confirmBackdrop.addEventListener('click', (ev) => {
+        if (ev.target === this.el.confirmBackdrop) {
+          this.game.audio.play('ui_click');
+          this.closeConfirmDialog();
+        }
+      });
+    }
+    if (this.el.btnConfirmOk) {
+      this.el.btnConfirmOk.addEventListener('click', () => {
+        const cb = this._confirmCallback;
+        this.closeConfirmDialog();
+        if (cb) cb();
+      });
+    }
+
+    this.el.btnRestartGameover.addEventListener('click', doRestart);
+    this.el.btnReplayLevel.addEventListener('click', doRestart);
     this.el.btnVictoryLevels.addEventListener('click', goLevels);
     this.el.btnGameoverLevels.addEventListener('click', goLevels);
-    this.el.btnPauseMenu.addEventListener('click', goMenu);
     this.el.btnVictoryMenu.addEventListener('click', goMenu);
     this.el.btnGameoverMenu.addEventListener('click', goMenu);
 
@@ -1469,6 +1694,14 @@ export class UIManager {
 
     window.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') {
+        if (this.el.confirmBackdrop && !this.el.confirmBackdrop.classList.contains('hidden')) {
+          this.closeConfirmDialog();
+          return;
+        }
+        if (this.el.levelDetailBackdrop && !this.el.levelDetailBackdrop.classList.contains('hidden')) {
+          this.closeLevelDetail();
+          return;
+        }
         if (this.el.rewardDetailDrawer && !this.el.rewardDetailDrawer.classList.contains('hidden')) {
           this._closeRewardDetail();
           return;
@@ -1530,16 +1763,14 @@ export class UIManager {
   togglePauseModal() {
     if (this.game.gameOver || this.game.victory) return;
     this.closePanel();
+    this.closeConfirmDialog();
     const isPaused = this.game.togglePause();
-    this.el.btnPause.textContent = isPaused ? 'Lanjut' : 'Jeda';
+    this._setPauseButtonLabel(isPaused);
     if (isPaused) {
       const st = this.game.state;
-      this.el.pauseStats.innerHTML = `
-        <div class="stat-chip"><span>Musim &amp; Level</span><strong>M${st.seasonId} · Lv.${st.stageLevel}</strong></div>
-        <div class="stat-chip"><span>Gelombang</span><strong>${st.wave}/${WAVES_PER_LEVEL}</strong></div>
-        <div class="stat-chip"><span>Monster Kalah</span><strong>${st.enemiesKilled}</strong></div>
-        <div class="stat-chip"><span>Skill Aktif</span><strong>${st.skillSlots.length}/${MAX_SKILL_SLOTS}</strong></div>
-      `;
+      if (this.el.pauseMetaLine) {
+        this.el.pauseMetaLine.textContent = `Musim ${st.seasonId} · Level ${st.stageLevel} · Gel. ${st.wave}/${WAVES_PER_LEVEL}`;
+      }
       this._openModal(this.el.pauseBackdrop);
       this.el.btnResume.focus();
     } else {
@@ -2192,12 +2423,29 @@ export class UIManager {
   }
 
   showSynergyUnlock(synergy) {
+    if (!synergy) return;
     const toast = this.el.synergyToast;
     if (!toast) {
-      this.showWaveBanner('SINERGI TERBUKA!', synergy.name, false, null, synergy.desc || '');
+      this.showWaveBanner('SINERGI AKTIF', synergy.name, false, null, synergy.desc || '');
       return;
     }
+    if (this._synergyQueue.some((s) => s.id === synergy.id)) return;
+    this._synergyQueue.push(synergy);
+    if (!this._synergyToastShowing) {
+      this._pumpSynergyToast();
+    }
+  }
+
+  _pumpSynergyToast() {
+    const toast = this.el.synergyToast;
+    if (!toast || this._synergyQueue.length === 0) {
+      this._synergyToastShowing = false;
+      return;
+    }
+    this._synergyToastShowing = true;
+    const synergy = this._synergyQueue.shift();
     clearTimeout(this._synToastTimeout);
+
     const sid = this.game.state?.seasonId || 1;
     this.el.synToastArtA.src = getCardArtUrl(synergy.artA || 'magic_fire');
     this.el.synToastArtB.src = getCardArtUrl(synergy.artB || 'arrow_multi');
@@ -2213,16 +2461,21 @@ export class UIManager {
     }
     this.el.synToastName.textContent = synergy.name;
     this.el.synToastDesc.textContent = synergy.desc || '';
-    toast.style.borderColor = synergy.color || '#f5c65b';
+    toast.style.setProperty('--syn-accent', synergy.color || '#f5c65b');
     toast.classList.remove('is-leaving', 'hidden');
     void toast.offsetWidth;
+
+    const isMobile = document.body.classList.contains('device-mobile') || window.innerHeight <= 540;
+    const showMs = isMobile ? 3100 : 3800;
     this._synToastTimeout = setTimeout(() => {
       toast.classList.add('is-leaving');
-      setTimeout(() => {
+      this._synToastTimeout = setTimeout(() => {
         toast.classList.remove('is-leaving');
         toast.classList.add('hidden');
-      }, 260);
-    }, 4000);
+        this._synergyToastShowing = false;
+        this._pumpSynergyToast();
+      }, 240);
+    }, showMs);
   }
 
   setTrapMode(trapDef) {
