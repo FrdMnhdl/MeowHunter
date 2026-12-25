@@ -25,7 +25,7 @@
           </svg>
         </div>
         <h1>MeowHunter</h1>
-        <p id="loading-status">Menyiapkan kastil kerajaan, prajurit kucing, dan medan perang 3D...</p>
+        <p id="loading-status">Memuat...</p>
         <div class="loading-track"><div class="loading-fill" id="loading-bar"></div></div>
       </div>
     </div>
@@ -39,7 +39,7 @@
       </div>
     </div>
 
-    <!-- Auth Gate Overlay (Carved Royal Oak Ledger over Live 3D Cat Kingdom Diorama) -->
+    <!-- Auth Gate Overlay -->
     <section id="auth-overlay" class="auth-overlay hidden" aria-label="Masuk atau Daftar Akun MeowHunter">
       <div class="auth-top-brand">
         <div class="menu-crest-ring" aria-hidden="true">
@@ -50,20 +50,17 @@
           </svg>
         </div>
         <h1 class="menu-title auth-hero-title">MeowHunter</h1>
-        <div class="menu-ribbon-sub">Gerbang Komandan Kerajaan</div>
       </div>
 
       <div class="auth-ledger">
         <div class="auth-tabs" role="tablist" aria-label="Mode autentikasi akun">
           <button type="button" id="tab-auth-login" class="auth-tab active" role="tab" aria-selected="true" data-mode="login">Masuk</button>
-          <button type="button" id="tab-auth-register" class="auth-tab" role="tab" aria-selected="false" data-mode="register">Daftar Baru</button>
+          <button type="button" id="tab-auth-register" class="auth-tab" role="tab" aria-selected="false" data-mode="register">Daftar</button>
         </div>
-
-        <p id="auth-subtitle" class="auth-subtitle">Masuk untuk melanjutkan progres ekspedisi 50 level kerajaan Anda.</p>
 
         <form id="auth-form" class="auth-form" novalidate>
           <div class="auth-field">
-            <label for="auth-username">Nama Komandan</label>
+            <label for="auth-username">Nama</label>
             <input
               id="auth-username"
               name="username"
@@ -72,7 +69,7 @@
               minlength="3"
               maxlength="24"
               autocomplete="username"
-              placeholder="Contoh: KsatriaOren"
+              placeholder="Nama pemain"
             />
           </div>
 
@@ -87,22 +84,20 @@
                 minlength="4"
                 maxlength="72"
                 autocomplete="current-password"
-                placeholder="Minimal 4 karakter"
+                placeholder="Kata sandi"
               />
-              <button type="button" id="btn-auth-toggle-pass" class="auth-pass-toggle" aria-label="Tampilkan atau sembunyikan kata sandi">Lihat</button>
+              <button type="button" id="btn-auth-toggle-pass" class="auth-pass-toggle" aria-label="Tampilkan kata sandi">Lihat</button>
             </div>
           </div>
 
           <div id="auth-error" class="auth-error hidden" role="alert"></div>
 
-          <button type="submit" id="btn-auth-submit" class="btn-primary auth-submit-btn">Masuk ke Kerajaan</button>
+          <button type="submit" id="btn-auth-submit" class="btn-primary auth-submit-btn">Masuk</button>
         </form>
-
-        <p class="auth-footnote">Sesi tersimpan otomatis di peramban ini agar tidak perlu masuk berulang kali.</p>
       </div>
     </section>
 
-    <!-- Full-Screen Living 3D Main Menu (NO boxed SaaS modal! Title floats over sky, crafted dock at bottom) -->
+    <!-- Full-Screen Living 3D Main Menu -->
     <section id="main-menu-overlay" class="menu-overlay hidden" aria-label="Menu Utama MeowHunter">
       <div class="menu-account-bar hidden" id="menu-account-bar">
         <div class="menu-account-id">
@@ -110,9 +105,9 @@
             <path d="M12 3L4.5 6.2V11.8C4.5 16.4 7.7 20.4 12 21.8C16.3 20.4 19.5 16.4 19.5 11.8V6.2L12 3Z" fill="#e0a32e" stroke="#1e1916" stroke-width="1.5" stroke-linejoin="round"/>
             <path d="M9 11L11.2 13.2L15.4 9" fill="none" stroke="#1e1916" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          <span class="menu-account-label">Komandan <strong id="menu-account-name">Ksatria</strong></span>
+          <span class="menu-account-label"><strong id="menu-account-name">Ksatria</strong></span>
         </div>
-        <span class="menu-sync-pill" id="menu-sync-status">Tersimpan</span>
+        <span class="menu-sync-pill hidden" id="menu-sync-status"></span>
         <button type="button" id="btn-menu-logout" class="menu-logout-btn">Keluar</button>
       </div>
 
@@ -125,11 +120,10 @@
           </svg>
         </div>
         <h1 class="menu-title">MeowHunter</h1>
-        <div class="menu-ribbon-sub">Pertahanan Kastil Kerajaan 3D</div>
       </div>
 
       <div class="menu-bottom-stage">
-        <div class="menu-progress-ribbon" id="menu-progress-pill">Progres: 0 / 50 Level Selesai · Musim 1</div>
+        <div class="menu-progress-ribbon" id="menu-progress-pill">0 / 50 Level · Musim 1</div>
         <div class="menu-action-bar">
           <button type="button" id="btn-menu-levels" class="menu-side-btn" data-hover="levels">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 6.5L9 4L15 6.5L21 4V17.5L15 20L9 17.5L3 20V6.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4V17.5M15 6.5V20" stroke="currentColor" stroke-width="1.8"/></svg>
@@ -159,10 +153,7 @@
         <header class="expedition-topbar">
           <div class="expedition-brand">
             <button type="button" id="btn-levels-back" class="btn-map-back">Kembali</button>
-            <div>
-              <h2 id="season-hero-title">Kerajaan Rimba</h2>
-              <p id="season-hero-desc" class="expedition-sub">Padang rumput hangat, hutan ek purba, dan benteng kucing.</p>
-            </div>
+            <h2 id="season-hero-title">Kerajaan Rimba</h2>
           </div>
           <div id="season-tabs" class="season-ribbon-tabs" role="tablist" aria-label="Pilih Musim Kerajaan"></div>
         </header>
@@ -269,8 +260,8 @@
         <rect x="4" y="6" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
         <path d="M12 2L14.5 4.5M12 2L9.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
       </svg>
-      <span>Putar layar mendatar (landscape) agar medan perang lebih luas.</span>
-      <button type="button" id="btn-dismiss-portrait" class="portrait-hint-btn">Oke</button>
+      <span>Putar ke landscape</span>
+      <button type="button" id="btn-dismiss-portrait" class="portrait-hint-btn">Tutup</button>
     </div>
 
     <!-- Bottom-Anchored Castle HP Bar -->
@@ -313,8 +304,8 @@
 
     <!-- Trap Placement Indicator -->
     <div id="trap-banner" class="trap-banner hidden" role="status" aria-live="polite">
-      <span id="trap-banner-text">Klik di medan perang untuk memasang jebakan</span>
-      <button type="button" id="btn-cancel-trap" class="btn-ghost-sm">Batal (Esc)</button>
+      <span id="trap-banner-text">Pasang jebakan</span>
+      <button type="button" id="btn-cancel-trap" class="btn-ghost-sm">Batal</button>
     </div>
 
     <!-- Left Floating Circular Action Medallions (4 clean controls) -->
@@ -368,26 +359,23 @@
 
     <!-- Fixed-Angle Camera Controls Hint -->
     <div id="camera-hint" class="camera-hint hidden" role="note">
-      <span>Seret: Geser · Gulir: Zoom · C: Reset</span>
-      <button type="button" id="btn-close-cam-hint" class="cam-hint-close" aria-label="Sembunyikan petunjuk kamera">✕</button>
+      <span>Geser · Zoom · C Reset</span>
+      <button type="button" id="btn-close-cam-hint" class="cam-hint-close" aria-label="Tutup petunjuk">✕</button>
     </div>
 
     <!-- Floating Quick-Start Next Wave button -->
     <button type="button" id="btn-next-wave" class="next-wave-fab hidden">
-      Panggil Gelombang Berikutnya
+      Gelombang Berikutnya
     </button>
 
     <!-- Contextual Upgrade / Category Modal -->
     <div id="panel-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="panel-title">
       <div class="modal-sheet">
         <div class="modal-header">
-          <div>
-            <h2 id="panel-title">Pasukan Kucing</h2>
-            <p id="panel-subtitle" class="modal-sub">Kelola pasukan penjaga kastil Anda.</p>
-          </div>
+          <h2 id="panel-title">Pasukan Kucing</h2>
           <div class="modal-header-right">
-            <span class="modal-gold">Emas: <strong id="modal-gold-val">150</strong></span>
-            <button type="button" id="btn-close-panel" class="btn-icon-close" aria-label="Tutup jendela">✕</button>
+            <span class="modal-gold">Emas: <strong id="modal-gold-val">120</strong></span>
+            <button type="button" id="btn-close-panel" class="btn-icon-close" aria-label="Tutup">✕</button>
           </div>
         </div>
         <div id="panel-body" class="modal-body"></div>
@@ -399,8 +387,7 @@
       <div class="modal-sheet reward-sheet" id="reward-sheet">
         <div class="reward-burst-header">
           <span class="reward-kicker" id="reward-kicker">NAIK LEVEL</span>
-          <h2 id="reward-title">Pilih Berkah Pertempuran</h2>
-          <p id="reward-subtitle" class="modal-sub">Klik langsung kartu berkah untuk memperkuat pasukan kucing Anda.</p>
+          <h2 id="reward-title">Pilih Skill</h2>
         </div>
         <div id="reward-cards" class="reward-grid"></div>
       </div>
@@ -410,11 +397,8 @@
     <div id="settings-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
       <div class="modal-sheet compact-sheet settings-sheet">
         <div class="modal-header">
-          <div>
-            <h2 id="settings-title">Pengaturan Kerajaan</h2>
-            <p class="modal-sub">Seluruh preferensi audio dan grafis tersimpan otomatis.</p>
-          </div>
-          <button type="button" id="btn-close-settings" class="btn-icon-close" aria-label="Tutup pengaturan">✕</button>
+          <h2 id="settings-title">Pengaturan</h2>
+          <button type="button" id="btn-close-settings" class="btn-icon-close" aria-label="Tutup">✕</button>
         </div>
         <div class="settings-body">
           <div class="setting-row">
@@ -422,11 +406,11 @@
             <input type="range" id="slider-master" min="0" max="100" value="80" />
           </div>
           <div class="setting-row">
-            <label for="slider-music">Volume Musik &amp; Suasana <strong id="val-music">55%</strong></label>
+            <label for="slider-music">Volume Musik <strong id="val-music">55%</strong></label>
             <input type="range" id="slider-music" min="0" max="100" value="55" />
           </div>
           <div class="setting-row">
-            <label for="slider-sfx">Volume Efek Suara <strong id="val-sfx">85%</strong></label>
+            <label for="slider-sfx">Efek Suara <strong id="val-sfx">85%</strong></label>
             <input type="range" id="slider-sfx" min="0" max="100" value="85" />
           </div>
           <div class="setting-toggles">
@@ -434,12 +418,12 @@
             <button type="button" id="btn-set-sfx-toggle" class="btn-secondary">Efek Suara: Aktif</button>
           </div>
           <div class="setting-toggles">
-            <button type="button" id="btn-set-quality" class="btn-secondary">Kualitas Grafis: Tinggi</button>
+            <button type="button" id="btn-set-quality" class="btn-secondary">Grafis: Tinggi</button>
             <button type="button" id="btn-set-reset-cam" class="btn-secondary">Reset Kamera</button>
           </div>
         </div>
         <div class="modal-actions settings-footer">
-          <button type="button" id="btn-done-settings" class="btn-primary">Simpan &amp; Tutup</button>
+          <button type="button" id="btn-done-settings" class="btn-primary">Tutup</button>
         </div>
       </div>
     </div>
@@ -447,14 +431,12 @@
     <!-- Credits Modal -->
     <div id="credits-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="credits-title">
       <div class="modal-sheet compact-sheet">
-        <span class="reward-kicker">KERAJAAN KUCING 3D</span>
-        <h2 id="credits-title">Tentang MeowHunter</h2>
-        <p class="modal-sub">Game pertahanan kastil fantasi 3D dengan 5 musim kerajaan, 50 level progresif, 10 bos unik, sistem 6 skill roguelite, dan audio prosedural Three.js.</p>
+        <h2 id="credits-title">MeowHunter</h2>
         <div class="pause-stats">
-          <div class="stat-chip"><span>Mesin Grafis</span><strong>Three.js 0.188</strong></div>
-          <div class="stat-chip"><span>Progres Musiman</span><strong>5 Musim · 50 Lv</strong></div>
-          <div class="stat-chip"><span>Bos Unik</span><strong>5 Tengah + 5 Utama</strong></div>
-          <div class="stat-chip"><span>Sistem Audio</span><strong>Web Audio 3D</strong></div>
+          <div class="stat-chip"><span>Grafis</span><strong>Three.js 0.188</strong></div>
+          <div class="stat-chip"><span>Level</span><strong>5 Musim · 50 Lv</strong></div>
+          <div class="stat-chip"><span>Bos</span><strong>5 Tengah · 5 Utama</strong></div>
+          <div class="stat-chip"><span>Audio</span><strong>Web Audio 3D</strong></div>
         </div>
         <div class="modal-actions">
           <button type="button" id="btn-close-credits" class="btn-primary">Tutup</button>
@@ -465,8 +447,7 @@
     <!-- Pause Modal -->
     <div id="pause-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
       <div class="modal-sheet compact-sheet">
-        <h2 id="pause-title">Permainan Dijeda</h2>
-        <p class="modal-sub">Pasukan kucing sedang beristirahat sejenak di atas benteng.</p>
+        <h2 id="pause-title">Dijeda</h2>
         <div class="pause-stats" id="pause-stats"></div>
         <div class="modal-actions">
           <button type="button" id="btn-resume" class="btn-primary">Lanjutkan</button>
@@ -483,13 +464,13 @@
     <div id="victory-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
       <div class="modal-sheet compact-sheet victory-sheet">
         <span class="reward-kicker victory-kicker" id="victory-kicker">LEVEL 1 SELESAI</span>
-        <h2 id="victory-title">Kemenangan MeowHunter!</h2>
-        <p id="victory-sub" class="modal-sub">Seluruh 10 gelombang berhasil dipatahkan.</p>
-        <div id="victory-unlock-banner" class="victory-unlock-banner hidden">Level Baru Terbuka!</div>
+        <h2 id="victory-title">Menang</h2>
+        <p id="victory-sub" class="modal-sub">10 gelombang selesai.</p>
+        <div id="victory-unlock-banner" class="victory-unlock-banner hidden">Level Baru Terbuka</div>
         <div class="gameover-stats" id="victory-stats"></div>
         <div class="modal-actions">
-          <button type="button" id="btn-next-level" class="btn-primary">Lanjut ke Level 2</button>
-          <button type="button" id="btn-replay-level" class="btn-secondary">Ulangi Level</button>
+          <button type="button" id="btn-next-level" class="btn-primary">Level Berikutnya</button>
+          <button type="button" id="btn-replay-level" class="btn-secondary">Ulangi</button>
         </div>
         <div class="modal-actions modal-actions-secondary">
           <button type="button" id="btn-victory-levels" class="btn-ghost-sm">Peta Level</button>
@@ -502,11 +483,10 @@
     <div id="gameover-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
       <div class="modal-sheet compact-sheet defeat-sheet">
         <span class="reward-kicker defeat-kicker">KASTIL RUNTUH</span>
-        <h2 id="gameover-title">Benteng MeowHunter Jatuh</h2>
-        <p class="modal-sub">Pasukan kucing telah berjuang gagah berani mempertahankan kerajaan.</p>
+        <h2 id="gameover-title">Kalah</h2>
         <div class="gameover-stats" id="gameover-stats"></div>
         <div class="modal-actions">
-          <button type="button" id="btn-restart-gameover" class="btn-primary">Pertahankan Kastil Lagi</button>
+          <button type="button" id="btn-restart-gameover" class="btn-primary">Main Lagi</button>
         </div>
         <div class="modal-actions modal-actions-secondary">
           <button type="button" id="btn-gameover-levels" class="btn-ghost-sm">Peta Level</button>

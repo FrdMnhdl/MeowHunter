@@ -296,8 +296,8 @@ button:disabled {
 }
 
 .auth-ledger {
-  width: min(392px, 94vw);
-  padding: 20px 22px 18px;
+  width: min(368px, 92vw);
+  padding: 18px 20px;
   border-radius: var(--r-lg);
   background: rgba(30, 25, 22, 0.96);
   border: 2px solid var(--gold-deep);
@@ -306,7 +306,7 @@ button:disabled {
     0 20px 44px rgba(8, 6, 4, 0.72);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .auth-tabs {

@@ -821,23 +821,11 @@ export class GameEngine {
     this.state.waveState = 'spawning';
 
     const levelCfg = getLevelConfig(this.state.stageLevel);
-    const bossHints = {
-      treant: 'Bos Menengah! Awas hantaman akar gempa dan pasukan rimba!',
-      verdant_dragon: 'Bos Utama Musim 1! Naga Zamrud menyerang dalam 3 fase!',
-      frost_colossus: 'Bos Menengah! Perisai glasier dan hentakan es beruntun!',
-      ice_queen: 'Bos Utama Musim 2! Ratu Es melayang memuntahkan badai kristal!',
-      magma_behemoth: 'Bos Menengah! Ledakan kawah magma dan panggilan imp bara!',
-      inferno_dragon: 'Bos Utama Musim 3! Naga Neraka menembakkan meteor 3 fase!',
-      lunar_stag: 'Bos Menengah! Gelombang bulan sabit dan roh malam cepat!',
-      eclipse_empress: 'Bos Utama Musim 4! Permaisuri Gerhana menembakkan bola astral!',
-      shadow_reaper: 'Bos Menengah! Sabit bayangan dan panggilan gremlin hampa!',
-      shadow_sovereign: 'Bos Utama Terakhir! Penguasa Naga Bayangan bersayap empat!',
-    };
-    const bossKind = plan.isBossWave && plan.bossType ? (getLevelConfig(this.state.stageLevel).bossId ? plan.bossType.replace(/^boss_/, '') : null) : null;
+    const bossKind = plan.isBossWave && plan.bossType ? (levelCfg.bossId ? plan.bossType.replace(/^boss_/, '') : null) : null;
     const bossKeyShort = bossKind === 'ancient_treant' ? 'treant' : bossKind;
     const label = plan.isBossWave
-      ? (plan.bossCategory === 'major' ? 'BOS UTAMA MENYERANG' : 'BOS MENENGAH MENYERANG')
-      : `${levelCfg.seasonName.toUpperCase()} · LV ${this.state.stageLevel} · GELOMBANG ${plan.waveNumber}/${WAVES_PER_LEVEL}`;
+      ? (plan.bossCategory === 'major' ? 'BOS UTAMA' : 'BOS MENENGAH')
+      : `GELOMBANG ${plan.waveNumber}/${WAVES_PER_LEVEL}`;
 
     if (plan.isBossWave) {
       this.audio.setBossMode(true, levelCfg.musicTheme, plan.bossCategory);
@@ -851,7 +839,7 @@ export class GameEngine {
       plan.themeName,
       plan.isBossWave,
       bossKeyShort,
-      bossKeyShort ? (bossHints[bossKeyShort] || 'Siapkan seluruh pasukan kucing!') : '',
+      '',
       plan.bossCategory
     );
     this.hooks.onHudUpdate(this);
@@ -1309,14 +1297,14 @@ export class GameEngine {
             this.state.intermissionTimer = nextIsBoss ? 6.0 : 3.2;
             this.hooks.onWaveBanner(
               nextIsBoss
-                ? (levelCfg.bossCategory === 'major' ? 'SIAGA BOS UTAMA' : 'SIAGA BOS MENENGAH')
+                ? (levelCfg.bossCategory === 'major' ? 'BOS UTAMA BERIKUTNYA' : 'BOS MENENGAH BERIKUTNYA')
                 : `GELOMBANG ${this.state.wave} SELESAI`,
               nextIsBoss
-                ? `${levelCfg.bossName} Segera Tiba!`
-                : `Hadiah +${bonus} Emas Kerajaan`,
+                ? levelCfg.bossName
+                : `+${bonus} Emas`,
               nextIsBoss,
               nextBossKind === 'ancient_treant' ? 'treant' : nextBossKind,
-              nextIsBoss ? `Hadiah +${bonus} Emas. Rekrut kucing dan perkokoh benteng sekarang!` : '',
+              nextIsBoss ? `+${bonus} Emas` : '',
               nextIsBoss ? levelCfg.bossCategory : 'none'
             );
             this.hooks.onHudUpdate(this);

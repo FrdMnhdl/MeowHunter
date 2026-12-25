@@ -25,22 +25,10 @@ import { getCardArtUrl } from './cardArt.js';
 // - Dark Royal Oak & Brass upgrade/reward modals with original stylized SVG artwork
 
 const PANEL_META = {
-  cats: {
-    title: 'Pasukan Kucing',
-    sub: 'Rekrut prajurit baru di menara kastil atau tingkatkan level untuk membuka evolusi serangan.',
-  },
-  defense: {
-    title: 'Pertahanan Benteng',
-    sub: 'Perkokoh tembok kastil, perbaiki kerusakan, dan pasang duri gerbang dengan emas.',
-  },
-  traps: {
-    title: 'Jebakan Medan Perang',
-    sub: 'Pilih jebakan lalu klik bebas di area rumput medan perang untuk memasangnya.',
-  },
-  abilities: {
-    title: 'Jurus Khusus Komandan',
-    sub: 'Aktifkan jurus dahsyat saat gelombang memuncak (atau tekan tombol 1, 2, 3).',
-  },
+  cats: { title: 'Pasukan Kucing' },
+  defense: { title: 'Pertahanan Benteng' },
+  traps: { title: 'Jebakan' },
+  abilities: { title: 'Jurus Khusus' },
 };
 
 // Gentle, scenic winding S-curve nestled cleanly across the realm terrain (never spiking into empty sky!)
@@ -272,7 +260,6 @@ export class UIManager {
       authOverlay: document.getElementById('auth-overlay'),
       tabAuthLogin: document.getElementById('tab-auth-login'),
       tabAuthRegister: document.getElementById('tab-auth-register'),
-      authSubtitle: document.getElementById('auth-subtitle'),
       authForm: document.getElementById('auth-form'),
       authUsername: document.getElementById('auth-username'),
       authPassword: document.getElementById('auth-password'),
@@ -295,7 +282,6 @@ export class UIManager {
       levelSelect: document.getElementById('level-select-overlay'),
       seasonTabs: document.getElementById('season-tabs'),
       seasonHeroTitle: document.getElementById('season-hero-title'),
-      seasonHeroDesc: document.getElementById('season-hero-desc'),
       mapBackdrop: document.getElementById('map-art-backdrop'),
       roadSvg: document.getElementById('expedition-road-svg'),
       levelCardsGrid: document.getElementById('level-cards-grid'),
@@ -380,7 +366,6 @@ export class UIManager {
 
       panelBackdrop: document.getElementById('panel-backdrop'),
       panelTitle: document.getElementById('panel-title'),
-      panelSub: document.getElementById('panel-subtitle'),
       panelGold: document.getElementById('modal-gold-val'),
       panelBody: document.getElementById('panel-body'),
       btnClosePanel: document.getElementById('btn-close-panel'),
@@ -389,7 +374,6 @@ export class UIManager {
       rewardSheet: document.getElementById('reward-sheet'),
       rewardKicker: document.getElementById('reward-kicker'),
       rewardTitle: document.getElementById('reward-title'),
-      rewardSub: document.getElementById('reward-subtitle'),
       rewardCards: document.getElementById('reward-cards'),
 
       pauseBackdrop: document.getElementById('pause-backdrop'),
@@ -460,11 +444,8 @@ export class UIManager {
     this.el.tabAuthLogin.setAttribute('aria-selected', String(!isReg));
     this.el.tabAuthRegister.classList.toggle('active', isReg);
     this.el.tabAuthRegister.setAttribute('aria-selected', String(isReg));
-    this.el.authSubtitle.textContent = isReg
-      ? 'Buat nama komandan dan kata sandi baru untuk menyimpan progres di awan.'
-      : 'Masuk untuk melanjutkan progres ekspedisi 50 level kerajaan Anda.';
     this.el.authPassword.autocomplete = isReg ? 'new-password' : 'current-password';
-    this.el.btnAuthSubmit.textContent = isReg ? 'Buat Akun & Main' : 'Masuk ke Kerajaan';
+    this.el.btnAuthSubmit.textContent = isReg ? 'Daftar' : 'Masuk';
     this._setAuthError('');
   }
 
@@ -486,7 +467,7 @@ export class UIManager {
     const username = this.el.authUsername.value.trim();
     const password = this.el.authPassword.value;
     if (username.length < 3 || username.length > 24) {
-      this._setAuthError('Nama komandan harus 3 sampai 24 karakter.');
+      this._setAuthError('Nama harus 3 sampai 24 karakter.');
       this.el.authUsername.focus();
       return;
     }
@@ -500,7 +481,7 @@ export class UIManager {
     this._setAuthError('');
     const isReg = this._authMode === 'register';
     this.el.btnAuthSubmit.disabled = true;
-    this.el.btnAuthSubmit.textContent = isReg ? 'Mendaftarkan...' : 'Memeriksa...';
+    this.el.btnAuthSubmit.textContent = isReg ? 'Mendaftar...' : 'Masuk...';
 
     const res = isReg
       ? await this.game.registerPlayer(username, password)
@@ -508,10 +489,10 @@ export class UIManager {
 
     this._authBusy = false;
     this.el.btnAuthSubmit.disabled = false;
-    this.el.btnAuthSubmit.textContent = isReg ? 'Buat Akun & Main' : 'Masuk ke Kerajaan';
+    this.el.btnAuthSubmit.textContent = isReg ? 'Daftar' : 'Masuk';
 
     if (!res.ok) {
-      this._setAuthError(res.error || 'Gagal masuk. Periksa nama dan kata sandi Anda.');
+      this._setAuthError(res.error || 'Nama atau kata sandi salah.');
       return;
     }
 
@@ -528,21 +509,21 @@ export class UIManager {
     if (!session) {
       this.el.menuAccountBar.classList.add('hidden');
       if (syncState === 'expired') {
-        this._openAuthGate('login', 'Sesi akun Anda telah berakhir. Silakan masuk kembali.');
+        this._openAuthGate('login', 'Sesi berakhir. Silakan masuk lagi.');
       }
       return;
     }
     this.el.menuAccountBar.classList.remove('hidden');
     this.el.menuAccountName.textContent = session.username || 'Komandan';
-    const statusMap = {
-      syncing: { label: 'Menyinkronkan', cls: 'syncing' },
-      synced: { label: 'Tersimpan', cls: 'synced' },
-      offline: { label: 'Luring', cls: 'offline' },
-      idle: { label: 'Aktif', cls: 'synced' },
-    };
-    const info = statusMap[syncState] || statusMap.idle;
-    this.el.menuSyncStatus.textContent = info.label;
-    this.el.menuSyncStatus.className = `menu-sync-pill ${info.cls}`;
+    if (syncState === 'syncing') {
+      this.el.menuSyncStatus.textContent = 'Menyimpan';
+      this.el.menuSyncStatus.className = 'menu-sync-pill syncing';
+    } else if (syncState === 'offline') {
+      this.el.menuSyncStatus.textContent = 'Luring';
+      this.el.menuSyncStatus.className = 'menu-sync-pill offline';
+    } else {
+      this.el.menuSyncStatus.className = 'menu-sync-pill hidden';
+    }
     this._selectedLevelId = this.game.storage.getHighestUnlockedLevel();
     this._selectedSeasonId = getLevelConfig(this._selectedLevelId).seasonId;
     this._refreshMainMenuMeta();
@@ -600,7 +581,7 @@ export class UIManager {
     const completed = this.game.storage.data.completedLevels.length;
     const nextLv = this.game.storage.getHighestUnlockedLevel();
     const cfg = getLevelConfig(nextLv);
-    this.el.menuProgressPill.textContent = `Progres: ${completed} / ${TOTAL_LEVELS} Level Selesai · ${cfg.seasonBadge}`;
+    this.el.menuProgressPill.textContent = `${completed} / ${TOTAL_LEVELS} Level · ${cfg.seasonBadge}`;
     this.el.btnMenuPlaySub.textContent = `${cfg.seasonName} · Level ${nextLv}`;
   }
 
@@ -651,7 +632,6 @@ export class UIManager {
     const activeSeason = getSeasonConfig(this._selectedSeasonId);
     const seasonLevels = getSeasonLevels(activeSeason.id);
     this.el.seasonHeroTitle.textContent = `${activeSeason.badge}: ${activeSeason.name}`;
-    this.el.seasonHeroDesc.textContent = activeSeason.subtitle;
     this.el.mapBackdrop.innerHTML = getSeasonMapBackdropSvg(activeSeason.id);
 
     // 3. Winding Expedition Road SVG connecting all 10 Waypoint Nodes
@@ -795,7 +775,7 @@ export class UIManager {
     const qLabel = qLabels[this.game.quality] || 'Sedang';
     this.el.btnSetMusicToggle.textContent = `Musik: ${a.musicEnabled ? 'Aktif' : 'Mati'}`;
     this.el.btnSetSfxToggle.textContent = `Efek Suara: ${a.sfxEnabled ? 'Aktif' : 'Bisu'}`;
-    this.el.btnSetQuality.textContent = `Kualitas Grafis: ${qLabel}`;
+    this.el.btnSetQuality.textContent = `Grafis: ${qLabel}`;
 
     this.el.btnMusic.textContent = a.musicEnabled ? 'Musik' : 'Musik Off';
     this.el.btnMusic.classList.toggle('muted', !a.musicEnabled);
@@ -1087,7 +1067,6 @@ export class UIManager {
     this.activePanel = panelId;
     const meta = PANEL_META[panelId];
     this.el.panelTitle.textContent = meta.title;
-    this.el.panelSub.textContent = meta.sub;
     this.el.panelBackdrop.classList.remove('hidden');
 
     this.el.leftNav.querySelectorAll('.nav-orb').forEach((btn) => {
@@ -1527,7 +1506,7 @@ export class UIManager {
       this.el.trapBanner.classList.add('hidden');
       return;
     }
-    this.el.trapBannerText.textContent = `Memasang ${trapDef.name}: klik area medan perang`;
+    this.el.trapBannerText.textContent = `Pasang ${trapDef.name}`;
     this.el.trapBanner.classList.remove('hidden');
   }
 
@@ -1539,18 +1518,13 @@ export class UIManager {
 
     const nextPickNum = Math.min(this.game.state.maxSkillPicks, this.game.state.skillPicksUsed + 1);
     this.el.rewardKicker.textContent = isRelic
-      ? 'PETI RELIK BOS'
-      : `KESEMPATAN SKILL ${nextPickNum}/${this.game.state.maxSkillPicks} · SLOT ${slotsCount}/${MAX_SKILL_SLOTS}`;
+      ? 'RELIK BOS'
+      : `SKILL ${nextPickNum}/${this.game.state.maxSkillPicks} · SLOT ${slotsCount}/${MAX_SKILL_SLOTS}`;
     this.el.rewardTitle.textContent = isRelic
-      ? 'Pilih Relik Langka'
+      ? 'Pilih Relik'
       : slotsCount >= MAX_SKILL_SLOTS
-        ? 'Tingkatkan Skill Aktif'
-        : 'Pilih Berkah Pertempuran';
-    this.el.rewardSub.textContent = isRelic
-      ? 'Klik langsung kartu relik untuk memperoleh efek permanennya.'
-      : slotsCount >= MAX_SKILL_SLOTS
-        ? 'Seluruh 6 slot skill sudah terisi. Klik kartu untuk meningkatkan level skill Anda.'
-        : 'Klik langsung kartu untuk mengambil skill baru atau meningkatkan skill yang dimiliki.';
+        ? 'Upgrade Skill'
+        : 'Pilih Skill';
 
     this.el.rewardSheet.classList.remove('reveal-animate');
     void this.el.rewardSheet.offsetWidth;
@@ -1616,19 +1590,19 @@ export class UIManager {
     this.el.rewardBackdrop.classList.add('hidden');
     const st = this.game.state;
     const hasNext = info.hasNextLevel !== undefined ? info.hasNextLevel : st.stageLevel < TOTAL_LEVELS;
-    this.el.victoryKicker.textContent = `MUSIM ${st.seasonId} · LEVEL ${st.stageLevel} SELESAI`;
-    this.el.victoryTitle.textContent = `${st.stageName} Aman!`;
+    this.el.victoryKicker.textContent = `MUSIM ${st.seasonId} · LEVEL ${st.stageLevel}`;
+    this.el.victoryTitle.textContent = `${st.stageName} Selesai`;
     this.el.victorySub.textContent = info.bossName
-      ? `${info.bossName} telah ditaklukkan dan seluruh ${WAVES_PER_LEVEL} gelombang berhasil dipatahkan.`
-      : `Seluruh ${WAVES_PER_LEVEL} gelombang berhasil dipatahkan dengan gemilang.`;
+      ? `${info.bossName} dikalahkan.`
+      : `${WAVES_PER_LEVEL} gelombang selesai.`;
 
     this.el.victoryUnlockBanner.classList.remove('new-season');
     if (info.enteringNewSeason && info.nextSeasonName) {
-      this.el.victoryUnlockBanner.textContent = `Musim Baru Terbuka: ${info.nextSeasonName}! Lingkungan, kastil, dan musuh baru menanti.`;
+      this.el.victoryUnlockBanner.textContent = `Musim Baru: ${info.nextSeasonName}`;
       this.el.victoryUnlockBanner.classList.add('new-season');
       this.el.victoryUnlockBanner.classList.remove('hidden');
     } else if (info.unlockedNew && hasNext) {
-      this.el.victoryUnlockBanner.textContent = `Level Baru Terbuka: Level ${st.stageLevel + 1}!`;
+      this.el.victoryUnlockBanner.textContent = `Level ${st.stageLevel + 1} Terbuka`;
       this.el.victoryUnlockBanner.classList.remove('hidden');
     } else {
       this.el.victoryUnlockBanner.classList.add('hidden');
