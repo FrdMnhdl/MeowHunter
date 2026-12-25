@@ -2,6 +2,8 @@
 // Restored original handcrafted vector art with upgraded overflowing Royal Treasure Chest (`def_gold`)
 // and wide panoramic biome map backdrops for the 5-Season Expedition Map.
 
+import { getSkillIconUrl, hasStage10SkillIcon } from '../game/config/skillIconRegistry.js';
+
 const cache = new Map();
 
 function wrapSvg(bgDefs, body, w = 200, h = 140) {
@@ -638,6 +640,9 @@ const ALIASES = {
 
 export function getCardArtUrl(artKey) {
   const resolved = ALIASES[artKey] || artKey;
+  if (hasStage10SkillIcon(resolved)) {
+    return getSkillIconUrl(resolved);
+  }
   const key = ART_DEFS[resolved] ? resolved : 'arrow_multi';
   if (cache.has(key)) return cache.get(key);
   const svg = ART_DEFS[key]();

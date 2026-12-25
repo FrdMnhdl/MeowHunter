@@ -795,6 +795,33 @@ export class AudioManager {
     }
     this.buffers.set('slash', slashBuf);
 
+    // Distinct Sword Swing Whoosh (played as blade accelerates forward!)
+    this.buffers.set('sword_swing', makeBuf(0.16, (t, p) => {
+      const air = (Math.random() * 2 - 1) * Math.sin(p * Math.PI) * Math.pow(1 - p, 0.75) * 0.56;
+      const pitch = 780 * Math.pow(1 - p, 1.35) + 210;
+      const bladeHum = Math.sin(2 * Math.PI * pitch * t) * Math.sin(p * Math.PI) * 0.22;
+      return Math.tanh((air + bladeHum) * 1.15) * 0.78;
+    }, 0.74));
+
+    // Weighted Steel Blade Impact Clang (synced to exact contact frame!)
+    this.buffers.set('sword_hit', makeBuf(0.19, (t, p) => {
+      const thud = Math.sin(2 * Math.PI * (165 * Math.exp(-t * 14) + 52) * t) * Math.exp(-t * 19) * 0.65;
+      const steelRing = (
+        Math.sin(2 * Math.PI * 2180 * t) * 0.34 +
+        Math.sin(2 * Math.PI * 3340 * t) * 0.24 +
+        Math.sin(2 * Math.PI * 5120 * t) * 0.14
+      ) * Math.exp(-t * 22) * 0.52;
+      const crunch = (Math.random() * 2 - 1) * Math.exp(-t * 36) * 0.38;
+      return Math.tanh((thud + steelRing + crunch) * 1.18) * 0.88;
+    }, 0.82));
+
+    // Playful Water-Slap Splash for Fish Arrow impact!
+    this.buffers.set('fish_splash', makeBuf(0.15, (t, p) => {
+      const slap = Math.sin(2 * Math.PI * (340 + 520 * p) * t) * Math.exp(-t * 26) * 0.45;
+      const droplets = (Math.random() * 2 - 1) * Math.sin(Math.min(1, p * 1.6) * Math.PI) * Math.pow(1 - p, 1.4) * 0.48;
+      return Math.tanh((slap + droplets) * 1.1) * 0.74;
+    }, 0.7));
+
     this.buffers.set('arrow', makeBuf(0.095, (t, p) => (Math.sin(2 * Math.PI * (410 - 190 * p) * t) * Math.exp(-t * 48) * 0.38 + (Math.random() * 2 - 1) * Math.sin(p * Math.PI) * Math.pow(1 - p, 1.4) * 0.28) * 0.72, 0.65));
 
     // Rich Celestial Arcane Spell Cast (crystalline harp-bell shimmer + airy ethereal sweep + warm chord resonance)
@@ -1005,8 +1032,8 @@ export class AudioManager {
         ? 75
         : type === 'ui_hover'
           ? 90
-          : type === 'slash'
-            ? 95
+          : type === 'slash' || type === 'sword_swing' || type === 'sword_hit' || type === 'fish_splash'
+            ? 85
             : 110;
     const now = performance.now();
     if (now - (this.lastPlayed.get(type) || 0) < minGap) return;
@@ -1040,8 +1067,10 @@ export class AudioManager {
           ? 0.38
           : type === 'crit' || type === 'trap_trigger' || type === 'transition_whoosh'
             ? 0.66
-            : type === 'slash' || type === 'cannon' || type === 'cannon_impact' || type === 'boss_impact'
+            : type === 'slash' || type === 'sword_hit' || type === 'cannon' || type === 'cannon_impact' || type === 'boss_impact'
               ? 0.88
+              : type === 'sword_swing' || type === 'fish_splash'
+                ? 0.76
               : type === 'magic' || type === 'boss_warning'
                 ? 0.82
                 : type === 'wave_start' || type === 'wave_elite' || type === 'wave_clear'

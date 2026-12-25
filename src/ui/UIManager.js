@@ -18,15 +18,16 @@ import {
   getSeasonLevels,
 } from '../game/data/levelConfigs.js';
 import { getBossMeta, getBossPortraitSvg } from '../game/config/bossDatabase.js';
+import { renderCatPortraitsHtml } from '../game/config/characterPortraitRegistry.js';
+import { getSkillCompatibilitySummary } from '../game/config/skillCompatibility.js';
 import { buildSeasonRoadSvg, getLevelPathConfig, getSeasonPathBackdropSvg } from '../game/config/levelPathConfig.js';
 import { bindResponsiveLayout } from '../game/config/responsiveLayout.js';
 import { getCardArtUrl } from './cardArt.js';
 
-// Crafted Bahasa Indonesia UI Controller (Stage 9):
+// Crafted Bahasa Indonesia UI Controller (Stage 10):
 // - Dedicated 4-tier responsive layout (Mobile Portrait, Mobile Landscape, Tablet, Desktop)
-// - Distinct Winding Expedition Map Paths & Bespoke 10-Boss Portraits per Season
-// - Seasonal Cat Roster UI, Expanded 26-Skill Cards with Rarity/Class/Synergy Preview & Synergy Codex
-// - Compact Non-Blocking Mobile Wave & Dual-Icon Synergy Notifications
+// - Bespoke Cat Face Portraits on every Skill Card, Synergy Formula, Codex, and Discovery Toast
+// - Visual Synergy Formulas ([Icon A] + [Icon B] -> [Result]) & Atmospheric Layered Map Backdrops
 
 const PANEL_META = {
   cats: { title: 'Pasukan Kucing' },
@@ -160,6 +161,8 @@ export class UIManager {
       synergyToast: document.getElementById('synergy-toast'),
       synToastArtA: document.getElementById('syn-toast-art-a'),
       synToastArtB: document.getElementById('syn-toast-art-b'),
+      synToastResult: document.getElementById('syn-toast-result'),
+      synToastCats: document.getElementById('syn-toast-cats'),
       synToastName: document.getElementById('syn-toast-name'),
       synToastDesc: document.getElementById('syn-toast-desc'),
       navSynCount: document.getElementById('nav-syn-count'),
@@ -1189,11 +1192,12 @@ export class UIManager {
           list.appendChild(empty);
         } else {
           const def = SKILLS[slot.id];
+          const compat = getSkillCompatibilitySummary(def);
           const item = document.createElement('div');
           item.className = `skill-slot-item filled rarity-${def.rarity}`;
           const curDesc = def.levelEffects[slot.level] || def.desc;
-          item.title = `${def.name} (Lv. ${slot.level}/${def.maxLevel}): ${curDesc}`;
-          item.setAttribute('aria-label', `${def.name} Level ${slot.level} dari ${def.maxLevel}`);
+          item.title = `${def.name} (Lv. ${slot.level}/${def.maxLevel}) · ${compat.label}: ${curDesc}`;
+          item.setAttribute('aria-label', `${def.name} Level ${slot.level} dari ${def.maxLevel}, untuk ${compat.label}`);
           item.innerHTML = `
             <img class="slot-art" src="${getCardArtUrl(def.art)}" width="62" height="40" alt="${def.name}" />
             <div class="slot-stars" aria-hidden="true">${renderStarsHtml(slot.level, def.maxLevel)}</div>
@@ -1313,16 +1317,24 @@ export class UIManager {
         card.className = `upgrade-card syn-codex-card ${isActive ? 'is-active' : isDiscovered ? 'is-discovered' : 'is-locked'}`;
         if (isActive) card.style.borderColor = syn.color;
         const badgeText = isActive ? 'AKTIF' : isDiscovered ? 'TERBUKA' : 'BELUM DITEMUKAN';
+        const resultArt = syn.resultArt || syn.artA;
+        const catsHtml = renderCatPortraitsHtml(syn.affectedCats || ['all'], st.seasonId || 1, { compact: true });
         card.innerHTML = `
           <div class="syn-codex-top">
             <div class="syn-codex-pair">
-              <img src="${getCardArtUrl(syn.artA)}" width="40" height="28" alt="" />
+              <img src="${getCardArtUrl(syn.artA)}" width="36" height="26" alt="" />
               <span class="syn-plus-sm">+</span>
-              <img src="${getCardArtUrl(syn.artB)}" width="40" height="28" alt="" />
+              <img src="${getCardArtUrl(syn.artB)}" width="36" height="26" alt="" />
+              <span class="syn-plus-sm">→</span>
+              <img class="syn-result-img" src="${getCardArtUrl(resultArt)}" width="38" height="28" alt="" style="border-color:${syn.color || '#f5c65b'}" />
             </div>
             <span class="syn-state-badge ${isActive ? 'active' : ''}">${badgeText}</span>
           </div>
-          <h3>${isDiscovered ? syn.name : 'Sinergi Misterius'}</h3>
+          <div class="syn-codex-title-row">
+            <h3>${isDiscovered ? syn.name : 'Sinergi Misterius'}</h3>
+            ${syn.categoryLabel ? `<span class="syn-cat-chip">${syn.categoryLabel}</span>` : ''}
+          </div>
+          ${catsHtml}
           <span class="card-meta">${syn.reqText}</span>
           <p class="card-desc">${isDiscovered ? syn.desc : 'Gabungkan kedua skill di atas dalam satu permainan untuk membuka efek sinergi ini.'}</p>
         `;
@@ -1683,12 +1695,23 @@ export class UIManager {
   showSynergyUnlock(synergy) {
     const toast = this.el.synergyToast;
     if (!toast) {
-      this.showWaveBanner('SINERGI DITEMUKAN', synergy.name, false, null, synergy.desc || '');
+      this.showWaveBanner('SINERGI TERBUKA!', synergy.name, false, null, synergy.desc || '');
       return;
     }
     clearTimeout(this._synToastTimeout);
+    const sid = this.game.state?.seasonId || 1;
     this.el.synToastArtA.src = getCardArtUrl(synergy.artA || 'magic_fire');
     this.el.synToastArtB.src = getCardArtUrl(synergy.artB || 'arrow_multi');
+    if (this.el.synToastResult) {
+      this.el.synToastResult.src = getCardArtUrl(synergy.resultArt || synergy.artA || 'magic_fire');
+      this.el.synToastResult.style.borderColor = synergy.color || '#f5c65b';
+    }
+    if (this.el.synToastCats) {
+      this.el.synToastCats.innerHTML = renderCatPortraitsHtml(synergy.affectedCats || ['all'], sid, {
+        compact: true,
+        showLabel: false,
+      });
+    }
     this.el.synToastName.textContent = synergy.name;
     this.el.synToastDesc.textContent = synergy.desc || '';
     toast.style.borderColor = synergy.color || '#f5c65b';
@@ -1700,7 +1723,7 @@ export class UIManager {
         toast.classList.remove('is-leaving');
         toast.classList.add('hidden');
       }, 260);
-    }, 3400);
+    }, 4000);
   }
 
   setTrapMode(trapDef) {
@@ -1733,6 +1756,7 @@ export class UIManager {
     void this.el.rewardSheet.offsetWidth;
     this.el.rewardSheet.classList.add('reveal-animate');
 
+    const seasonId = this.game.state?.seasonId || 1;
     const wrap = this.el.rewardCards;
     wrap.innerHTML = '';
     choices.forEach((item, idx) => {
@@ -1747,7 +1771,10 @@ export class UIManager {
         const tagText = item.isUpgrade ? 'UPGRADE' : 'BARU';
         const lvText = item.isUpgrade ? `Lv. ${item.currentLevel} → ${item.nextLevel}` : 'Lv. 1';
         const stars = renderStarsHtml(item.nextLevel, item.maxLevel, item.nextLevel - 1);
-        const classBadge = item.catClassLabel ? `<span class="reward-class-chip">${item.catClassLabel}</span>` : '';
+        const groupClass = item.skillGroup ? `grp-${item.skillGroup}` : '';
+        const classBadge = item.catClassLabel
+          ? `<span class="reward-class-chip ${groupClass}">${item.catClassLabel}</span>`
+          : '';
         levelRowHtml = `
           <div class="reward-lv-row">
             <span class="reward-type-tag ${tagClass}">${tagText}</span>
@@ -1763,11 +1790,33 @@ export class UIManager {
           </div>
         `;
       }
-      const synHintHtml = item.synergyPreview
-        ? `<div class="reward-syn-hint ${item.synergyReady ? 'is-ready' : ''}" ${item.synergyColor ? `style="border-color:${item.synergyColor}"` : ''}>${item.synergyPreview}</div>`
-        : '';
 
-      btn.setAttribute('aria-label', `Pilih ${item.name}: ${item.desc}`);
+      // Dedicated Cat Face Portrait Compatibility Strip (ZERO generic icons!)
+      const affectedCats = item.affectedCats || (isRelic ? ['all'] : ['all']);
+      const compatHtml = renderCatPortraitsHtml(affectedCats, seasonId, { compact: true });
+
+      // Visual Synergy Formula Strip: [Skill A] + [Skill B] -> [Result]
+      let synHintHtml = '';
+      if (item.synergyFormula) {
+        const f = item.synergyFormula;
+        const badgeLbl = f.readyNow ? `AKTIFKAN: ${f.synergyName}` : f.synergyName;
+        synHintHtml = `
+          <div class="reward-syn-formula ${f.readyNow ? 'is-ready' : ''}" ${f.color ? `style="border-color:${f.color}"` : ''}>
+            <div class="syn-formula-icons" aria-hidden="true">
+              <img src="${getCardArtUrl(f.artSelf)}" width="24" height="17" alt="" />
+              <span>+</span>
+              <img src="${getCardArtUrl(f.artPartner)}" width="24" height="17" alt="" />
+              <span>→</span>
+              <img class="syn-formula-res" src="${getCardArtUrl(f.artResult)}" width="26" height="18" alt="" />
+            </div>
+            <span class="syn-formula-name">${badgeLbl}</span>
+          </div>
+        `;
+      } else if (item.synergyPreview) {
+        synHintHtml = `<div class="reward-syn-hint ${item.synergyReady ? 'is-ready' : ''}" ${item.synergyColor ? `style="border-color:${item.synergyColor}"` : ''}>${item.synergyPreview}</div>`;
+      }
+
+      btn.setAttribute('aria-label', `Pilih ${item.name} (${item.affectedLabel || 'Semua Kucing'}): ${item.desc}`);
       btn.innerHTML = `
         <div class="reward-art-frame">
           <img class="reward-art" src="${getCardArtUrl(item.art)}" width="200" height="140" alt="${item.name}" />
@@ -1776,6 +1825,7 @@ export class UIManager {
         <div class="reward-card-body">
           ${levelRowHtml}
           <h3>${item.name}</h3>
+          ${compatHtml}
           <p>${item.desc}</p>
           ${synHintHtml}
         </div>

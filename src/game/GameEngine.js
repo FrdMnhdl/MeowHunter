@@ -20,6 +20,7 @@ import {
   getStageConfig,
 } from './data/gameData.js';
 import { TOTAL_LEVELS, getLevelConfig } from './data/levelConfigs.js';
+import { SKILL_BALANCE, computeCappedSkillHeal } from './config/skillBalanceConfig.js';
 import { SpatialGrid } from './utils/SpatialGrid.js';
 import { AssetLibrary } from './utils/AssetLibrary.js';
 import { AudioManager } from './utils/AudioManager.js';
@@ -589,6 +590,10 @@ export class GameEngine {
 
       castleHp: 1000,
       castleMaxHp: 1000,
+      // Strict per-wave healing cap tracker & Emergency Barrier cooldown (prevents infinite sustain!)
+      waveHealState: { healedThisWave: 0, lastKillHealAt: -99, lastHitHealAt: -99 },
+      totalSkillHealRun: 0,
+      barrierCooldown: 0,
       gold: 120 + stageCfg.goldBonus,
       level: 1,
       xp: 0,
@@ -683,8 +688,8 @@ export class GameEngine {
 
     // Immediate max-HP boost when upgrading Fortress Aura
     if (skillId === 'fortressAura') {
-      this.state.castleMaxHp += 200;
-      this.healCastle(200);
+      this.state.castleMaxHp += 180;
+      this.healCastle(180);
     }
 
     this.recomputeSynergies();
@@ -832,7 +837,7 @@ export class GameEngine {
   }
 
   addGold(amount) {
-    const bountyTable = [0, 0.10, 0.20, 0.30, 0.40, 0.52, 0.65];
+    const bountyTable = [0, 0.12, 0.20, 0.28, 0.36, 0.44, 0.54];
     const bonusMult = 1 + (bountyTable[this.state.skills.royalBounty] || 0);
     const gained = Math.max(1, Math.round(amount * bonusMult));
     this.state.gold += gained;
@@ -869,6 +874,23 @@ export class GameEngine {
     this.vfx.spawnRing(0, 0.25, 11.6, 0x56f092, 6.2, 0.45, 1.4);
   }
 
+  // Strictly capped skill/passive healing (enforces 14% wave cap, diminishing returns & ICD!)
+  healCastleFromSkill(rawAmount, sourceKind = 'passive') {
+    if (!this.state || this.state.castleHp >= this.state.castleMaxHp) return 0;
+    const granted = computeCappedSkillHeal(
+      rawAmount,
+      this.state.waveHealState,
+      this.state.castleMaxHp,
+      sourceKind,
+      this.state.runElapsedSec
+    );
+    if (granted > 0) {
+      this.state.castleHp = Math.min(this.state.castleMaxHp, this.state.castleHp + granted);
+      this.state.totalSkillHealRun += granted;
+    }
+    return granted;
+  }
+
   addCameraShake(amount) {
     const scaled = this.reducedMotion ? amount * 0.22 : amount;
     this.cameraShake = Math.min(1.0, this.cameraShake + scaled);
@@ -882,6 +904,8 @@ export class GameEngine {
   _beginNextWave() {
     if (this.state.wave >= WAVES_PER_LEVEL) return;
     this.state.wave += 1;
+    // Reset per-wave skill healing budget cleanly at start of every wave!
+    this.state.waveHealState = { healedThisWave: 0, lastKillHealAt: -99, lastHitHealAt: -99 };
     const plan = generateWavePlan(this.state.wave, this.state.stageLevel);
     this.state.waveQueue = plan.queue;
     this.state.hpScale = plan.hpScale;
@@ -942,26 +966,48 @@ export class GameEngine {
 
     let dmg = Math.max(1, Math.round(rawDamage * (1 - effectiveArmor)));
 
+    // Heavy Shell siege bonus against armored enemies!
+    if (opts.isHeavyShell && enemy.armor >= 0.12) {
+      const hsLv = sk.heavyShell || 0;
+      const siegeBonus = [0, 0.28, 0.40, 0.48, 0.55, 0.64, 0.72][hsLv] || 0;
+      dmg = Math.round(dmg * (1 + siegeBonus));
+    }
+
+    // Season 5 Exclusive: Umbral Mark bonus execute damage against low-HP enemies!
+    const umLv = sk.umbralMark || 0;
+    if (umLv > 0 && enemy.maxHp > 0) {
+      const hpFrac = enemy.hp / enemy.maxHp;
+      const thresh = umLv >= 4 ? 0.48 : umLv >= 2 ? 0.45 : 0.40;
+      if (hpFrac <= thresh) {
+        const execMult = 1 + ([0, 0.18, 0.28, 0.33, 0.38, 0.48, 0.60][umLv] || 0.18);
+        dmg = Math.round(dmg * execMult);
+      }
+    }
+
     // Cross-Cat Arcane Infusion + Guardian Arcane synergy bonus magic damage!
     if (opts.isArcaneInfused && !opts.isMagic) {
       const infLv = sk.arcaneInfusion || 0;
-      const infMult = [0, 0.16, 0.24, 0.32, 0.40, 0.48, 0.58][infLv] || 0;
-      const synBonus = this.activeSynergies.has('guardian_arcane') ? 0.22 : 0;
+      const infMult = [0, 0.14, 0.22, 0.28, 0.36, 0.44, 0.52][infLv] || 0;
+      const synBonus = this.activeSynergies.has('guardian_arcane') ? 0.20 : 0;
       dmg += Math.max(1, Math.round(rawDamage * (infMult + synBonus) * 0.92));
     }
 
-    // Vulnerability bonuses: Frozen (Ice / Frost Nova), Stunned (Shield Bash Lv 5+), Armor Shred (Armor Breaker Lv 3+)
+    // Vulnerability bonuses: Frozen/Frostbite, Stunned, Armor Shred, Inferno Burn
     if (enemy.slowTimer > 0) {
-      const iceVuln = sk.iceArrows >= 6 ? 1.30 : sk.iceArrows >= 5 ? 1.22 : sk.iceArrows >= 3 ? 1.12 : (sk.frostNova || 0) >= 5 ? 1.20 : 1.0;
-      const relicVuln = hasRelic('frozenBonusDamage') ? 1.22 : 1.0;
-      dmg = Math.round(dmg * iceVuln * relicVuln);
+      const iceVuln = sk.iceArrows >= 6 ? 1.26 : sk.iceArrows >= 5 ? 1.20 : sk.iceArrows >= 3 ? 1.12 : (sk.frostNova || 0) >= 5 ? 1.18 : 1.0;
+      const fbVuln = (sk.frostbite || 0) >= 6 ? 1.22 : (sk.frostbite || 0) >= 4 ? 1.14 : 1.0;
+      const relicVuln = hasRelic('frozenBonusDamage') ? 1.20 : 1.0;
+      dmg = Math.round(dmg * Math.min(1.48, iceVuln * fbVuln * relicVuln));
     }
     if (enemy.stunTimer > 0 && (sk.shieldBash || 0) >= 5) {
-      dmg = Math.round(dmg * 1.18);
+      dmg = Math.round(dmg * 1.16);
     }
     if (enemy.armorShredTimer > 0 && (sk.armorBreaker || 0) >= 3) {
-      const abVuln = (sk.armorBreaker || 0) >= 6 ? 1.25 : (sk.armorBreaker || 0) >= 5 ? 1.18 : 1.10;
+      const abVuln = (sk.armorBreaker || 0) >= 6 ? 1.22 : (sk.armorBreaker || 0) >= 5 ? 1.16 : 1.10;
       dmg = Math.round(dmg * abVuln);
+    }
+    if (enemy.burnTimer > 0 && (sk.inferno || 0) >= 5) {
+      dmg = Math.round(dmg * 1.14);
     }
 
     // Cross-Cat Mana Resonance Echo when non-Mage units hit a Mana-Primed enemy!
@@ -969,31 +1015,41 @@ export class GameEngine {
       const mrLv = sk.manaResonance || 0;
       if (mrLv > 0) {
         enemy.manaPrimedTimer = 0;
-        const echoMult = [0, 0.22, 0.30, 0.34, 0.40, 0.46, 0.52][mrLv] || 0.22;
+        const echoMult = [0, 0.20, 0.28, 0.32, 0.36, 0.41, 0.46][mrLv] || 0.20;
         const echoDmg = Math.max(2, Math.round(dmg * echoMult));
         dmg += echoDmg;
         this.vfx.spawnRing(enemy.x, 0.18, enemy.z, 0xc87dff, mrLv >= 3 ? 2.4 : 1.5, 0.28, 1.7);
-        if (mrLv >= 5) this.state.castleHp = Math.min(this.state.castleMaxHp, this.state.castleHp + 3);
+        if (mrLv >= 5) this.healCastleFromSkill(4, 'hit');
       }
     }
 
-    // Season 1 Exclusive: Forest Thorns vine snare & poison ticks on ground enemies!
+    // Universal Poison Coating: applies ticking venom & mild armor weaken!
+    if (opts.isPoison) {
+      const pLv = sk.poisonCoating || 1;
+      enemy.poisonTimer = Math.max(enemy.poisonTimer, pLv >= 2 ? 4.0 : 3.5);
+      const pDps = (6 + pLv * 3.5 + this.state.wave * 1.2) * (pLv >= 5 ? 1.45 : pLv >= 2 ? 1.22 : 1.0);
+      enemy.poisonDps = Math.max(enemy.poisonDps, pDps);
+      const pShred = pLv >= 5 ? 0.22 : pLv >= 3 ? 0.16 : 0.08;
+      enemy.armorShredTimer = Math.max(enemy.armorShredTimer, 3.0);
+      enemy.armorShredAmt = Math.max(enemy.armorShredAmt, pShred);
+    }
+
+    // Season 1 Exclusive: Forest Thorns vine snare & nature poison ticks on ground enemies!
     const ftLv = sk.forestThorns || 0;
-    if (ftLv > 0 && !enemy.flying && !opts.isVineProc && Math.random() < [0, 0.18, 0.24, 0.28, 0.32, 0.38, 0.45][ftLv]) {
+    if (ftLv > 0 && !enemy.flying && !opts.isVineProc && Math.random() < [0, 0.18, 0.24, 0.27, 0.30, 0.36, 0.42][ftLv]) {
       enemy.slowTimer = Math.max(enemy.slowTimer, 2.5);
-      enemy.slowMult = Math.min(enemy.slowMult, 0.45);
-      enemy.burnTimer = Math.max(enemy.burnTimer, 2.5);
-      enemy.burnDps = Math.max(enemy.burnDps, 8 + ftLv * 5);
+      enemy.slowMult = Math.min(enemy.slowMult, Math.max(SKILL_BALANCE.caps.minGroundSlowMult, 0.55));
+      enemy.poisonTimer = Math.max(enemy.poisonTimer, 2.5);
+      enemy.poisonDps = Math.max(enemy.poisonDps, 8 + ftLv * 4.5);
       this.vfx.spawnRing(enemy.x, 0.15, enemy.z, 0x58d464, ftLv >= 3 ? 2.4 : 1.4, 0.34, 1.5);
-      if (ftLv >= 5) this.state.castleHp = Math.min(this.state.castleMaxHp, this.state.castleHp + 4);
     }
 
     // Season 4 Exclusive: Lunar Eclipse crescent moonbeam wave on critical hits!
     const leLv = sk.lunarEclipse || 0;
     if (leLv > 0 && opts.isCrit && !opts.isEclipseProc) {
-      const ecDmg = Math.round(dmg * (0.35 + leLv * 0.11));
+      const ecDmg = Math.round(dmg * (0.34 + leLv * 0.095));
       this.vfx.spawnRing(enemy.x, 0.25, enemy.z, 0x9ef8ff, 3.0, 0.32, 1.8);
-      if (leLv >= 4) this.state.castleHp = Math.min(this.state.castleMaxHp, this.state.castleHp + 4);
+      if (leLv >= 4) this.healCastleFromSkill(4, 'hit');
       this.spatialGrid.queryRadius(enemy.x, enemy.z, 3.0, this._queryBuf);
       const snap = this._queryBuf.slice();
       for (let k = 0; k < snap.length; k++) {
@@ -1006,23 +1062,31 @@ export class GameEngine {
     enemy.hp -= dmg;
     enemy.hitFlash = 0.1;
 
-    // Fire Burn DoT (scales cleanly with 6-level Fire skill & Mage elemental mastery)
+    // Fire Burn DoT (scales cleanly with Fire Infusion & Season 3 Inferno!)
     if (opts.isFire) {
-      const fLv = sk.fireArrows;
-      enemy.burnTimer = (fLv >= 2 ? 3.5 : 3.0) * (opts.isMagic ? 1.2 : 1.0);
-      const burnMult = [1, 1.0, 1.25, 1.45, 1.65, 1.9, 2.2][fLv] || 1;
-      enemy.burnDps = Math.max(enemy.burnDps, (7 + fLv * 4 + this.state.wave * 1.4) * burnMult);
+      const fLv = sk.fireArrows || 0;
+      const infLv = sk.inferno || 0;
+      enemy.burnTimer = (fLv >= 2 || infLv > 0 ? 3.5 : 3.0) * (opts.isMagic ? 1.15 : 1.0);
+      const burnMult = ([1, 1.0, 1.22, 1.4, 1.58, 1.78, 2.0][fLv] || 1) * (1 + ([0, 0.24, 0.34, 0.42, 0.50, 0.64, 0.80][infLv] || 0));
+      enemy.burnDps = Math.max(enemy.burnDps, (7 + (fLv + infLv) * 3.5 + this.state.wave * 1.3) * burnMult);
     }
 
-    // Frost Slow (scales with 6-level Ice skill & Mage crowd-control bonus)
-    if (opts.isIce) {
-      const iLv = sk.iceArrows;
+    // Frost Slow & Season 2 Frostbite DoT (strictly respects min slow floor!)
+    if (opts.isIce || opts.isFrostbite) {
+      const iLv = sk.iceArrows || 0;
+      const fbLv = sk.frostbite || 0;
       const wasFrozen = enemy.slowTimer > 0;
-      enemy.slowTimer = (iLv >= 2 ? 3.0 : 2.5) * (opts.isMagic ? 1.2 : 1.0);
-      const slowTable = [0.78, 0.78, 0.70, 0.66, 0.63, 0.60, 0.54];
-      enemy.slowMult = Math.min(enemy.slowMult, opts.slowFactor || slowTable[iLv] || 0.72);
+      enemy.slowTimer = (iLv >= 2 || fbLv > 0 ? 3.0 : 2.5) * (opts.isMagic ? 1.15 : 1.0);
+      const slowTable = [0.78, 0.78, 0.72, 0.68, 0.65, 0.62, 0.56];
+      const slowFloor = enemy.isBoss ? SKILL_BALANCE.caps.minBossSlowMult : SKILL_BALANCE.caps.minGroundSlowMult;
+      const rawSlow = opts.slowFactor || slowTable[Math.max(iLv, fbLv)] || 0.74;
+      enemy.slowMult = Math.min(enemy.slowMult, Math.max(slowFloor, rawSlow));
+      if (fbLv > 0 || opts.isFrostbite) {
+        enemy.frostbiteTimer = Math.max(enemy.frostbiteTimer, 2.6);
+        enemy.frostbiteDps = Math.max(enemy.frostbiteDps, 6 + fbLv * 4 + this.state.wave * 1.2);
+      }
       if (wasFrozen && opts.isExplosive && this.activeSynergies.has('ice_explosion')) {
-        this._triggerFrostNova(enemy, Math.round(dmg * (0.42 + iLv * 0.04)));
+        this._triggerFrostNova(enemy, Math.round(dmg * (0.38 + iLv * 0.04)));
       }
     }
 
@@ -1083,13 +1147,57 @@ export class GameEngine {
     this.addGold(enemy.gold);
     this.addXp(enemy.xp);
 
-    // Royal Bounty heal & bonus coin on kill
+    // Royal Bounty CAPPED heal (internal cooldown + 14% wave heal cap!) & bonus coin on kill
     if (sk.royalBounty >= 2) {
-      const healAmt = sk.royalBounty >= 6 ? 6 : sk.royalBounty >= 5 ? 5 : sk.royalBounty >= 4 ? 3 : 2;
-      this.state.castleHp = Math.min(this.state.castleMaxHp, this.state.castleHp + healAmt);
+      const healAmt = sk.royalBounty >= 6 ? 8 : sk.royalBounty >= 4 ? 6 : 4;
+      this.healCastleFromSkill(healAmt, 'kill');
     }
-    if (sk.royalBounty >= 3 && Math.random() < 0.12) {
+    if (sk.royalBounty >= 3 && Math.random() < (sk.royalBounty >= 5 ? 0.18 : 0.12)) {
       this.addGold(enemy.gold);
+    }
+
+    // Universal Poison Coating Lv 4+ spreads poison on enemy death!
+    const pcLv = sk.poisonCoating || 0;
+    if (pcLv >= 4 && enemy.poisonTimer > 0) {
+      const spreadR = pcLv >= 6 ? 2.6 : 1.9;
+      this.spatialGrid.queryRadius(ex, ez, spreadR, this._queryBuf);
+      const pSnap = this._queryBuf.slice();
+      for (let i = 0; i < pSnap.length && (pcLv >= 6 || i < 1); i++) {
+        if (pSnap[i].active) {
+          pSnap[i].poisonTimer = Math.max(pSnap[i].poisonTimer, 3.0);
+          pSnap[i].poisonDps = Math.max(pSnap[i].poisonDps, enemy.poisonDps * 0.85);
+        }
+      }
+    }
+
+    // Season 2 Frostbite Lv 3+ icy shatter AoE on frozen enemy death!
+    const fbLv = sk.frostbite || 0;
+    if (fbLv >= 3 && (wasFrozen || enemy.frostbiteTimer > 0)) {
+      const shR = fbLv >= 5 ? 3.0 : 2.4;
+      this.vfx.spawnRing(ex, 0.18, ez, 0x8ef6ff, shR, 0.34, 1.7);
+      this.spatialGrid.queryRadius(ex, ez, shR, this._queryBuf);
+      const fSnap = this._queryBuf.slice();
+      for (let i = 0; i < fSnap.length; i++) {
+        if (fSnap[i].active) {
+          this._damageEnemy(fSnap[i], Math.round(16 + fbLv * 5 + this.state.wave * 3), { isIce: true, isMagic: true });
+        }
+      }
+    }
+
+    // Season 3 Inferno Lv 2+ spreads fire on burning enemy death!
+    const infLv = sk.inferno || 0;
+    if (infLv >= 2 && wasBurning) {
+      const maxSpread = infLv >= 4 ? 2 : 1;
+      this.spatialGrid.queryRadius(ex, ez, 3.0, this._queryBuf);
+      const bSnap = this._queryBuf.slice();
+      let spreadN = 0;
+      for (let i = 0; i < bSnap.length && spreadN < maxSpread; i++) {
+        if (bSnap[i].active) {
+          bSnap[i].burnTimer = Math.max(bSnap[i].burnTimer, 3.0);
+          bSnap[i].burnDps = Math.max(bSnap[i].burnDps, 12 + infLv * 5 + this.state.wave * 2);
+          spreadN++;
+        }
+      }
     }
 
     this.vfx.burst(ex, ey + 0.7, ez, enemy.def.accent || 0xffe08c, isBoss ? 36 : isElite ? 14 : 8, isBoss ? 11.0 : 6.0, isBoss ? 1.5 : 0.85, 1.55);
@@ -1144,7 +1252,7 @@ export class GameEngine {
 
     if (hasRelic('goldenBell') && Math.random() < 0.14) {
       this.addGold(enemy.gold);
-      this.state.castleHp = Math.min(this.state.castleMaxHp, this.state.castleHp + 3);
+      this.healCastleFromSkill(4, 'kill');
     }
 
     // Balanced 3D Loot Drops (leaner economy so upgrades stay strategic!)
@@ -1255,12 +1363,49 @@ export class GameEngine {
 
   _applyCastleDamage(amount, attacker = null) {
     if (this.gameOver || this.victory) return;
-    // Knight Counter Thorns & Guardian Aura reduce incoming gate damage!
-    const ctLv = this.state.skills.counterThorns || 0;
-    const gaLv = this.state.skills.guardianAura || 0;
-    const ctMit = [0, 0.08, 0.14, 0.16, 0.20, 0.25, 0.30][ctLv] || 0;
-    const gaMit = gaLv >= 5 ? 0.14 : gaLv >= 3 ? 0.08 : 0;
-    const finalAmt = Math.max(1, Math.round(amount * (1 - Math.min(0.45, ctMit + gaMit))));
+    // Balanced Damage Reduction Cap (<= 38% across Counter Thorns + Guardian Aura + Emergency Barrier + Frozen Armor!)
+    const sk = this.state.skills;
+    const ctLv = sk.counterThorns || 0;
+    const gaLv = sk.guardianAura || 0;
+    const ebLv = sk.emergencyBarrier || 0;
+    const faLv = sk.frozenArmor || 0;
+    const ctMit = [0, 0.07, 0.12, 0.14, 0.17, 0.22, 0.26][ctLv] || 0;
+    const gaMit = gaLv >= 5 ? 0.12 : gaLv >= 3 ? 0.07 : 0;
+    const ebMit = [0, 0.06, 0.10, 0.14, 0.18, 0.22, 0.26][ebLv] || 0;
+    const faMit = [0, 0.08, 0.13, 0.15, 0.18, 0.21, 0.24][faLv] || 0;
+    const totalMit = Math.min(SKILL_BALANCE.caps.maxDamageReduction, ctMit + gaMit + ebMit + faMit);
+    let finalAmt = Math.max(1, Math.round(amount * (1 - totalMit)));
+
+    // Universal Emergency Barrier proc (cooldown 26s, absorbs heavy/critical hit + pushes enemies back!)
+    if (ebLv > 0 && this.state.barrierCooldown <= 0 && (this.state.castleHp / Math.max(1, this.state.castleMaxHp) < 0.55 || finalAmt >= 35)) {
+      const absorb = [0, 120, 170, 220, 280, 340, 420][ebLv] || 120;
+      this.state.barrierCooldown = SKILL_BALANCE.caps.emergencyBarrierCooldownSec;
+      finalAmt = Math.max(0, finalAmt - absorb);
+      this.vfx.spawnRing(0, 0.4, 11.4, 0x8ef6ff, 9.5, 0.55, 1.9);
+      this.audio.play('upgrade');
+      this.spatialGrid.queryRadius(0, 10.2, 6.2, this._queryBuf);
+      const bSnap = this._queryBuf.slice();
+      for (let i = 0; i < bSnap.length; i++) {
+        const e = bSnap[i];
+        if (!e.active || e.isBoss) continue;
+        e.z -= 1.6;
+        if (ebLv >= 4 && (e.stunImmuneTimer || 0) <= 0) e.stunTimer = Math.max(e.stunTimer, 0.8);
+      }
+      if (finalAmt <= 0) {
+        this.hooks.onHudUpdate(this);
+        return;
+      }
+    }
+
+    // Season 2 Frozen Armor chills & damages attackers hitting the gate!
+    if (faLv > 0 && attacker && attacker.active) {
+      attacker.slowTimer = Math.max(attacker.slowTimer, faLv >= 5 ? 3.0 : 2.0);
+      attacker.slowMult = Math.min(attacker.slowMult, Math.max(SKILL_BALANCE.caps.minGroundSlowMult, 0.70 - faLv * 0.03));
+      if (faLv >= 2) {
+        this._damageEnemy(attacker, Math.round(12 * faLv + amount * 0.2), { isIce: true, isMagic: true, color: 0x8ef6ff });
+      }
+    }
+
     this.state.castleHp = Math.max(0, this.state.castleHp - finalAmt);
     this.env.flashCastle();
     this.addCameraShake(finalAmt > 50 ? 0.45 : 0.16);
@@ -1451,11 +1596,14 @@ export class GameEngine {
     if (simActive) {
       this.state.runElapsedSec += rawDt;
 
-      // Fortress Aura Lv.3+ passive castle HP regeneration
+      // Fortress Aura Lv.3+ strictly capped passive castle HP regeneration
+      if (this.state.barrierCooldown > 0) {
+        this.state.barrierCooldown = Math.max(0, this.state.barrierCooldown - dt);
+      }
       const auraLv = this.state.skills.fortressAura;
       if (auraLv >= 3 && this.state.castleHp < this.state.castleMaxHp) {
-        const regen = auraLv >= 6 ? 18 : auraLv >= 5 ? 13 : auraLv === 4 ? 9 : 5;
-        this.state.castleHp = Math.min(this.state.castleMaxHp, this.state.castleHp + regen * dt);
+        const regen = Math.min(SKILL_BALANCE.healing.regenMaxPerSec, auraLv >= 6 ? 9 : auraLv >= 5 ? 7 : auraLv === 4 ? 5 : 3);
+        this.healCastleFromSkill(regen * dt, 'passive');
       }
 
       if (this.state.roarBuffTimer > 0) {
@@ -1495,6 +1643,12 @@ export class GameEngine {
           this.enemySystem.magnetAllLoot();
           const bonus = 14 + this.state.wave * 4;
           this.addGold(bonus);
+          // Season 1 Wild Regeneration capped wave-clear heal!
+          const wrLv = this.state.skills.wildRegen || 0;
+          if (wrLv > 0) {
+            const wrHeal = [0, 35, 50, 60, 70, 82, 95][wrLv] || 35;
+            this.healCastleFromSkill(wrHeal, 'passive');
+          }
 
           // Check Level Victory after Wave 10 Final Encounter / Boss!
           if (this.state.wave >= WAVES_PER_LEVEL) {
@@ -1555,7 +1709,8 @@ export class GameEngine {
         },
       });
 
-      const trapDmgMult = 1 + (this.state.castleServices.trapMastery || 0) * 0.30;
+      const wrTrapBonus = (this.state.skills.wildRegen || 0) >= 5 ? 0.25 : (this.state.skills.wildRegen || 0) >= 3 ? 0.12 : 0;
+      const trapDmgMult = 1 + (this.state.castleServices.trapMastery || 0) * 0.30 + wrTrapBonus;
       this.traps.update(dt, this._elapsed, this.spatialGrid, (e, dmg, opts) => this._damageEnemy(e, dmg, opts), trapDmgMult);
 
       this.combatSystem.update(

@@ -37,6 +37,13 @@ import { getSeasonCatRoster } from '../src/game/config/catRoster.js';
 import { BOSS_DATABASE, getBossPortraitSvg } from '../src/game/config/bossDatabase.js';
 import { getLevelPathConfig } from '../src/game/config/levelPathConfig.js';
 import { isSkillEligibleForState } from '../src/game/config/skillDropSystem.js';
+import { UNIVERSAL_SKILL_DATABASE } from '../src/game/config/universalSkillDatabase.js';
+import { SEASONAL_SKILL_DATABASE } from '../src/game/config/seasonalSkillDatabase.js';
+import { CHARACTER_SKILL_DATABASE } from '../src/game/config/characterSkillDatabase.js';
+import { getSkillCompatibilitySummary } from '../src/game/config/skillCompatibility.js';
+import { SKILL_BALANCE, computeCappedSkillHeal } from '../src/game/config/skillBalanceConfig.js';
+import { getCatPortraitUrl, renderCatPortraitsHtml } from '../src/game/config/characterPortraitRegistry.js';
+import { KNIGHT_ANIM_CONFIG, TREE_WIND_CONFIG } from '../src/game/config/animationConfig.js';
 import { getCardArtUrl } from '../src/ui/cardArt.js';
 
 // 1. SpatialGrid queryRadius & findNearest correctness
@@ -160,9 +167,13 @@ for (let trial = 0; trial < 30; trial++) {
   }
 }
 
-// 5. All 12 expanded synergies + weighted prerequisite drop checks + seasonal rosters + 10 unique boss portraits + 5 distinct map paths!
-assert.ok(Object.keys(SKILLS).length >= 25, 'Stage 9 must have at least 25 distinct skills');
-assert.ok(SYNERGIES.length >= 12, 'Stage 9 must have at least 12 distinct synergies');
+// 5. Stage 10 Reworked Modular Skills (Universal + Seasonal + Character-Specific), 19 Synergies, Portraits & Strict Healing Cap!
+assert.equal(Object.keys(UNIVERSAL_SKILL_DATABASE).length, 13, 'Must have 13 Universal skills');
+assert.equal(Object.keys(SEASONAL_SKILL_DATABASE).length, 13, 'Must have 13 Seasonal Exclusive skills');
+assert.equal(Object.keys(CHARACTER_SKILL_DATABASE).length, 21, 'Must have 21 Character-Specific & Cross-Cat skills');
+assert.equal(Object.keys(SKILLS).length, 47, 'Stage 10 must compose 47 total skills');
+assert.equal(SYNERGIES.length, 19, 'Stage 10 must have 19 real mechanical synergies');
+
 const synState = {
   seasonId: 1,
   catCounts: { archer: 3, knight: 2, mage: 1, cannon: 1 },
@@ -172,16 +183,66 @@ const synState = {
     piercing: 2, attackSpeed: 2, iceArrows: 2, explosiveArrows: 2, ricochet: 2, homing: 2,
     frostNova: 1, clusterBomb: 1, shieldBash: 1, counterThorns: 1, arcaneMeteor: 1,
     guardianAura: 1, arcaneInfusion: 1, battleFormation: 1, whirlwindSlash: 1, elementalAmmo: 1, manaResonance: 1,
+    fishArrow: 1, frostbite: 1, inferno: 1, arcaneOrb: 1, glacierBlizzard: 1, heavyShell: 1, magmaFissure: 1,
   },
 };
-for (const s of SYNERGIES) assert.equal(s.check(synState), true, `Synergy ${s.id} should activate`);
+for (const s of SYNERGIES) {
+  assert.equal(s.check(synState), true, `Synergy ${s.id} should activate`);
+  assert.ok(Array.isArray(s.affectedCats) && s.affectedCats.length > 0, `Synergy ${s.id} must declare affectedCats`);
+  assert.ok(getCardArtUrl(s.resultArt || s.artA).startsWith('data:image/svg+xml'), `Synergy ${s.id} result icon must be SVG`);
+}
 
-// Prerequisite gating: never offer Cannon/Mage skills when player has 0 Cannons/Mages, and season exclusives stay seasonal!
+// Strict seasonal isolation: Forest/Snow/Lava/Moonlit/Shadow skills NEVER appear in the wrong season!
 const earlyForestState = { seasonId: 1, catCounts: { archer: 2, knight: 1, mage: 0, cannon: 0 }, skills: {}, skillSlots: [] };
 assert.equal(isSkillEligibleForState(SKILLS.clusterBomb, earlyForestState), false, 'Cannon skill must require Cannon deployed');
 assert.equal(isSkillEligibleForState(SKILLS.frostNova, earlyForestState), false, 'Mage skill must require Mage deployed');
-assert.equal(isSkillEligibleForState(SKILLS.glacierBlizzard, earlyForestState), false, 'Snow season skill must not appear in Forest');
-assert.equal(isSkillEligibleForState(SKILLS.forestThorns, earlyForestState), true, 'Forest exclusive skill must be eligible in Forest');
+assert.equal(isSkillEligibleForState(SKILLS.fishArrow, earlyForestState), true, 'Fish Arrow must be eligible when Archer is deployed');
+assert.equal(isSkillEligibleForState(SKILLS.whirlwindSlash, earlyForestState), true, 'Whirling Sword must be eligible when Knight is deployed');
+for (const def of Object.values(SEASONAL_SKILL_DATABASE)) {
+  assert.ok(def.seasonOnly >= 1 && def.seasonOnly <= 5, `Seasonal skill ${def.id} must set seasonOnly`);
+  for (let sid = 1; sid <= 5; sid++) {
+    const testSt = { seasonId: sid, catCounts: { archer: 2, knight: 1, mage: 1, cannon: 1 }, skills: {}, skillSlots: [] };
+    assert.equal(
+      isSkillEligibleForState(def, testSt),
+      sid === def.seasonOnly,
+      `Seasonal skill ${def.id} leaked into season ${sid}`
+    );
+  }
+}
+
+// Every skill must report compatibility & bespoke Cat Face Portraits must be distinct per class
+for (const def of Object.values(SKILLS)) {
+  const compat = getSkillCompatibilitySummary(def);
+  assert.ok(compat.affectedCats.length > 0 && compat.label.length > 0, `Skill ${def.id} missing compatibility metadata`);
+}
+const catPortraits = new Set(['archer', 'knight', 'mage', 'cannon'].map((c) => getCatPortraitUrl(c, 1)));
+assert.equal(catPortraits.size, 4, 'All 4 cat classes must have unique close-up Cat Face Portraits');
+assert.ok(renderCatPortraitsHtml(['archer'], 1).includes('Kucing Pemanah'), 'Cat compatibility HTML must render archer portrait');
+assert.ok(renderCatPortraitsHtml(['all'], 1).includes('Semua Kucing'), 'Universal compatibility HTML must render all 4 cat portraits');
+
+// Strict anti-infinite-healing proof: 200 rapid on-kill/on-hit heals in 1 wave can NEVER exceed 14% of max castle HP!
+{
+  const maxHp = 1000;
+  const waveHealState = { healedThisWave: 0, lastKillHealAt: -99, lastHitHealAt: -99 };
+  // Instant rapid spam within ICD must be blocked
+  const firstKillHeal = computeCappedSkillHeal(12, waveHealState, maxHp, 'kill', 1.0);
+  const blockedSpamHeal = computeCappedSkillHeal(12, waveHealState, maxHp, 'kill', 1.2);
+  assert.ok(firstKillHeal > 0, 'First kill heal must succeed');
+  assert.equal(blockedSpamHeal, 0, 'Kill heal within 0.9s ICD must be blocked');
+  for (let i = 1; i <= 200; i++) {
+    computeCappedSkillHeal(12, waveHealState, maxHp, i % 2 === 0 ? 'kill' : 'hit', 2.0 + i * 1.5);
+  }
+  const hardCap = Math.round(maxHp * SKILL_BALANCE.healing.maxWaveHealPct);
+  assert.ok(waveHealState.healedThisWave <= hardCap + 0.001, `Wave skill healing exceeded 14% cap: ${waveHealState.healedThisWave} > ${hardCap}`);
+  assert.ok(waveHealState.healedThisWave >= hardCap * 0.95, `Wave skill healing should approach cap smoothly: ${waveHealState.healedThisWave}`);
+}
+
+// Knight 4-phase swing config & unified tree wind config sanity checks
+for (const mode of ['basic', 'heavyCleave', 'whirlwind', 'shieldBash']) {
+  const cfg = KNIGHT_ANIM_CONFIG[mode];
+  assert.ok(cfg && cfg.durationSec > 0.3 && cfg.impactAt > 0.2 && cfg.impactAt < 0.75, `Invalid Knight anim config for ${mode}`);
+}
+assert.ok(TREE_WIND_CONFIG.bendExponent >= 1.2 && TREE_WIND_CONFIG.foliageMicroFlutter <= 0.02, 'Tree wind must stay root-locked');
 
 // Seasonal Cat Roster uniqueness across Forest (1), Snow (2), Lava (3)
 const rForest = getSeasonCatRoster(1);
@@ -363,6 +424,14 @@ const copyFiles = [
   'src/game/config/seasonConfig.js',
   'src/game/config/catRoster.js',
   'src/game/config/skillDatabase.js',
+  'src/game/config/universalSkillDatabase.js',
+  'src/game/config/seasonalSkillDatabase.js',
+  'src/game/config/characterSkillDatabase.js',
+  'src/game/config/skillCompatibility.js',
+  'src/game/config/skillBalanceConfig.js',
+  'src/game/config/skillIconRegistry.js',
+  'src/game/config/characterPortraitRegistry.js',
+  'src/game/config/animationConfig.js',
   'src/game/config/skillSynergyDatabase.js',
   'src/game/config/skillDropSystem.js',
   'src/game/config/bossDatabase.js',

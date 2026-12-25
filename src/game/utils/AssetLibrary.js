@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { TREE_WIND_CONFIG } from '../config/animationConfig.js';
 
 // Stage 8 Unified CC0 3D Asset & PBR Texture Library:
 // - GLTFLoader + MeshoptDecoder + HDRLoader + WebP PBR texture caching
@@ -157,8 +158,20 @@ function tuneStylizedMaterial(mat, opts = {}) {
   return out;
 }
 
-function injectFoliageWindShader(material, windUniforms, swayStrength = 0.14) {
+// Unified Tree/Plant Cantilever Wind Shader:
+// Applies the EXACT SAME root-locked bending curve to BOTH trunk/bark and foliage sub-meshes
+// so canopies and branches NEVER detach from the trunk! Height-dependent stiffness makes
+// large trees sway steadier than saplings, with only an ultra-tiny cohesive leaf micro-flutter.
+function injectUnifiedTreeWindShader(material, windUniforms, swayStrength = TREE_WIND_CONFIG.defaultSwayStrength, isFoliage = false) {
   if (!windUniforms) return;
+  const microAmp = isFoliage ? TREE_WIND_CONFIG.foliageMicroFlutter : 0.0;
+  const bendExp = TREE_WIND_CONFIG.bendExponent.toFixed(2);
+  const gSpeed = TREE_WIND_CONFIG.gustSpeed.toFixed(2);
+  const g2Speed = TREE_WIND_CONFIG.gustSecondarySpeed.toFixed(2);
+  const refH = TREE_WIND_CONFIG.refHeight.toFixed(2);
+  const minStiff = TREE_WIND_CONFIG.minHeightStiffness.toFixed(2);
+  const maxStiff = TREE_WIND_CONFIG.maxHeightStiffness.toFixed(2);
+
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWindTime = windUniforms.uWindTime;
     shader.uniforms.uWindAmp = windUniforms.uWindAmp;
@@ -173,17 +186,33 @@ function injectFoliageWindShader(material, windUniforms, swayStrength = 0.14) {
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vec3 wpInst = vec3(0.0);
+        float instScaleY = ${refH};
         #ifdef USE_INSTANCING
           wpInst = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+          instScaleY = length(vec3(instanceMatrix[1][0], instanceMatrix[1][1], instanceMatrix[1][2]));
         #endif
-        float hFactor = smoothstep(0.25, 1.0, transformed.y);
-        float gust = sin(uWindTime * 1.9 + wpInst.x * 0.31 + wpInst.z * 0.27 + transformed.x * 1.5);
-        float flutter = cos(uWindTime * 3.1 + wpInst.z * 0.45 + transformed.z * 2.1) * 0.35;
-        transformed.x += (gust + flutter) * ${swayStrength.toFixed(3)} * hFactor * uWindAmp;
-        transformed.z += (gust * 0.55 - flutter) * ${(swayStrength * 0.7).toFixed(3)} * hFactor * uWindAmp;`
+        float hNorm = clamp(transformed.y, 0.0, 1.0);
+        // Root vertices near y=0 stay 100% anchored; upper trunk & canopy share identical cantilever curve!
+        float bend = pow(hNorm, ${bendExp});
+        float stiff = clamp(${refH} / max(2.2, instScaleY), ${minStiff}, ${maxStiff});
+        float phase = uWindTime * ${gSpeed} * (0.85 + 0.15 * stiff) + wpInst.x * 0.24 + wpInst.z * 0.19;
+        float gustX = sin(phase) * 0.72 + sin(phase * ${g2Speed} + 1.1) * 0.28;
+        float gustZ = cos(phase * 0.82 + 0.6) * 0.62;
+        float bendDisp = bend * ${swayStrength.toFixed(4)} * stiff * uWindAmp;
+        transformed.x += gustX * bendDisp;
+        transformed.z += gustZ * bendDisp * 0.65;
+        // Preserve arc length slightly so crown dips naturally instead of stretching vertically
+        transformed.y -= (gustX * gustX + gustZ * gustZ) * bendDisp * bendDisp * 0.35;
+        ${
+          microAmp > 0
+            ? `float leafMask = smoothstep(0.32, 0.95, hNorm);
+        float flutter = sin(uWindTime * 3.8 + wpInst.x * 0.5 + transformed.x * 4.0 + transformed.z * 4.0);
+        transformed.x += flutter * ${microAmp.toFixed(4)} * leafMask * uWindAmp;`
+            : ''
+        }`
       );
   };
-  material.customProgramCacheKey = () => `foliage-wind-${swayStrength.toFixed(2)}`;
+  material.customProgramCacheKey = () => `tree-wind-unified-${swayStrength.toFixed(3)}-${isFoliage ? 'leaf' : 'wood'}`;
 }
 
 // Extract normalized sub-mesh geometries (baked with each child's local node transform!)
@@ -429,8 +458,9 @@ class AssetLibraryImpl {
           }
         }
       }
-      if (opts.windUniforms && isFoliageMaterialName(child.material?.name)) {
-        injectFoliageWindShader(child.material, opts.windUniforms, opts.swayStrength ?? 0.12);
+      if (opts.windUniforms && !opts.disableWind) {
+        const isLeaf = isFoliageMaterialName(child.material?.name);
+        injectUnifiedTreeWindShader(child.material, opts.windUniforms, opts.swayStrength ?? TREE_WIND_CONFIG.defaultSwayStrength, isLeaf);
       }
     });
 
@@ -462,8 +492,9 @@ class AssetLibraryImpl {
     for (const part of rec.parts) {
       const mat = tuneStylizedMaterial(part.material, opts);
       const foliage = isFoliageMaterialName(part.matName);
-      if (opts.windUniforms && foliage && !opts.disableWind) {
-        injectFoliageWindShader(mat, opts.windUniforms, opts.swayStrength ?? 0.13);
+      // Apply the SAME cantilever bend to BOTH trunk/wood AND foliage sub-meshes so leaves never separate from trunks!
+      if (opts.windUniforms && !opts.disableWind) {
+        injectUnifiedTreeWindShader(mat, opts.windUniforms, opts.swayStrength ?? TREE_WIND_CONFIG.defaultSwayStrength, foliage);
       }
 
       const inst = new THREE.InstancedMesh(part.geometry, mat, transforms.length);

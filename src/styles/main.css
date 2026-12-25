@@ -3093,8 +3093,8 @@ body[data-layout="tablet"] .camera-hint {
   .syn-toast-copy span:last-child { font-size: 9.5px; -webkit-line-clamp: 1; }
 
   .synergy-strip {
-    top: 78px;
-    left: max(68px, env(safe-area-inset-left));
+    top: 96px;
+    left: max(60px, env(safe-area-inset-left));
     max-width: 240px;
   }
   .syn-pill { font-size: 9.5px; padding: 2px 6px; }
@@ -3495,4 +3495,218 @@ body.reduced-motion *::after {
   animation-duration: 0.06s !important;
   animation-delay: 0s !important;
   transition-duration: 0.06s !important;
+}
+
+/* =========================================================================
+   STAGE 10: CAT FACE PORTRAIT COMPATIBILITY, SYNERGY FORMULAS & MAP AMBIENCE
+   ========================================================================= */
+.cat-compat-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 4px;
+  border-radius: 999px;
+  background: rgba(15, 12, 10, 0.78);
+  border: 1px solid rgba(232, 185, 78, 0.34);
+  align-self: flex-start;
+  max-width: 100%;
+}
+.cat-compat-row.compact {
+  padding: 2px 7px 2px 3px;
+  gap: 5px;
+}
+.cat-compat-faces {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.cat-compat-faces.is-all .cat-face-portrait + .cat-face-portrait {
+  margin-left: -6px;
+}
+.cat-compat-faces:not(.is-all) .cat-face-portrait + .cat-face-portrait {
+  margin-left: -3px;
+}
+.cat-face-portrait {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1.5px solid var(--gold);
+  background: #171210;
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
+}
+.cat-face-portrait.sm {
+  width: 21px;
+  height: 21px;
+  border-radius: 6px;
+}
+.cat-compat-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--gold-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Category Chip Color Coding (Universal / Seasonal / Character-Specific) */
+.reward-class-chip.grp-universal { border-color: #6b7b8f; color: #cfdce8; }
+.reward-class-chip.grp-seasonal { border-color: #4eb882; color: #9ff5c6; background: rgba(24, 58, 40, 0.75); }
+.reward-class-chip.grp-character { border-color: #e6a947; color: #ffe49e; background: rgba(62, 42, 18, 0.78); }
+
+/* Visual Synergy Formula on Skill Cards ([Icon A] + [Icon B] -> [Result]) */
+.reward-syn-formula {
+  margin-top: 3px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: rgba(16, 13, 11, 0.86);
+  border: 1px dashed var(--oak-border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.reward-syn-formula.is-ready {
+  border-style: solid;
+  background: rgba(28, 56, 42, 0.78);
+}
+.syn-formula-icons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--gold-bright);
+}
+.syn-formula-icons img {
+  width: 26px;
+  height: 18px;
+  border-radius: 4px;
+  object-fit: cover;
+  border: 1px solid var(--oak-border);
+  background: #120f0d;
+}
+.syn-formula-icons img.syn-formula-res {
+  width: 28px;
+  height: 20px;
+  border-color: var(--gold-bright);
+}
+.syn-formula-name {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fff0c2;
+  line-height: 1.2;
+}
+
+/* Synergy Discovery Toast: Merging Icon Choreography + Cat Face Portraits */
+.syn-toast-arrow {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--gold-bright);
+}
+.syn-toast-result {
+  width: 36px;
+  height: 36px;
+  border-width: 2px;
+  animation: syn-result-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.14s both;
+}
+.syn-merge-a {
+  animation: syn-slide-a 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.syn-merge-b {
+  animation: syn-slide-b 0.34s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
+}
+@keyframes syn-slide-a {
+  from { opacity: 0; transform: translateX(-12px) scale(0.84); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes syn-slide-b {
+  from { opacity: 0; transform: translateX(12px) scale(0.84); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes syn-result-pop {
+  from { opacity: 0; transform: scale(0.55); }
+  to { opacity: 1; transform: scale(1); }
+}
+.syn-toast-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.syn-toast-cats {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Synergy Codex Formula + Category Chip */
+.syn-result-img {
+  border-width: 1.5px !important;
+}
+.syn-codex-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.syn-cat-chip {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #171210;
+  border: 1px solid var(--oak-border);
+  color: var(--gold-bright);
+}
+
+/* Subtle Ambient Motion for Redesigned Seasonal Map Backdrops */
+.map-drift { animation: map-drift-x 18s ease-in-out infinite alternate; }
+.map-aurora { animation: map-aurora-wave 11s ease-in-out infinite alternate; }
+.map-mote { animation: map-mote-float 6.5s ease-in-out infinite alternate; }
+.map-snow { animation: map-snow-fall 8s linear infinite; }
+.map-ember { animation: map-ember-rise 6.5s ease-out infinite; }
+
+@keyframes map-drift-x {
+  from { transform: translateX(-8px); }
+  to { transform: translateX(10px); }
+}
+@keyframes map-aurora-wave {
+  from { opacity: 0.72; transform: translateY(0); }
+  to { opacity: 1; transform: translateY(-4px); }
+}
+@keyframes map-mote-float {
+  from { opacity: 0.45; transform: translateY(4px); }
+  to { opacity: 0.92; transform: translateY(-6px); }
+}
+@keyframes map-snow-fall {
+  0% { opacity: 0.2; transform: translate(0, -10px); }
+  45% { opacity: 0.82; }
+  100% { opacity: 0.15; transform: translate(-10px, 16px); }
+}
+@keyframes map-ember-rise {
+  0% { opacity: 0.18; transform: translateY(10px); }
+  45% { opacity: 0.92; }
+  100% { opacity: 0.1; transform: translateY(-16px); }
+}
+
+/* Stage 10 Mobile Portrait & Landscape Compact Portrait + Formula Refinements */
+@media (max-width: 680px) and (orientation: portrait) {
+  .cat-compat-row.compact { padding: 2px 6px 2px 3px; }
+  .cat-face-portrait.sm { width: 18px; height: 18px; }
+  .cat-compat-label { font-size: 10px; }
+  .reward-syn-formula { padding: 3px 6px; gap: 2px; }
+  .syn-formula-icons img { width: 22px; height: 15px; }
+  .syn-formula-icons img.syn-formula-res { width: 24px; height: 16px; }
+  .syn-formula-name { font-size: 9.5px; }
+  .syn-toast-result { width: 28px; height: 28px; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .cat-compat-row.compact { padding: 1px 5px 1px 2px; gap: 4px; }
+  .cat-face-portrait.sm { width: 16px; height: 16px; }
+  .cat-compat-label { font-size: 9.5px; }
+  .reward-syn-formula { padding: 2px 5px; }
+  .syn-formula-icons img { width: 19px; height: 13px; }
+  .syn-formula-name { font-size: 9px; }
+  .syn-toast-result { width: 26px; height: 26px; }
 }

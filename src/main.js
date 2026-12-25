@@ -95,9 +95,32 @@ async function boot() {
           game.state.catCounts.mage = 1;
           game.state.catCounts.cannon = 1;
           game.combatSystem.syncCatRoster(game.state.catCounts, game.state.catLevels, game.state.seasonId);
+          game.acquireOrUpgradeSkill('multishot');
           game.acquireOrUpgradeSkill('fireArrows');
-          game.acquireOrUpgradeSkill('shieldBash');
           game._presentSkillChoices();
+        }, 380);
+      } else if (qa === 'stage10combat') {
+        // Dedicated Stage 10 showcase: Fish Arrow + Multishot (Badai Ikan Terbang) + Whirling Sword + Inferno Ring!
+        setTimeout(() => {
+          game.startLevel(lvParam, true, { skipIntro: true });
+          game.state.catCounts.knight = 2;
+          game.state.catCounts.mage = 1;
+          game.state.catCounts.cannon = 1;
+          game.combatSystem.syncCatRoster(game.state.catCounts, game.state.catLevels, game.state.seasonId);
+          game.acquireOrUpgradeSkill('fishArrow');
+          game.acquireOrUpgradeSkill('multishot');
+          game.acquireOrUpgradeSkill('whirlwindSlash');
+          game.acquireOrUpgradeSkill('fireArrows');
+          for (let i = 0; i < 10; i++) {
+            const e = game.enemySystem.spawn(
+              { type: i % 3 === 0 ? 'stone_golem' : 'forest_goblin', isElite: i === 0 },
+              1.0,
+              1.0
+            );
+            e.x = (i % 5 - 2) * 1.4;
+            e.z = 5.2 + Math.floor(i / 5) * 1.6;
+          }
+          ui.syncHud();
         }, 380);
       } else if (qa === 'synergy') {
         setTimeout(() => {

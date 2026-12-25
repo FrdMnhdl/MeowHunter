@@ -379,6 +379,8 @@ export function createCatModel(catClass, seasonId = 1) {
   let orbitOrb = null;
   let bowArrow = null;
   let capeMesh = null;
+  let shieldPivot = null;
+  let swordArmPivot = null;
 
   if (catClass === 'archer') {
     // Seasonal Tunic & Shoulder Gear (Forest Ranger / Frost Parka / Flame Hunter / Lunar / Shadow)
@@ -610,37 +612,54 @@ export function createCatModel(catClass, seasonId = 1) {
       headGroup.add(plume);
     }
 
-    // Distinct Seasonal Shield + Weapon Silhouettes!
-    const shieldGroup = new THREE.Group();
-    shieldGroup.position.set(-0.46, 0.56, -0.22);
-    shieldGroup.rotation.y = 0.42;
+    // Distinct Seasonal Shield + Articulated Shoulder-to-Wrist Sword Arm Hierarchy!
+    shieldPivot = new THREE.Group();
+    shieldPivot.position.set(-0.44, 0.58, -0.18);
+    shieldPivot.rotation.y = 0.42;
+    const leftGauntlet = new THREE.Mesh(g.catPaw, plateMat);
+    leftGauntlet.position.set(0.04, -0.02, 0.04);
+    shieldPivot.add(leftGauntlet);
     if (sid === 2) {
       // Ice Guardian: Hexagonal Crystalline Ice Tower Shield
       const hexShield = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.34, 0.12, 6).rotateX(Math.PI / 2), icePlateMat);
       const hexCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), accentGlowMat);
       hexCore.position.z = -0.08;
-      shieldGroup.add(hexShield, hexCore);
+      shieldPivot.add(hexShield, hexCore);
     } else if (sid === 3) {
       // Magma Berserker: Spiked Round Basalt Buckler with Molten Boss
       const buckler = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.1, 10).rotateX(Math.PI / 2), obsidianMat);
       const bossSpike = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.24, 6).rotateX(-Math.PI / 2), accentGlowMat);
       bossSpike.position.z = -0.14;
-      shieldGroup.add(buckler, bossSpike);
+      shieldPivot.add(buckler, bossSpike);
     } else {
       const glbShield = AssetLibrary.instantiateStatic('weapons/shield_celtic', 0.72, { castShadow: true, receiveShadow: false });
       if (glbShield) {
         glbShield.position.set(0, -0.34, 0);
         glbShield.rotation.y = Math.PI;
-        shieldGroup.add(glbShield);
+        shieldPivot.add(glbShield);
       } else {
         const shieldTop = new THREE.Mesh(g.catShieldTop, plateMat);
         shieldTop.position.y = 0.12;
-        shieldGroup.add(shieldTop);
+        shieldPivot.add(shieldTop);
       }
     }
-    rig.add(shieldGroup);
+    rig.add(shieldPivot);
 
-    weaponPivot.position.set(0.45, 0.62, -0.14);
+    // Shoulder pivot -> Forearm + Gauntlet Grip -> Wrist Weapon Pivot (natural weighted sword arcs!)
+    swordArmPivot = new THREE.Group();
+    swordArmPivot.position.set(0.42, 0.68, -0.06);
+    rig.add(swordArmPivot);
+    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.28, 8), plateMat);
+    upperArm.rotation.x = Math.PI * 0.38;
+    upperArm.position.set(0.03, -0.05, -0.1);
+    const rightGauntlet = new THREE.Mesh(g.catPaw, trimMat);
+    rightGauntlet.position.set(0.04, -0.08, -0.2);
+    swordArmPivot.add(upperArm, rightGauntlet);
+
+    // Reparent weaponPivot cleanly onto the Knight's right gauntlet hand!
+    rig.remove(weaponPivot);
+    weaponPivot.position.set(0.04, -0.08, -0.22);
+    swordArmPivot.add(weaponPivot);
     if (sid === 3) {
       // Magma Berserker: Twin-Edged Molten Battle-Axe!
       const haft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 1.15, 6), obsidianMat);
@@ -659,9 +678,9 @@ export function createCatModel(catClass, seasonId = 1) {
       bladeTip.position.y = 1.04;
       weaponPivot.add(hilt, blade, bladeTip);
     } else {
-      const glbSword = AssetLibrary.instantiateStatic('weapons/sword_golden', 1.18, { castShadow: true, receiveShadow: false });
+      const glbSword = AssetLibrary.instantiateStatic('weapons/sword_golden', 1.22, { castShadow: true, receiveShadow: false });
       if (glbSword) {
-        glbSword.position.set(0, -0.18, 0);
+        glbSword.position.set(0, -0.14, 0);
         weaponPivot.add(glbSword);
       } else {
         const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.075, 0.09), m.gold);
@@ -670,6 +689,9 @@ export function createCatModel(catClass, seasonId = 1) {
         weaponPivot.add(hilt, blade);
       }
     }
+    // Natural battle-ready guard angle (blade angled upward & slightly forward-right)
+    swordArmPivot.rotation.set(0.14, -0.18, -0.12);
+    weaponPivot.rotation.set(-0.34, 0, -0.16);
   } else if (catClass === 'mage') {
     // Distinct Seasonal Mage Robe, Hat/Crown & Staff!
     const robeMat = sid === 1 ? m.indigoCloth : clothMat;
@@ -885,6 +907,8 @@ export function createCatModel(catClass, seasonId = 1) {
     orbitOrb,
     bowArrow,
     capeMesh,
+    shieldPivot,
+    swordArmPivot,
     feet,
     evoRing,
     auraRing,

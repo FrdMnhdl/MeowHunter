@@ -1719,7 +1719,7 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
   let builtGlbTrees = false;
   const baseTreeOpts = {
     windUniforms,
-    swayStrength: style === 'volcano_bastion' ? 0.02 : 0.085,
+    swayStrength: style === 'volcano_bastion' ? 0.015 : 0.056,
     receiveShadow: true,
     tintColor: style === 'moonveil_sanctuary' ? 0x4ca8b8 : style === 'shadowclaw_keep' ? 0x5c427a : style === 'volcano_bastion' ? 0x523934 : undefined,
     tintStrength: style === 'kingdom' || style === 'frost_citadel' ? 0 : 0.55,

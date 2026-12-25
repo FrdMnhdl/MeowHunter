@@ -1,19 +1,13 @@
-// Modular Weighted-Random Skill Drop & Card Selection Engine
-// Enforces:
-// - Max 6 unique skill slots (once 6 slots filled, ONLY upgrades of owned skills < maxLevel)
-// - Rarity weights (Common > Rare > Epic > Legendary)
-// - Prerequisites (required deployed cat class, prerequisite skills, and season exclusivity)
-// - Anti-stale variety (penalizes repeating exact previous offer while rewarding synergy discovery)
+// Modular Weighted-Random Skill Draft & Card Selection Engine (Stage 10)
+// Combines Universal, Seasonal (strictly season-locked!), and Character-Specific skills
+// with max 6 unique slots, rarity + category weights, compatibility portraits, and visual synergy previews.
 
 import { SKILL_CLASS_LABELS, SKILL_DATABASE } from './skillDatabase.js';
 import { getSynergyHintsForSkill } from './skillSynergyDatabase.js';
+import { getSkillCompatibilitySummary } from './skillCompatibility.js';
+import { SKILL_BALANCE } from './skillBalanceConfig.js';
 
-export const RARITY_WEIGHTS = {
-  common: 100,
-  rare: 74,
-  epic: 48,
-  legendary: 26,
-};
+export const RARITY_WEIGHTS = SKILL_BALANCE.draft.rarityWeights;
 
 export const RARITY_LABELS = {
   common: 'Umum',
@@ -45,18 +39,31 @@ export function isSkillEligibleForState(def, state) {
 function buildCardModel(def, currentLevel, state) {
   const isUpgrade = currentLevel > 0;
   const nextLevel = currentLevel + 1;
+  const compat = getSkillCompatibilitySummary(def);
   const hints = getSynergyHintsForSkill(def.id, state);
   const topHint = hints[0] || null;
+
   let synergyPreview = '';
   let synergyReady = false;
+  let synergyFormula = null;
   if (topHint) {
     synergyReady = topHint.readyNow;
+    const partnerDef = SKILL_DATABASE[topHint.partnerId];
+    const partnerName = partnerDef?.name || '';
     if (topHint.readyNow) {
-      synergyPreview = `Aktifkan Sinergi: ${topHint.synergyName}`;
+      synergyPreview = `Aktifkan: ${topHint.synergyName}`;
     } else {
-      const partnerName = SKILL_DATABASE[topHint.partnerIds[0]]?.name || '';
-      synergyPreview = partnerName ? `Sinergi + ${partnerName}` : `Sinergi: ${topHint.synergyName}`;
+      synergyPreview = partnerName ? `+ ${partnerName} = ${topHint.synergyName}` : topHint.synergyName;
     }
+    synergyFormula = {
+      artSelf: def.art,
+      artPartner: partnerDef?.art || (topHint.artA === def.art ? topHint.artB : topHint.artA),
+      artResult: topHint.resultArt || def.art,
+      partnerName,
+      synergyName: topHint.synergyName,
+      readyNow: topHint.readyNow,
+      color: topHint.color,
+    };
   }
 
   return {
@@ -66,8 +73,13 @@ function buildCardModel(def, currentLevel, state) {
     art: def.art,
     rarity: def.rarity,
     rarityLabel: RARITY_LABELS[def.rarity] || 'Umum',
+    skillGroup: compat.group,
     catClass: def.catClass || 'all',
-    catClassLabel: def.tag || SKILL_CLASS_LABELS[def.catClass] || 'Pasukan',
+    catClassLabel: def.tag || SKILL_CLASS_LABELS[def.catClass] || 'Universal',
+    affectedCats: compat.affectedCats,
+    affectedLabel: compat.label,
+    isAllCats: compat.isAllCats,
+    transformText: compat.transformText,
     isUpgrade,
     currentLevel,
     nextLevel,
@@ -76,6 +88,7 @@ function buildCardModel(def, currentLevel, state) {
     synergyPreview,
     synergyReady,
     synergyColor: topHint?.color || null,
+    synergyFormula,
   };
 }
 
@@ -92,61 +105,68 @@ function weightedPickOne(entries) {
 }
 
 export function generateWeightedSkillChoices(state, maxSlots = 6, count = 3) {
+  const draftCfg = SKILL_BALANCE.draft;
   const skillSlots = state?.skillSlots || [];
   const ownedIds = skillSlots.map((s) => s.id);
   const ownedSet = new Set(ownedIds);
   const slotsFull = ownedIds.length >= maxSlots;
   const prevOffered = new Set(state?._lastOfferedSkillIds || []);
 
-  // Upgradable owned skills strictly below maxLevel
+  // 1. Upgradable owned skills strictly below maxLevel
   const upgradableEntries = [];
   for (const slot of skillSlots) {
     const def = SKILL_DATABASE[slot.id];
     if (!def || slot.level >= def.maxLevel) continue;
     const card = buildCardModel(def, slot.level, state);
-    let weight = (RARITY_WEIGHTS[def.rarity] || 60) * 1.15;
-    if (prevOffered.has(def.id)) weight *= 0.62;
-    if (card.synergyReady) weight *= 1.3;
+    let weight = (RARITY_WEIGHTS[def.rarity] || 60) * draftCfg.upgradeBias;
+    if (prevOffered.has(def.id)) weight *= draftCfg.repeatPenalty;
+    if (card.synergyReady) weight *= 1.22;
     upgradableEntries.push({ card, weight });
   }
 
-  // Eligible unowned skills (ONLY when slots < maxSlots!)
+  // 2. Eligible unowned skills across Universal + Seasonal + Character-Specific (ONLY when slots < maxSlots!)
   const unownedEntries = [];
   if (!slotsFull) {
     for (const def of Object.values(SKILL_DATABASE)) {
       if (ownedSet.has(def.id)) continue;
       if (!isSkillEligibleForState(def, state)) continue;
       const card = buildCardModel(def, 0, state);
-      let weight = RARITY_WEIGHTS[def.rarity] || 60;
-      if (def.seasonOnly && def.seasonOnly === (state?.seasonId || 1)) weight *= 1.35;
-      if (card.synergyReady) weight *= 1.45;
-      if (prevOffered.has(def.id)) weight *= 0.55;
+      const groupMult = draftCfg.categoryWeights[card.skillGroup] || 1.0;
+      let weight = (RARITY_WEIGHTS[def.rarity] || 60) * groupMult;
+      if (card.synergyReady) weight *= draftCfg.synergyReadyBonus;
+      if (prevOffered.has(def.id)) weight *= draftCfg.repeatPenalty;
       unownedEntries.push({ card, weight });
     }
   }
 
   const picked = [];
   const usedIds = new Set();
+  const usedGroups = new Set();
   const pool = slotsFull ? upgradableEntries.slice() : [...upgradableEntries, ...unownedEntries];
 
-  // If slots not full and player already has >= 2 skills, lightly encourage varied mix (at most 2 upgrades out of 3)
   let upgradeCount = 0;
   let safety = 0;
-  while (picked.length < count && pool.length > 0 && safety < 40) {
+  while (picked.length < count && pool.length > 0 && safety < 50) {
     safety++;
-    const filtered = !slotsFull && upgradeCount >= 2
-      ? pool.filter((e) => !e.card.isUpgrade && !usedIds.has(e.card.skillId))
-      : pool.filter((e) => !usedIds.has(e.card.skillId));
-    const activePool = filtered.length > 0 ? filtered : pool.filter((e) => !usedIds.has(e.card.skillId));
-    if (activePool.length === 0) break;
-    const chosen = weightedPickOne(activePool);
+    let candidates = pool.filter((e) => !usedIds.has(e.card.skillId));
+    if (!slotsFull && upgradeCount >= draftCfg.maxUpgradesWhenNotFull) {
+      const freshOnly = candidates.filter((e) => !e.card.isUpgrade);
+      if (freshOnly.length > 0) candidates = freshOnly;
+    }
+    // Encourage category diversity across the 3 cards (e.g. avoid 3 identical Universal stat cards when Seasonal/Character exist!)
+    if (!slotsFull && picked.length === 2 && usedGroups.size === 1) {
+      const diverse = candidates.filter((e) => !usedGroups.has(e.card.skillGroup));
+      if (diverse.length > 0) candidates = diverse;
+    }
+    if (candidates.length === 0) break;
+    const chosen = weightedPickOne(candidates);
     if (!chosen) break;
     picked.push(chosen.card);
     usedIds.add(chosen.card.skillId);
+    usedGroups.add(chosen.card.skillGroup);
     if (chosen.card.isUpgrade) upgradeCount++;
   }
 
-  // Save offered IDs on state to prevent identical consecutive draws
   if (state && typeof state === 'object') {
     state._lastOfferedSkillIds = picked.map((c) => c.skillId);
   }
@@ -162,6 +182,8 @@ export function generateWeightedSkillChoices(state, maxSlots = 6, count = 3) {
         rarity: 'legendary',
         rarityLabel: 'Legendaris',
         catClassLabel: 'Bonus Puncak',
+        affectedCats: ['all'],
+        affectedLabel: 'Semua Kucing',
         isUpgrade: false,
         currentLevel: 0,
         nextLevel: 0,
@@ -176,6 +198,8 @@ export function generateWeightedSkillChoices(state, maxSlots = 6, count = 3) {
         rarity: 'epic',
         rarityLabel: 'Epik',
         catClassLabel: 'Bonus Puncak',
+        affectedCats: ['all'],
+        affectedLabel: 'Semua Kucing',
         isUpgrade: false,
         currentLevel: 0,
         nextLevel: 0,
@@ -190,6 +214,8 @@ export function generateWeightedSkillChoices(state, maxSlots = 6, count = 3) {
         rarity: 'epic',
         rarityLabel: 'Epik',
         catClassLabel: 'Bonus Puncak',
+        affectedCats: ['archer'],
+        affectedLabel: 'Kucing Pemanah',
         isUpgrade: false,
         currentLevel: 0,
         nextLevel: 0,
@@ -199,7 +225,7 @@ export function generateWeightedSkillChoices(state, maxSlots = 6, count = 3) {
     ];
   }
 
-  // Shuffle final display order so upgrades aren't always in slot 1
+  // Shuffle final display order so upgrades & new skills stay genuinely randomized
   for (let i = picked.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     const tmp = picked[i];

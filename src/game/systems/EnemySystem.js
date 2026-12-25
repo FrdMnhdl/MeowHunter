@@ -207,9 +207,14 @@ export class EnemySystem {
     // Status effects & Boss phase tracking
     e.burnTimer = 0;
     e.burnDps = 0;
+    e.poisonTimer = 0;
+    e.poisonDps = 0;
+    e.frostbiteTimer = 0;
+    e.frostbiteDps = 0;
     e.slowTimer = 0;
     e.slowMult = 1;
     e.stunTimer = 0;
+    e.stunImmuneTimer = 0;
     e.armorShredTimer = 0;
     e.armorShredAmt = 0;
     e.manaPrimedTimer = 0;
@@ -513,7 +518,7 @@ export class EnemySystem {
         continue;
       }
 
-      // Burn DoT
+      // Burn, Poison & Frostbite DoTs (distinct spark colors & clean death handling)
       if (e.burnTimer > 0) {
         e.burnTimer -= dt;
         e.hp -= e.burnDps * dt;
@@ -526,14 +531,43 @@ export class EnemySystem {
           continue;
         }
       }
+      if (e.poisonTimer > 0) {
+        e.poisonTimer -= dt;
+        e.hp -= e.poisonDps * dt;
+        if (Math.random() < dt * 3.4) {
+          this.vfx.burst(e.x, e.y + 0.65, e.z, 0x6ef246, 1, 1.8, 0.55, 1.4, -1.6);
+        }
+        if (e.hp <= 0) {
+          onEnemyKilled(e, false);
+          this.active.splice(i, 1);
+          continue;
+        }
+      }
+      if (e.frostbiteTimer > 0) {
+        e.frostbiteTimer -= dt;
+        e.hp -= e.frostbiteDps * dt;
+        if (Math.random() < dt * 3.2) {
+          this.vfx.burst(e.x, e.y + 0.75, e.z, 0x8ef6ff, 1, 1.6, 0.55, 1.45, -1.2);
+        }
+        if (e.hp <= 0) {
+          onEnemyKilled(e, false);
+          this.active.splice(i, 1);
+          continue;
+        }
+      }
 
-      // Frost Slow, Stun, Armor Shred & Mana Prime decay
+      // Frost Slow, Stun (+ post-stun immunity), Armor Shred & Mana Prime decay
       if (e.slowTimer > 0) {
         e.slowTimer -= dt;
         if (e.slowTimer <= 0) e.slowMult = 1;
       }
       if (e.stunTimer > 0) {
         e.stunTimer = Math.max(0, e.stunTimer - dt);
+        if (e.stunTimer <= 0) {
+          e.stunImmuneTimer = Math.max(e.stunImmuneTimer, 2.4);
+        }
+      } else if (e.stunImmuneTimer > 0) {
+        e.stunImmuneTimer = Math.max(0, e.stunImmuneTimer - dt);
       }
       if (e.armorShredTimer > 0) {
         e.armorShredTimer = Math.max(0, e.armorShredTimer - dt);
