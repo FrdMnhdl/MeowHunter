@@ -91,6 +91,13 @@ function getBossFaceSvg(bossKind, size = 28, bossCategory = 'middle') {
   </svg>`;
 }
 
+function getFinalWaveFlagSvg(size = 18) {
+  return `<svg viewBox="0 0 22 22" width="${size}" height="${size}" fill="none">
+    <path d="M5 19V4" stroke="#f5c65b" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M5 4.5H17.5L14.5 8.8L17.5 13H5V4.5Z" fill="#e0a32e" stroke="#24180d" stroke-width="1.3" stroke-linejoin="round"/>
+  </svg>`;
+}
+
 function getCatPawBadgeSvg(size = 28) {
   return `<svg viewBox="0 0 28 28" width="${size}" height="${size}" fill="none">
     <ellipse cx="14" cy="18.2" rx="6.2" ry="5.2" fill="#f5c65b" stroke="#1e1916" stroke-width="1.6"/>
@@ -256,6 +263,8 @@ export class UIManager {
     this._castleHitTimeout = null;
     this._authMode = 'login';
     this._authBusy = false;
+    this._lastWaveMarkerSig = '';
+    this._portraitHintDismissed = false;
 
     this.el = {
       loading: document.getElementById('loading-screen'),
@@ -308,6 +317,9 @@ export class UIManager {
       btnSetMusicToggle: document.getElementById('btn-set-music-toggle'),
       btnSetSfxToggle: document.getElementById('btn-set-sfx-toggle'),
       btnSetQuality: document.getElementById('btn-set-quality'),
+      btnSetResetCam: document.getElementById('btn-set-reset-cam'),
+      portraitHint: document.getElementById('portrait-hint'),
+      btnDismissPortrait: document.getElementById('btn-dismiss-portrait'),
 
       creditsBackdrop: document.getElementById('credits-backdrop'),
       btnCloseCredits: document.getElementById('btn-close-credits'),
@@ -328,7 +340,8 @@ export class UIManager {
 
       stage: document.getElementById('hud-stage'),
       wave: document.getElementById('hud-wave'),
-      waveBar: document.getElementById('hud-wave-bar'),
+      waveBossTag: document.getElementById('hud-wave-boss-tag'),
+      wavePips: document.getElementById('hud-wave-pips'),
       bossMarker: document.getElementById('hud-boss-marker'),
       enemies: document.getElementById('hud-enemies'),
       level: document.getElementById('hud-level'),
@@ -556,12 +569,22 @@ export class UIManager {
     if (!playing) {
       this._clearGameModals();
       this._refreshMainMenuMeta();
+      if (this.el.portraitHint) this.el.portraitHint.classList.add('hidden');
     } else {
       this._clearGameModals();
       this._lastSkillSig = null;
       this._lastRelicSig = null;
+      this._lastWaveMarkerSig = '';
+      this._updatePortraitHint();
       this.syncHud();
     }
+  }
+
+  _updatePortraitHint() {
+    if (!this.el.portraitHint) return;
+    const isNarrowPortrait = window.innerWidth <= 640 && window.innerHeight > window.innerWidth;
+    const show = this.game.mode === 'playing' && isNarrowPortrait && !this._portraitHintDismissed;
+    this.el.portraitHint.classList.toggle('hidden', !show);
   }
 
   _clearGameModals() {
@@ -768,15 +791,17 @@ export class UIManager {
     this.el.valMusic.textContent = `${muPct}%`;
     this.el.valSfx.textContent = `${sPct}%`;
 
+    const qLabels = { high: 'Tinggi', medium: 'Sedang', low: 'Rendah' };
+    const qLabel = qLabels[this.game.quality] || 'Sedang';
     this.el.btnSetMusicToggle.textContent = `Musik: ${a.musicEnabled ? 'Aktif' : 'Mati'}`;
     this.el.btnSetSfxToggle.textContent = `Efek Suara: ${a.sfxEnabled ? 'Aktif' : 'Bisu'}`;
-    this.el.btnSetQuality.textContent = `Kualitas Grafis: ${this.game.quality === 'high' ? 'Tinggi' : 'Sedang'}`;
+    this.el.btnSetQuality.textContent = `Kualitas Grafis: ${qLabel}`;
 
     this.el.btnMusic.textContent = a.musicEnabled ? 'Musik' : 'Musik Off';
     this.el.btnMusic.classList.toggle('muted', !a.musicEnabled);
     this.el.btnAudio.textContent = a.sfxEnabled ? 'Suara' : 'Bisu';
     this.el.btnAudio.classList.toggle('muted', !a.sfxEnabled);
-    this.el.btnQuality.textContent = this.game.quality === 'high' ? 'Tinggi' : 'Sedang';
+    this.el.btnQuality.textContent = qLabel;
   }
 
   flashCastleHpBar(amount, ratio) {
@@ -883,6 +908,20 @@ export class UIManager {
       this._syncAudioControls();
       this.game.audio.play('ui_click');
     });
+    if (this.el.btnSetResetCam) {
+      this.el.btnSetResetCam.addEventListener('click', () => {
+        this.game.audio.play('ui_click');
+        this.game.resetCamera(false);
+        this.closeSettings();
+      });
+    }
+    if (this.el.btnDismissPortrait) {
+      this.el.btnDismissPortrait.addEventListener('click', () => {
+        this._portraitHintDismissed = true;
+        this.el.portraitHint.classList.add('hidden');
+      });
+    }
+    window.addEventListener('resize', () => this._updatePortraitHint());
     this.el.btnCloseSettings.addEventListener('click', () => this.closeSettings());
     this.el.btnDoneSettings.addEventListener('click', () => this.closeSettings());
     this.el.settingsBackdrop.addEventListener('click', (ev) => {
@@ -1180,7 +1219,7 @@ export class UIManager {
     if (this.activePanel === 'defense') {
       const grid = document.createElement('div');
       grid.className = 'card-list';
-      for (const u of Object.values(CASTLE_SERVICES)) {
+      for (const u of Object.values(CASTLE_SERVICES).filter((svc) => svc.category === 'defense')) {
         const lv = st.castleServices[u.id] || 0;
         const cost = this.game.getUpgradeCost(u.id);
         const maxed = !u.repeatable && lv >= u.maxLevel;
@@ -1222,8 +1261,37 @@ export class UIManager {
     if (this.activePanel === 'traps') {
       const grid = document.createElement('div');
       grid.className = 'card-list';
+      const tm = CASTLE_SERVICES.trapMastery;
+      if (tm) {
+        const tmLv = st.castleServices.trapMastery || 0;
+        const tmCost = this.game.getUpgradeCost(tm.id);
+        const tmMax = tmLv >= tm.maxLevel;
+        const tmCanBuy = !tmMax && st.gold >= tmCost;
+        const tmCard = document.createElement('article');
+        tmCard.className = `upgrade-card rarity-${tm.rarity}`;
+        tmCard.innerHTML = `
+          <div class="card-media-row">
+            <img class="card-thumb" src="${getCardArtUrl(tm.art)}" width="82" height="58" alt="${tm.name}" />
+            <div class="card-media-info">
+              <div class="card-top">
+                <h3>${tm.name}</h3>
+                <span class="pill-lv">Lv. ${tmLv}/${tm.maxLevel}</span>
+              </div>
+              <span class="card-meta">${tm.tag} (+${tmLv * 30}%)</span>
+            </div>
+          </div>
+          <p class="card-desc">${tm.desc}</p>
+          <div class="card-actions">
+            <button type="button" class="btn-upgrade" data-up="${tm.id}" ${tmCanBuy ? '' : 'disabled'}>
+              ${tmMax ? 'Maksimal' : `Tingkatkan (${tmCost} Emas)`}
+            </button>
+          </div>
+        `;
+        grid.appendChild(tmCard);
+      }
       for (const t of Object.values(TRAPS)) {
-        const canBuy = st.gold >= t.cost;
+        const trapCost = this.game.getTrapCost(t.id);
+        const canBuy = st.gold >= trapCost;
         const card = document.createElement('article');
         card.className = `upgrade-card rarity-${t.rarity}`;
         card.innerHTML = `
@@ -1239,7 +1307,7 @@ export class UIManager {
           <p class="card-desc">${t.desc}</p>
           <div class="card-actions">
             <button type="button" class="btn-buy" data-trap="${t.id}" ${canBuy ? '' : 'disabled'}>
-              Pasang (${t.cost} Emas)
+              Pasang (${trapCost} Emas)
             </button>
           </div>
         `;
@@ -1247,6 +1315,11 @@ export class UIManager {
       }
       body.appendChild(grid);
 
+      body.querySelectorAll('button[data-up]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (this.game.buyUpgrade(btn.dataset.up)) this.renderPanelBody();
+        });
+      });
       body.querySelectorAll('button[data-trap]').forEach((btn) => {
         btn.addEventListener('click', () => {
           if (this.game.beginTrapPlacement(btn.dataset.trap)) this.closePanel();
@@ -1300,11 +1373,42 @@ export class UIManager {
 
     this.el.stage.textContent = `M${st.seasonId} · Lv ${st.stageLevel}`;
     this.el.wave.textContent = displayWave;
-    this.el.waveBar.style.width = `${Math.min(100, (displayWave / WAVES_PER_LEVEL) * 100)}%`;
-    if (this.el.bossMarker) {
-      this.el.bossMarker.title = st.bossName
-        ? `${st.bossCategory === 'major' ? 'Bos Utama' : 'Bos Menengah'} Gel. 30: ${st.bossName}`
-        : 'Garda Elit Puncak Gelombang 30';
+
+    const hasBoss = st.bossCategory === 'middle' || st.bossCategory === 'major';
+    const markerSig = `${st.stageLevel}_${st.bossCategory}_${st.bossId || 'none'}`;
+    if (markerSig !== this._lastWaveMarkerSig) {
+      this._lastWaveMarkerSig = markerSig;
+      if (this.el.waveBossTag) {
+        if (hasBoss) {
+          this.el.waveBossTag.textContent = st.bossCategory === 'major' ? 'Bos Utama' : 'Bos Tengah';
+          this.el.waveBossTag.className = `wave-boss-tag tier-${st.bossCategory}`;
+        } else {
+          this.el.waveBossTag.className = 'wave-boss-tag hidden';
+        }
+      }
+      if (this.el.bossMarker) {
+        if (hasBoss) {
+          const bKind = (st.bossId || '').replace(/^boss_/, '');
+          this.el.bossMarker.className = `wave-end-marker is-boss tier-${st.bossCategory}`;
+          this.el.bossMarker.innerHTML = getBossFaceSvg(bKind, 20, st.bossCategory);
+          this.el.bossMarker.title = `${st.bossCategory === 'major' ? 'Bos Utama' : 'Bos Menengah'} Gel. ${WAVES_PER_LEVEL}: ${st.bossName}`;
+        } else {
+          this.el.bossMarker.className = 'wave-end-marker is-final';
+          this.el.bossMarker.innerHTML = getFinalWaveFlagSvg(16);
+          this.el.bossMarker.title = `Gelombang Akhir ${WAVES_PER_LEVEL}: Serbuan Elit Puncak`;
+        }
+      }
+    }
+
+    if (this.el.wavePips) {
+      const pips = this.el.wavePips.children;
+      for (let i = 0; i < pips.length; i++) {
+        const wNum = i + 1;
+        const pip = pips[i];
+        pip.classList.toggle('done', wNum < displayWave);
+        pip.classList.toggle('active', wNum === displayWave);
+        pip.classList.toggle('boss-pip', hasBoss && wNum === WAVES_PER_LEVEL);
+      }
     }
 
     this.el.enemies.textContent = activeCount;
@@ -1368,11 +1472,15 @@ export class UIManager {
         (st.catCounts[id] > 0 && st.gold >= this.game.getCatUpgradeCost(id))
     );
     const canAffordCastleSvc = Object.values(CASTLE_SERVICES).some(
-      (u) => (u.repeatable || (st.castleServices[u.id] || 0) < u.maxLevel) &&
+      (u) => u.category === 'defense' &&
+        (u.repeatable || (st.castleServices[u.id] || 0) < u.maxLevel) &&
         !(u.id === 'castleRepair' && st.castleHp >= st.castleMaxHp) &&
         st.gold >= this.game.getUpgradeCost(u.id)
     );
-    const canAffordTrap = Object.values(TRAPS).some((t) => st.gold >= t.cost);
+    const canAffordTrap =
+      Object.values(TRAPS).some((t) => st.gold >= this.game.getTrapCost(t.id)) ||
+      ((st.castleServices.trapMastery || 0) < CASTLE_SERVICES.trapMastery.maxLevel &&
+        st.gold >= this.game.getUpgradeCost('trapMastery'));
     const anyAbilityReady = Object.values(st.abilityCooldowns).some((cd) => cd <= 0);
 
     const setDot = (key, show) => {

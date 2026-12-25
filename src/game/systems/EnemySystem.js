@@ -86,7 +86,43 @@ export class EnemySystem {
         roughness: 0.72,
         metalness: 0.08,
       }),
+      byRarity: {},
     };
+    // Cache rarity loot materials once to prevent per-drop GPU shader/material allocations on mobile
+    for (const [rid, rar] of Object.entries(RARITY)) {
+      this.lootMat.byRarity[rid] = {
+        gem: new THREE.MeshStandardMaterial({
+          color: rar.hex,
+          emissive: new THREE.Color(rar.hex),
+          emissiveIntensity: 1.9,
+          roughness: 0.12,
+        }),
+        crystal: new THREE.MeshStandardMaterial({
+          color: rar.hex,
+          emissive: new THREE.Color(rar.hex),
+          emissiveIntensity: 1.65,
+          roughness: 0.14,
+          metalness: 0.25,
+        }),
+        ring: new THREE.MeshBasicMaterial({
+          color: rar.hex,
+          transparent: true,
+          opacity: rid === 'legendary' ? 0.72 : 0.48,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          toneMapped: false,
+        }),
+        beam: new THREE.MeshBasicMaterial({
+          color: rar.hex,
+          transparent: true,
+          opacity: rid === 'legendary' ? 0.45 : 0.28,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          toneMapped: false,
+        }),
+      };
+    }
   }
 
   _acquire(type, isElite) {
@@ -127,9 +163,10 @@ export class EnemySystem {
       sz = -21.5 - Math.random() * 3.5;
     }
 
-    const eliteHpMult = isElite ? 2.45 : 1.0;
-    const eliteSpdMult = isElite ? 1.12 : 1.0;
-    const visualScale = isBoss ? 1.15 : isElite ? 1.32 : 0.94 + Math.random() * 0.16;
+    const eliteHpMult = isElite ? 1.85 : 1.0;
+    const eliteSpdMult = isElite ? 1.1 : 1.0;
+    const visualScale = isBoss ? 1.15 : isElite ? 1.3 : 0.94 + Math.random() * 0.16;
+    const effHpScale = isBoss && spec.hpScaleOverride ? spec.hpScaleOverride : hpScale;
 
     e.active = true;
     e.def = def;
@@ -140,13 +177,13 @@ export class EnemySystem {
     e.y = def.flying ? def.flyHeight : 0;
     e.vx = 0;
     e.vz = 0;
-    e.maxHp = Math.round(def.hp * hpScale * eliteHpMult);
+    e.maxHp = Math.round(def.hp * effHpScale * eliteHpMult);
     e.hp = e.maxHp;
     e.speed = def.speed * speedScale * eliteSpdMult;
-    e.damage = Math.round(def.damage * (1 + (hpScale - 1) * 0.25) * (isElite ? 1.35 : 1));
-    e.armor = def.armor + (isElite ? 0.08 : 0);
-    e.gold = Math.round(def.gold * (isElite ? 2.5 : 1));
-    e.xp = Math.round(def.xp * (isElite ? 2.2 : 1));
+    e.damage = Math.round(def.damage * (1 + (effHpScale - 1) * 0.22) * (isElite ? 1.28 : 1));
+    e.armor = Math.min(0.42, def.armor + (isElite ? 0.05 : 0));
+    e.gold = Math.max(2, Math.round(def.gold * 0.48 * (isElite ? 1.55 : 1)));
+    e.xp = Math.max(5, Math.round(def.xp * 1.4 * (isElite ? 1.7 : 1)));
     e.radius = def.radius * visualScale;
     e.flying = !!def.flying;
     e.scale = visualScale;
@@ -265,6 +302,7 @@ export class EnemySystem {
 
     let haloMesh = null;
     const disposableMats = [];
+    const rarMats = lm.byRarity[rarityId] || lm.byRarity.common;
 
     if (kind === 'relic' || kind === 'chest') {
       // Ornate Royal Treasure Chest with cracked lid revealing glowing treasure inside
@@ -281,32 +319,17 @@ export class EnemySystem {
       const clasp = new THREE.Mesh(g.chestClasp, lm.goldBright);
       clasp.position.set(0, 0.34, 0.36);
 
-      const gemMat = new THREE.MeshStandardMaterial({
-        color: rar.hex,
-        emissive: new THREE.Color(rar.hex),
-        emissiveIntensity: 1.9,
-        roughness: 0.12,
-      });
-      disposableMats.push(gemMat);
-      const innerGem = new THREE.Mesh(g.chestGem, gemMat);
+      const innerGem = new THREE.Mesh(g.chestGem, rarMats.gem);
       innerGem.position.set(0, 0.52, 0.04);
       spinGroup.add(base, lid, bandL, bandR, clasp, innerGem);
     } else if (kind === 'crystal') {
       // Multi-faceted Arcane Crystal Cluster inside a rotating golden filigree halo
-      const crysMat = new THREE.MeshStandardMaterial({
-        color: rar.hex,
-        emissive: new THREE.Color(rar.hex),
-        emissiveIntensity: 1.65,
-        roughness: 0.14,
-        metalness: 0.25,
-      });
-      disposableMats.push(crysMat);
-      const mainC = new THREE.Mesh(g.crystalMain, crysMat);
+      const mainC = new THREE.Mesh(g.crystalMain, rarMats.crystal);
       mainC.position.y = 0.45;
-      const sideL = new THREE.Mesh(g.crystalSide, crysMat);
+      const sideL = new THREE.Mesh(g.crystalSide, rarMats.crystal);
       sideL.position.set(-0.28, 0.32, 0.08);
       sideL.rotation.z = 0.42;
-      const sideR = new THREE.Mesh(g.crystalSide, crysMat);
+      const sideR = new THREE.Mesh(g.crystalSide, rarMats.crystal);
       sideR.position.set(0.28, 0.3, -0.06);
       sideR.rotation.z = -0.38;
       haloMesh = new THREE.Mesh(g.filigreeHalo, lm.goldBright);
@@ -327,32 +350,13 @@ export class EnemySystem {
     }
 
     // Ground glow aura ring beneath every loot drop
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: rar.hex,
-      transparent: true,
-      opacity: rarityId === 'legendary' ? 0.72 : 0.48,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      toneMapped: false,
-    });
-    disposableMats.push(ringMat);
-    const groundRing = new THREE.Mesh(g.groundRing, ringMat);
+    const groundRing = new THREE.Mesh(g.groundRing, rarMats.ring);
     groundRing.position.y = 0.06;
     group.add(groundRing);
 
     // Tall vertical rarity light pillar for rare/epic/legendary drops & chests
     if (rarityId !== 'common' || kind === 'relic' || kind === 'chest' || kind === 'crystal') {
-      const beamMat = new THREE.MeshBasicMaterial({
-        color: rar.hex,
-        transparent: true,
-        opacity: rarityId === 'legendary' ? 0.45 : 0.28,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        toneMapped: false,
-      });
-      disposableMats.push(beamMat);
-      const beam = new THREE.Mesh(g.beam, beamMat);
+      const beam = new THREE.Mesh(g.beam, rarMats.beam);
       group.add(beam);
     }
 

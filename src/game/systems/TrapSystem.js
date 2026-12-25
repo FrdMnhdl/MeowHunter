@@ -147,7 +147,17 @@ export class TrapSystem {
     return true;
   }
 
-  update(dt, elapsed, spatialGrid, onDamageEnemy) {
+  getTrapCost(trapId) {
+    const def = TRAPS[trapId];
+    if (!def) return 0;
+    let count = 0;
+    for (let i = 0; i < this.placed.length; i++) {
+      if (this.placed[i].id === trapId) count++;
+    }
+    return Math.round(def.cost * Math.pow(def.costScale || 1.24, count));
+  }
+
+  update(dt, elapsed, spatialGrid, onDamageEnemy, damageMult = 1) {
     for (let i = 0; i < this.placed.length; i++) {
       const trap = this.placed[i];
       if (trap.cooldown > 0) trap.cooldown = Math.max(0, trap.cooldown - dt);
@@ -178,12 +188,13 @@ export class TrapSystem {
           trap.cooldown = trap.def.cooldown;
           trap.animTimer = 0.32;
         }
+        const trapDmg = Math.round(trap.def.damage * damageMult);
         if (trap.id === 'spikes') {
-          onDamageEnemy(e, trap.def.damage, { source: 'trap', color: 0xe6edf5 });
+          onDamageEnemy(e, trapDmg, { source: 'trap', color: 0xe6edf5 });
         } else if (trap.id === 'fireMine') {
-          onDamageEnemy(e, trap.def.damage, { source: 'trap', isFire: true, isExplosive: true, color: 0xff6b2b });
+          onDamageEnemy(e, trapDmg, { source: 'trap', isFire: true, isExplosive: true, color: 0xff6b2b });
         } else if (trap.id === 'frostRune') {
-          onDamageEnemy(e, trap.def.damage, { source: 'trap', isIce: true, slowFactor: 0.45, color: 0x62e8ff });
+          onDamageEnemy(e, trapDmg, { source: 'trap', isIce: true, slowFactor: 0.52, color: 0x62e8ff });
         }
       }
 

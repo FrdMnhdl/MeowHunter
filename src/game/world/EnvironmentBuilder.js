@@ -81,7 +81,7 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
   const sunLight = new THREE.DirectionalLight(envCfg.sunColor, envCfg.sunIntensity);
   sunLight.position.set(22, 34, 18);
   sunLight.target.position.set(0, 0, 2);
-  sunLight.castShadow = true;
+  sunLight.castShadow = quality !== 'low';
   const shadowRes = quality === 'high' ? 2048 : 1024;
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.camera.left = -25;
@@ -987,7 +987,7 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
   envRoot.add(rocks);
 
   // C. Instanced Wind-Swaying Biome Foliage / Grass / Frost Tufts / Volcanic Spikes
-  const grassCount = quality === 'high' ? 480 : 220;
+  const grassCount = quality === 'high' ? 420 : quality === 'medium' ? 200 : 90;
   const grassGeo = new THREE.ConeGeometry(0.11, 0.52, 3);
   grassGeo.translate(0, 0.26, 0);
   const grassMat = new THREE.MeshStandardMaterial({
@@ -1085,6 +1085,9 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
   };
 
   let grassUpdateTimer = 0;
+  let currentQuality = quality;
+  let activeMoteCount = quality === 'low' ? Math.floor(moteCount * 0.35) : quality === 'medium' ? Math.floor(moteCount * 0.65) : moteCount;
+  moteGeo.setDrawRange(0, activeMoteCount);
 
   function update(dt, elapsed) {
     waterUniforms.uTime.value = elapsed;
@@ -1125,43 +1128,51 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
       }
     }
 
-    // Flicker warm castle torches gently without overexposing the wooden bridge
+    // Flicker warm castle torches gently (point lights disabled on low tier for mobile GPU savings)
     for (let i = 0; i < animatedTorches.length; i++) {
       const t = animatedTorches[i];
       const f = Math.sin(elapsed * 9.5 + t.phase) * 0.5 + Math.sin(elapsed * 16.3 + t.phase) * 0.5;
-      t.light.intensity = collapsing ? Math.max(0, 11.5 * (1 - collapseTime * 0.55)) : 11.5 + f * 2.5;
+      if (t.light.visible) {
+        t.light.intensity = collapsing ? Math.max(0, 11.5 * (1 - collapseTime * 0.55)) : 11.5 + f * 2.5;
+      }
       const flameScale = collapsing ? Math.max(0.01, 1 - collapseTime * 0.5) : 1;
       t.flame.scale.set((1 + f * 0.08) * flameScale, (1 + f * 0.14) * flameScale, (1 + f * 0.08) * flameScale);
     }
 
-    // Wind-flutter banners
-    for (let i = 0; i < animatedBanners.length; i++) {
-      const b = animatedBanners[i];
-      const pos = b.mesh.geometry.attributes.position;
-      const base = b.basePositions;
-      for (let v = 0; v < pos.count; v++) {
-        const by = base[v * 3 + 1];
-        const factor = Math.max(0, (1.25 - by) / 2.5);
-        const wave = Math.sin(elapsed * 3.8 + by * 2.4 + b.phase) * 0.22 * factor;
-        pos.setZ(v, base[v * 3 + 2] + wave);
+    // Wind-flutter banners (skip vertex upload on low tier)
+    if (currentQuality !== 'low') {
+      for (let i = 0; i < animatedBanners.length; i++) {
+        const b = animatedBanners[i];
+        const pos = b.mesh.geometry.attributes.position;
+        const base = b.basePositions;
+        for (let v = 0; v < pos.count; v++) {
+          const by = base[v * 3 + 1];
+          const factor = Math.max(0, (1.25 - by) / 2.5);
+          const wave = Math.sin(elapsed * 3.8 + by * 2.4 + b.phase) * 0.22 * factor;
+          pos.setZ(v, base[v * 3 + 2] + wave);
+        }
+        pos.needsUpdate = true;
       }
-      pos.needsUpdate = true;
     }
 
-    // Gentle grass wind sway (throttled to ~20Hz for cheap CPU budget)
-    grassUpdateTimer += dt;
-    if (grassUpdateTimer >= 0.05) {
-      grassUpdateTimer = 0;
-      for (let i = 0; i < grassData.length; i++) {
-        const g = grassData[i];
-        const sway = Math.sin(elapsed * 2.2 + g.phase) * 0.14;
-        dummy.position.set(g.x, 0, g.z);
-        dummy.rotation.set(sway, g.rot, sway * 0.5);
-        dummy.scale.setScalar(g.s);
-        dummy.updateMatrix();
-        grassMesh.setMatrixAt(i, dummy.matrix);
+    // Gentle grass wind sway (20Hz on high, 10Hz on medium, static on low for mobile CPU budget)
+    if (currentQuality !== 'low') {
+      grassUpdateTimer += dt;
+      const swayInterval = currentQuality === 'high' ? 0.05 : 0.1;
+      if (grassUpdateTimer >= swayInterval) {
+        grassUpdateTimer = 0;
+        const activeGrass = grassMesh.count;
+        for (let i = 0; i < activeGrass; i++) {
+          const g = grassData[i];
+          const sway = Math.sin(elapsed * 2.2 + g.phase) * 0.14;
+          dummy.position.set(g.x, 0, g.z);
+          dummy.rotation.set(sway, g.rot, sway * 0.5);
+          dummy.scale.setScalar(g.s);
+          dummy.updateMatrix();
+          grassMesh.setMatrixAt(i, dummy.matrix);
+        }
+        grassMesh.instanceMatrix.needsUpdate = true;
       }
-      grassMesh.instanceMatrix.needsUpdate = true;
     }
 
     // Animate floating magical/crystal castle ornaments
@@ -1171,9 +1182,9 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
       o.mesh.position.y = o.baseY + Math.sin(elapsed * 2.3 + i) * 0.18;
     }
 
-    // Animate biome-specific weather particles (falling snow, rising ash/wisps, drifting fireflies/pollen)
+    // Animate biome-specific weather particles (reduced count on medium/low mobile)
     const mArr = moteGeo.attributes.position.array;
-    for (let i = 0; i < moteCount; i++) {
+    for (let i = 0; i < activeMoteCount; i++) {
       const s = moteSeeds[i];
       if (weatherMode === 'snow') {
         mArr[i * 3 + 1] -= dt * (2.6 + (s % 1.4));
@@ -1204,15 +1215,32 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
   }
 
   function setQuality(q) {
+    currentQuality = q;
+    const enableShadow = q !== 'low';
+    sunLight.castShadow = enableShadow;
     const res = q === 'high' ? 2048 : 1024;
-    if (sunLight.shadow.mapSize.x !== res) {
+    if (enableShadow && sunLight.shadow.mapSize.x !== res) {
       sunLight.shadow.mapSize.set(res, res);
       if (sunLight.shadow.map) {
         sunLight.shadow.map.dispose();
         sunLight.shadow.map = null;
       }
     }
+    // Prune small castle detail shadow casters on medium/low to cut mobile shadow-pass draw calls
+    castleGroup.traverse((obj) => {
+      if (obj.isMesh && obj.geometry && obj.geometry.boundingSphere === null) obj.geometry.computeBoundingSphere();
+      if (obj.isMesh && obj.geometry?.boundingSphere && obj.geometry.boundingSphere.radius < 1.1) {
+        obj.castShadow = q === 'high';
+      }
+    });
+    for (let i = 0; i < animatedTorches.length; i++) {
+      animatedTorches[i].light.visible = q !== 'low';
+    }
+    grassMesh.count = q === 'low' ? Math.min(grassData.length, 90) : q === 'medium' ? Math.min(grassData.length, 200) : grassData.length;
+    activeMoteCount = q === 'low' ? Math.floor(moteCount * 0.35) : q === 'medium' ? Math.floor(moteCount * 0.65) : moteCount;
+    moteGeo.setDrawRange(0, activeMoteCount);
   }
+  setQuality(quality);
 
   function dispose() {
     scene.remove(envRoot);

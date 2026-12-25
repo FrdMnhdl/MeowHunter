@@ -15,8 +15,14 @@ export class CombatSystem {
     this.projectiles = [];
     this._queryBuf = [];
     this._shotCounter = 0;
+    this._chainIcd = 0;
+    this.quality = 'high';
 
     this._initProjectilePool();
+  }
+
+  setQuality(q) {
+    this.quality = q;
   }
 
   _initProjectilePool() {
@@ -349,8 +355,8 @@ export class CombatSystem {
         cx = pick.x;
         cz = pick.z;
       }
-      const baseDmg = Math.round(28 * game.state.globalDamageMult * (1 + game.state.catLevels.archer * 0.22));
-      for (let i = 0; i < 28; i++) {
+      const baseDmg = Math.round(22 * game.state.globalDamageMult * (1 + game.state.catLevels.archer * 0.16));
+      for (let i = 0; i < 22; i++) {
         const ox = cx + (Math.random() - 0.5) * 10;
         const oz = cz + (Math.random() - 0.5) * 10;
         this.spawnProjectile({
@@ -366,7 +372,7 @@ export class CombatSystem {
           isIce: game.state.skills.iceArrows > 0,
           isLightning: game.state.skills.lightningArrows > 0,
           isExplosive: true,
-          splashRadius: 2.2,
+          splashRadius: 1.9,
           life: 1.3,
         });
       }
@@ -376,7 +382,7 @@ export class CombatSystem {
       let target = game.enemySystem.activeBoss || enemies[0];
       const tx = target ? target.x : 0;
       const tz = target ? target.z : -4;
-      const dmg = Math.round(180 * game.state.globalDamageMult * (1 + game.state.wave * 0.18));
+      const dmg = Math.round(145 * game.state.globalDamageMult * (1 + game.state.wave * 0.14));
       this.spawnProjectile({
         kind: 'meteor',
         x: tx - 4,
@@ -388,13 +394,13 @@ export class CombatSystem {
         damage: dmg,
         isFire: true,
         isExplosive: true,
-        splashRadius: 6.2,
+        splashRadius: 5.2,
         life: 1.2,
       });
       this.audio.play('boss');
     } else if (abilityId === 'lionRoar') {
-      game.state.roarBuffTimer = 8.0;
-      game.healCastle(120);
+      game.state.roarBuffTimer = 7.0;
+      game.healCastle(110);
       this.vfx.spawnRing(0, 0.25, 11.5, 0xffcf4a, 14, 0.65, 1.8);
       this.vfx.burst(0, 2.5, 12.0, 0xffe478, 22, 8.5, 1.2, 1.7);
       this.audio.play('levelup');
@@ -405,11 +411,11 @@ export class CombatSystem {
     const visited = new Set([originEnemy]);
     let cur = originEnemy;
     for (let j = 0; j < maxJumps; j++) {
-      const next = this.spatialGrid.findNearest(cur.x, cur.z, 7.5, (e) => !visited.has(e));
+      const next = this.spatialGrid.findNearest(cur.x, cur.z, 6.8, (e) => !visited.has(e));
       if (!next) break;
       visited.add(next);
       this.vfx.spawnLightning(cur.x, cur.y + 0.9, cur.z, next.x, next.y + 0.9, next.z, 0x70ecff);
-      onDamageEnemy(next, Math.round(baseDamage * 0.72), {
+      onDamageEnemy(next, Math.max(1, Math.round(baseDamage * 0.46)), {
         isMagic: true,
         isLightning: true,
         color: 0x70ecff,
@@ -424,33 +430,38 @@ export class CombatSystem {
     const sk = st.skills;
     const syn = game.activeSynergies;
     const hasRelic = (eff) => st.relics.some((r) => r.effect === eff);
+    if (this._chainIcd > 0) this._chainIcd = Math.max(0, this._chainIcd - dt);
 
-    // Meaningful 6-level skill scaling applied directly to CombatSystem
-    const atkSpdTable = [0, 0.15, 0.30, 0.45, 0.62, 0.80, 1.0];
-    const critChanceTable = [0, 0.09, 0.17, 0.25, 0.33, 0.41, 0.50];
-    const critMultTable = [0, 0.22, 0.42, 0.65, 0.90, 1.15, 1.45];
-    const auraDmgTable = [0, 0.10, 0.20, 0.30, 0.40, 0.52, 0.68];
+    // Balanced 6-level skill scaling with hard caps to prevent runaway OP stacking
+    const atkSpdTable = [0, 0.10, 0.19, 0.28, 0.36, 0.44, 0.52];
+    const critChanceTable = [0, 0.06, 0.12, 0.18, 0.24, 0.30, 0.36];
+    const critMultTable = [0, 0.15, 0.28, 0.42, 0.55, 0.68, 0.82];
+    const auraDmgTable = [0, 0.06, 0.12, 0.18, 0.24, 0.30, 0.36];
 
-    const speedMult =
+    const speedMult = Math.min(
+      2.35,
       st.globalSpeedMult *
-      (1 + (atkSpdTable[sk.attackSpeed] || 0)) *
-      (st.roarBuffTimer > 0 ? 1.65 : 1.0);
-    const critChance = Math.min(
-      0.85,
-      0.08 +
-        (critChanceTable[sk.critMastery] || 0) +
-        (sk.lightningArrows >= 3 ? 0.1 : 0) +
-        (hasRelic('windQuiver') ? 0.1 : 0)
+        (1 + (atkSpdTable[sk.attackSpeed] || 0)) *
+        (st.roarBuffTimer > 0 ? 1.4 : 1.0)
     );
-    const critMult = 1.75 + (critMultTable[sk.critMastery] || 0);
-    const auraDmgMult = 1 + (auraDmgTable[sk.fortressAura] || 0);
-    const projSpeedBonus =
-      (syn.has('pierce_speed') ? 1.4 : 1.0) *
-      (sk.attackSpeed >= 3 ? 1.15 : 1.0) *
-      (sk.multishot >= 4 ? 1.15 : 1.0) *
-      (sk.piercing >= 2 ? 1.15 : 1.0) *
-      (sk.homing >= 2 ? 1.12 : 1.0) *
-      (hasRelic('windQuiver') ? 1.25 : 1.0);
+    const critChance = Math.min(
+      0.55,
+      0.06 +
+        (critChanceTable[sk.critMastery] || 0) +
+        (sk.lightningArrows >= 3 ? 0.06 : 0) +
+        (hasRelic('windQuiver') ? 0.08 : 0)
+    );
+    const critMult = 1.55 + (critMultTable[sk.critMastery] || 0);
+    const auraDmgBonus = auraDmgTable[sk.fortressAura] || 0;
+    const projSpeedBonus = Math.min(
+      1.75,
+      (syn.has('pierce_speed') ? 1.3 : 1.0) *
+        (sk.attackSpeed >= 3 ? 1.12 : 1.0) *
+        (sk.multishot >= 2 ? 1.1 : 1.0) *
+        (sk.piercing >= 2 ? 1.12 : 1.0) *
+        (sk.homing >= 2 ? 1.1 : 1.0) *
+        (hasRelic('windQuiver') ? 1.2 : 1.0)
+    );
 
     // 1. Update all Cat Defenders (idle, Knight Cat walking/chasing AI, target acquisition, firing, animations)
     for (let i = 0; i < this.cats.length; i++) {
@@ -719,14 +730,14 @@ export class CombatSystem {
           const strikeDist = Math.hypot(target.x - cat.x, target.z - cat.z);
           if (strikeDist <= 2.75 + target.radius * 0.65) {
             cat.attackAnim = 1.0;
-            const lvDmgScale = 1 + (lv - 1) * 0.32;
-            const baseDmg = cat.def.baseDamage * lvDmgScale * st.globalDamageMult * auraDmgMult;
+            const lvDmgScale = 1 + (lv - 1) * 0.24;
+            const baseDmg = cat.def.baseDamage * lvDmgScale * st.globalDamageMult * (1 + auraDmgBonus);
             const isCrit = Math.random() < critChance;
             const finalDmg = Math.round(baseDmg * (isCrit ? critMult : 1));
-            cat.cooldown = Math.max(0.24, cat.def.baseCooldown * Math.pow(0.93, lv - 1));
+            cat.cooldown = Math.max(cat.def.minCooldown || 0.42, cat.def.baseCooldown * Math.pow(0.95, lv - 1));
 
-            const anvilMult = hasRelic('heavyAnvil') ? 1.3 : 1;
-            const cleaveRadius = 3.4 + (lv - 1) * 0.24;
+            const anvilMult = hasRelic('heavyAnvil') ? 1.22 : 1;
+            const cleaveRadius = 2.95 + (lv - 1) * 0.18;
             this.spatialGrid.queryRadius(target.x, target.z, cleaveRadius, this._queryBuf);
             for (let k = 0; k < this._queryBuf.length; k++) {
               const e = this._queryBuf[k];
@@ -764,37 +775,42 @@ export class CombatSystem {
       cat.model.root.rotation.y = cat.aimYaw;
       cat.attackAnim = 1.0;
 
-      const lvDmgScale = 1 + (lv - 1) * 0.32;
-      const baseDmg = cat.def.baseDamage * lvDmgScale * st.globalDamageMult * auraDmgMult;
+      const lvDmgScale = 1 + (lv - 1) * 0.24;
+      const baseDmg = cat.def.baseDamage * lvDmgScale * st.globalDamageMult * (1 + auraDmgBonus);
       const isCrit = Math.random() < critChance;
       const finalDmg = Math.round(baseDmg * (isCrit ? critMult : 1));
-      cat.cooldown = Math.max(0.16, cat.def.baseCooldown * Math.pow(0.93, lv - 1));
+      cat.cooldown = Math.max(cat.def.minCooldown || 0.28, cat.def.baseCooldown * Math.pow(0.95, lv - 1));
 
       if (cat.classId === 'archer') {
         this._shotCounter++;
-        // ARCHER EVOLUTION (preserved!) + 6-level Multishot Skill
-        let arrowCount = lv >= 5 ? 5 : lv === 4 ? 4 : lv === 3 ? 3 : 1;
-        arrowCount += sk.multishot;
-        const spreadStep = sk.multishot >= 3 ? 0.15 : arrowCount > 3 ? 0.12 : 0.16;
+        // Balanced Archer Evolution + Multishot (capped at 7 arrows, normalized per-arrow damage)
+        const baseEvoArrows = lv >= 5 ? 4 : lv >= 3 ? 3 : 1;
+        const multiExtra = [0, 1, 1, 2, 2, 3, 3][sk.multishot] || 0;
+        const arrowCount = Math.min(7, baseEvoArrows + multiExtra);
+        const spreadNorm = 1 / (1 + (arrowCount - 1) * 0.26);
+        const spreadStep = sk.multishot >= 3 ? 0.15 : arrowCount > 3 ? 0.13 : 0.16;
         const baseAngle = Math.atan2(dx, dz);
-        const spd = 27 * projSpeedBonus;
-        const pierceCount = sk.piercing + (syn.has('pierce_speed') ? 2 : 0);
+        const spd = 26 * projSpeedBonus;
+        const pierceTable = [0, 1, 2, 2, 3, 4, 4];
+        const pierceCount = (pierceTable[sk.piercing] || 0) + (syn.has('pierce_speed') ? 1 : 0);
+        const ricochetTable = [0, 1, 2, 2, 3, 3, 4];
+        const ricochetCount = ricochetTable[sk.ricochet] || 0;
 
-        const fireDmgMult = sk.fireArrows >= 6 ? 1.65 : sk.fireArrows > 0 ? 1 + sk.fireArrows * 0.13 : 1;
-        const multiDmgMult = sk.multishot >= 6 ? 1.15 : 1;
-        const homingDmgMult = sk.homing >= 6 ? 1.42 : sk.homing >= 5 ? 1.28 : sk.homing >= 3 ? 1.16 : 1;
-        const pierceDmgMult = sk.piercing >= 4 ? 1.12 : 1;
-        const arrowDmg = Math.round(finalDmg * fireDmgMult * multiDmgMult * homingDmgMult * pierceDmgMult);
+        // Additive skill damage bonuses prevent multiplicative explosion
+        const fireAdd = [0, 0.08, 0.14, 0.18, 0.24, 0.30, 0.38][sk.fireArrows] || 0;
+        const multiAdd = sk.multishot >= 6 ? 0.12 : sk.multishot >= 4 ? 0.08 : 0;
+        const homingAdd = sk.homing >= 6 ? 0.22 : sk.homing >= 5 ? 0.16 : sk.homing >= 3 ? 0.10 : 0;
+        const pierceAdd = sk.piercing >= 4 ? 0.08 : 0;
+        const arrowDmg = Math.max(1, Math.round(finalDmg * (1 + fireAdd + multiAdd + homingAdd + pierceAdd) * spreadNorm));
 
-        // Fire Lv.3+ unlocks explosive embers even without Explosive skill; Synergy boosts radius further!
         const hasBlast =
           sk.explosiveArrows > 0 ||
           sk.fireArrows >= 3 ||
           (syn.has('fire_multishot') && sk.fireArrows > 0);
-        const expRadii = [0, 2.5, 3.1, 3.6, 4.0, 4.6, 5.4];
+        const expRadii = [0, 1.9, 2.2, 2.45, 2.7, 3.1, 3.4];
         let splashR = expRadii[sk.explosiveArrows] || 0;
-        if (sk.fireArrows >= 3) splashR = Math.max(splashR, 2.2 + (sk.fireArrows - 2) * 0.55);
-        if (syn.has('fire_multishot')) splashR = Math.max(splashR, 2.6 + sk.fireArrows * 0.35);
+        if (sk.fireArrows >= 3) splashR = Math.max(splashR, 1.65 + (sk.fireArrows - 2) * 0.3);
+        if (syn.has('fire_multishot')) splashR = Math.max(splashR, 2.0 + sk.fireArrows * 0.22);
 
         for (let a = 0; a < arrowCount; a++) {
           const offset = (a - (arrowCount - 1) / 2) * spreadStep;
@@ -810,8 +826,8 @@ export class CombatSystem {
             damage: arrowDmg,
             isCrit,
             pierceLeft: pierceCount,
-            ricochetLeft: sk.ricochet,
-            homing: sk.homing > 0 ? 4.8 + sk.homing * 2.4 : 0,
+            ricochetLeft: ricochetCount,
+            homing: sk.homing > 0 ? 4.4 + sk.homing * 2.0 : 0,
             isFire: sk.fireArrows > 0,
             isLightning: sk.lightningArrows > 0,
             isIce: sk.iceArrows > 0,
@@ -826,9 +842,11 @@ export class CombatSystem {
         }
         this.audio.play('arrow');
       } else if (cat.classId === 'mage') {
-        const boltCount = (lv >= 4 ? 3 : lv >= 2 ? 2 : 1) + (sk.multishot >= 3 ? 1 : 0);
+        const boltCount = Math.min(3, (lv >= 4 ? 3 : lv >= 2 ? 2 : 1) + (sk.multishot >= 4 ? 1 : 0));
+        const boltNorm = 1 / (1 + (boltCount - 1) * 0.32);
         const baseAngle = Math.atan2(dx, dz);
         const spd = 20 * projSpeedBonus;
+        const mageDmg = Math.max(1, Math.round(finalDmg * boltNorm));
         for (let b = 0; b < boltCount; b++) {
           const ang = baseAngle + (b - (boltCount - 1) / 2) * 0.28;
           this.spawnProjectile({
@@ -839,25 +857,25 @@ export class CombatSystem {
             vx: Math.sin(ang) * spd,
             vy: 0,
             vz: Math.cos(ang) * spd,
-            damage: finalDmg,
+            damage: mageDmg,
             isCrit,
             isMagic: true,
-            homing: 8.5 + sk.homing * 1.5,
+            homing: 8.5 + sk.homing * 1.4,
             isFire: sk.fireArrows > 0,
-            isLightning: sk.lightningArrows > 0 || true,
+            isLightning: sk.lightningArrows > 0,
             isIce: sk.iceArrows > 0,
             isExplosive: sk.explosiveArrows > 0 || sk.fireArrows >= 3,
-            splashRadius: sk.explosiveArrows > 0 ? 2.6 + sk.explosiveArrows * 0.45 : 1.7,
+            splashRadius: sk.explosiveArrows > 0 ? 2.1 + sk.explosiveArrows * 0.25 : 1.5,
             target,
           });
         }
-        this.vfx.burst(cat.x, cat.y + 1.3, cat.z - 0.3, 0x62f2ff, 6, 3.6, 0.75, 1.7, 2);
+        this.vfx.burst(cat.x, cat.y + 1.3, cat.z - 0.3, 0x62f2ff, 5, 3.4, 0.72, 1.6, 2);
         this.audio.play('magic');
       } else if (cat.classId === 'cannon') {
-        const anvilDmg = hasRelic('heavyAnvil') ? 1.3 : 1;
-        const anvilRad = hasRelic('heavyAnvil') ? 1.2 : 1;
+        const anvilDmg = hasRelic('heavyAnvil') ? 1.22 : 1;
+        const anvilRad = hasRelic('heavyAnvil') ? 1.15 : 1;
         const dist = Math.hypot(dx, dz) || 1;
-        const flightTime = Math.max(0.35, dist / 21);
+        const flightTime = Math.max(0.38, dist / 20);
         this.spawnProjectile({
           kind: 'cannonball',
           x: cat.x,
@@ -871,10 +889,10 @@ export class CombatSystem {
           isExplosive: true,
           isFire: sk.fireArrows > 0,
           isIce: sk.iceArrows > 0,
-          splashRadius: (3.8 + lv * 0.3 + sk.explosiveArrows * 0.35) * anvilRad,
+          splashRadius: (3.4 + lv * 0.22 + sk.explosiveArrows * 0.22) * anvilRad,
           life: flightTime + 0.25,
         });
-        this.vfx.burst(cat.x, cat.y + 0.95, cat.z - 1.1, 0xffa642, 10, 6.5, 1.0, 1.7, 5);
+        this.vfx.burst(cat.x, cat.y + 0.95, cat.z - 1.1, 0xffa642, 8, 6.0, 0.95, 1.6, 5);
         this.audio.play('cannon');
       }
     }
@@ -936,8 +954,9 @@ export class CombatSystem {
         p.group.rotation.x += dt * 5;
       }
 
-      // Subtle elemental & enemy ranged trail particles
-      if ((p.kind === 'mageOrb' || p.fromEnemy || p.isFire || p.isLightning || p.isIce || p.kind === 'meteor') && Math.random() < dt * (p.fromEnemy ? 14 : 22)) {
+      // Subtle elemental & enemy ranged trail particles (scaled down on medium/low mobile)
+      const trailRate = this.quality === 'low' ? 4 : this.quality === 'medium' ? 10 : (p.fromEnemy ? 14 : 20);
+      if ((p.kind === 'mageOrb' || p.fromEnemy || p.isFire || p.isLightning || p.isIce || p.kind === 'meteor') && Math.random() < dt * trailRate) {
         const trailCol =
           p.fromEnemy
             ? (p.kind === 'enemySpore' ? 0x82ff47 : p.kind === 'enemyEmber' ? 0xff7b29 : p.kind === 'enemyStone' ? 0xd9c8a9 : 0xc47dff)
@@ -1009,29 +1028,33 @@ export class CombatSystem {
         this._detonateSplash(p, game, onDamageEnemy, hitEnemy);
       }
 
-      // SYNERGY + 6-level Lightning skill chain triggers!
+      // SYNERGY + 6-level Lightning skill chain triggers (guarded by short ICD to stop multishot storm lag/OP)
       const lLv = sk.lightningArrows;
-      const chainChance = lLv > 0 ? [0, 0.25, 0.38, 0.48, 0.56, 0.68, 0.85][lLv] : 0;
+      const chainChance = lLv > 0 ? [0, 0.20, 0.28, 0.36, 0.44, 0.52, 0.60][lLv] : 0;
       const chainJumps = syn.has('lightning_crit')
-        ? Math.min(6, 3 + Math.ceil(lLv / 2))
-        : Math.min(6, lLv + 1);
-      const chainTrigger = (p.isCrit && syn.has('lightning_crit')) || (p.isLightning && lLv > 0 && Math.random() < chainChance);
+        ? Math.min(5, 2 + Math.ceil(lLv / 2))
+        : Math.min(4, 1 + Math.ceil(lLv / 2));
+      const chainTrigger =
+        this._chainIcd <= 0 &&
+        ((p.isCrit && syn.has('lightning_crit')) || (p.isLightning && lLv > 0 && Math.random() < chainChance));
       if (chainTrigger) {
-        const boltMult = lLv >= 6 ? 1.5 : lLv >= 4 ? 1.25 : 1.0;
+        this._chainIcd = 0.1;
+        const boltMult = lLv >= 6 ? 1.3 : lLv >= 4 ? 1.15 : 1.0;
         this._triggerChainLightning(hitEnemy, Math.round(p.damage * boltMult), chainJumps, game, onDamageEnemy);
       }
 
       // Ice Lv.4+ splash frost burst on hit
       if (p.isIce && sk.iceArrows >= 4 && !p.isExplosive) {
-        this.vfx.spawnRing(hitEnemy.x, 0.14, hitEnemy.z, 0x7ef2ff, 2.5, 0.26, 1.4);
+        this.vfx.spawnRing(hitEnemy.x, 0.14, hitEnemy.z, 0x7ef2ff, 2.2, 0.26, 1.4);
       }
 
       // Piercing vs Ricochet vs Despawn
       if (p.pierceLeft > 0) {
         p.pierceLeft--;
+        p.damage = Math.max(1, Math.round(p.damage * 0.88));
       } else if (p.ricochetLeft > 0) {
         p.ricochetLeft--;
-        const bounceRange = sk.ricochet >= 4 ? 12.0 : 9.5;
+        const bounceRange = sk.ricochet >= 4 ? 11.0 : 9.0;
         const bounceTarget = this.spatialGrid.findNearest(p.x, p.z, bounceRange, (e) => !p.hitSet.has(e));
         if (bounceTarget) {
           const bx = bounceTarget.x - p.x;
@@ -1042,8 +1065,8 @@ export class CombatSystem {
           p.vy = (by / blen) * p.speed;
           p.vz = (bz / blen) * p.speed;
           p.target = bounceTarget;
-          const ricBonus = (sk.ricochet >= 6 ? 1.35 : sk.ricochet >= 5 ? 1.22 : sk.ricochet >= 3 ? 1.12 : 1.0) * (syn.has('ricochet_homing') ? 1.3 : 1.0);
-          p.damage = Math.round(p.damage * ricBonus);
+          const ricMult = (sk.ricochet >= 5 ? 0.96 : sk.ricochet >= 3 ? 0.9 : 0.82) * (syn.has('ricochet_homing') ? 1.18 : 1.0);
+          p.damage = Math.max(1, Math.round(p.damage * ricMult));
           if (syn.has('ricochet_homing')) {
             p.homing = Math.max(p.homing, 9.5);
           }
@@ -1074,10 +1097,11 @@ export class CombatSystem {
 
     this.spatialGrid.queryRadius(p.x, p.z, r, this._queryBuf);
     const sk = game.state.skills;
-    const blastMult = isMeteor ? 1.0 : 0.7 + sk.explosiveArrows * 0.1;
-    const splashDmg = Math.round(p.damage * blastMult);
+    const isCannon = p.kind === 'cannonball';
+    const blastMult = isMeteor ? 0.95 : isCannon ? 0.76 + sk.explosiveArrows * 0.04 : 0.36 + sk.explosiveArrows * 0.04;
+    const splashDmg = Math.max(1, Math.round(p.damage * blastMult));
     if (sk.explosiveArrows >= 5 && !isMeteor) {
-      this.vfx.spawnRing(p.x, 0.18, p.z, 0xffe478, r * 1.45, 0.42, 1.85);
+      this.vfx.spawnRing(p.x, 0.18, p.z, 0xffe478, r * 1.3, 0.4, 1.75);
     }
     for (let j = 0; j < this._queryBuf.length; j++) {
       const e = this._queryBuf[j];
@@ -1090,7 +1114,7 @@ export class CombatSystem {
       });
       // Explosive Lv.3+ pushes light ground monsters back away from castle!
       if (sk.explosiveArrows >= 3 && !e.isBoss && !e.flying) {
-        e.z -= 0.65;
+        e.z -= 0.45;
       }
     }
   }

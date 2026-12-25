@@ -110,27 +110,28 @@ assert.equal(getLevelConfig(21).cumulativeRoster.length, 1, 'Level 21 must reset
 assert.equal(getLevelConfig(31).cumulativeRoster.length, 1, 'Level 31 must reset roster to 1 Moonlit Kingdom enemy');
 assert.equal(getLevelConfig(41).cumulativeRoster.length, 1, 'Level 41 must reset roster to 1 Shadow Kingdom enemy');
 
-// 3. Wave Plan Verification across Normal, Middle Boss (Lv 5, 15), and Major Boss (Lv 10, 20)
-assert.equal(WAVES_PER_LEVEL, 30, 'Level must have exactly 30 waves');
-const lv1W30 = generateWavePlan(30, 1);
-assert.equal(lv1W30.isBossWave, false, 'Level 1 Wave 30 must not spawn a boss');
-assert.equal(lv1W30.queue.every((q) => ENEMY_TYPES[q.type].seasonId === 1), true);
+// 3. 10-Wave Plan Verification across Normal (Lv 1), Middle Boss (Lv 5), Major Boss (Lv 10), and Season Reset (Lv 11)
+assert.equal(WAVES_PER_LEVEL, 10, 'Level must have exactly 10 waves');
+const lv1W10 = generateWavePlan(10, 1);
+assert.equal(lv1W10.isBossWave, false, 'Level 1 Wave 10 must not spawn a boss');
+assert.equal(lv1W10.isEliteMilestone, true, 'Level 1 Wave 10 must be a challenging Final Elite wave');
+assert.equal(lv1W10.queue.every((q) => ENEMY_TYPES[q.type].seasonId === 1), true);
 
-const lv5W30 = generateWavePlan(30, 5);
-assert.equal(lv5W30.isBossWave, true, 'Level 5 Wave 30 must spawn Middle Boss');
-assert.equal(lv5W30.bossCategory, 'middle');
-assert.equal(lv5W30.bossType, 'boss_ancient_treant');
+const lv5W10 = generateWavePlan(10, 5);
+assert.equal(lv5W10.isBossWave, true, 'Level 5 Wave 10 must spawn Middle Boss');
+assert.equal(lv5W10.bossCategory, 'middle');
+assert.equal(lv5W10.bossType, 'boss_ancient_treant');
 
-const lv10W30 = generateWavePlan(30, 10);
-assert.equal(lv10W30.isBossWave, true, 'Level 10 Wave 30 must spawn Major Boss');
-assert.equal(lv10W30.bossCategory, 'major');
-assert.equal(lv10W30.bossType, 'boss_verdant_dragon');
+const lv10W10 = generateWavePlan(10, 10);
+assert.equal(lv10W10.isBossWave, true, 'Level 10 Wave 10 must spawn Major Boss');
+assert.equal(lv10W10.bossCategory, 'major');
+assert.equal(lv10W10.bossType, 'boss_verdant_dragon');
 
 const lv11W1 = generateWavePlan(1, 11);
 assert.equal(lv11W1.queue.every((q) => q.type === 'snow_goblin'), true, 'Level 11 Wave 1 must ONLY spawn snow_goblin');
 
-// 4. Strict 6-Unique-Skill Card Choice System & 30-pick budget
-assert.equal(MAX_SKILL_SLOTS * MAX_SKILL_LEVEL - MAX_SKILL_PICKS_PER_LEVEL, 6, '30 picks across 6x6 skills must leave 6 empty stars');
+// 4. Strict 6-Unique-Skill Card Choice System & 10-wave pick budget
+assert.equal(MAX_SKILL_PICKS_PER_LEVEL, 12, '10-wave level must budget 12 skill picks across 6 slots');
 const sixIds = ['fireArrows', 'multishot', 'lightningArrows', 'critMastery', 'piercing', 'homing'];
 const sixSet = new Set(sixIds);
 const fullState = {
@@ -214,6 +215,96 @@ const authCached = new CloudAuthService(accLS);
 assert.equal(authCached.isLoggedIn(), true, 'Cached session must survive reload immediately without re-login');
 assert.equal(authCached.getSession().username, 'KsatriaOren');
 
+// 6c. 3-tier adaptive graphics quality persistence ('auto' | 'high' | 'medium' | 'low')
+assert.equal(sanitizeSaveData({ quality: 'low' }).quality, 'low');
+assert.equal(sanitizeSaveData({ quality: 'medium' }).quality, 'medium');
+assert.equal(sanitizeSaveData({ quality: 'invalid' }).quality, 'auto');
+
+// 6d. 6-Build Combat & Economy Balance Simulation across 10 Waves (Archer, Mage, Cannon, Knight, Mixed, Synergy)
+function simulateBuild(name, stageLevel, roster, skills, avgEnemyArmor = 0.16) {
+  const atkSpdTable = [0, 0.10, 0.19, 0.28, 0.36, 0.44, 0.52];
+  const critChanceTable = [0, 0.06, 0.12, 0.18, 0.24, 0.30, 0.36];
+  const critMultTable = [0, 0.15, 0.28, 0.42, 0.55, 0.68, 0.82];
+  const auraTable = [0, 0.06, 0.12, 0.18, 0.24, 0.30, 0.36];
+
+  const speedMult = Math.min(2.35, 1 + (atkSpdTable[skills.attackSpeed || 0] || 0));
+  const critChance = Math.min(0.55, 0.06 + (critChanceTable[skills.critMastery || 0] || 0) + ((skills.lightningArrows || 0) >= 3 ? 0.06 : 0));
+  const critMult = 1.55 + (critMultTable[skills.critMastery || 0] || 0);
+  const avgCritFactor = 1 + critChance * (critMult - 1);
+  const auraBonus = auraTable[skills.fortressAura || 0] || 0;
+
+  let teamDps = 0;
+  for (const [cid, info] of Object.entries(roster)) {
+    const def = CAT_CLASSES[cid];
+    if (!def || info.count <= 0) continue;
+    const lv = info.level;
+    const cd = Math.max(def.minCooldown, def.baseCooldown * Math.pow(0.95, lv - 1)) / speedMult;
+    const rawDmg = def.baseDamage * (1 + (lv - 1) * 0.24) * (1 + auraBonus) * avgCritFactor;
+    let effHit = rawDmg;
+    if (cid === 'archer') {
+      const arrows = Math.min(7, (lv >= 5 ? 4 : lv >= 3 ? 3 : 1) + ([0, 1, 1, 2, 2, 3, 3][skills.multishot || 0] || 0));
+      const spreadNorm = 1 / (1 + (arrows - 1) * 0.26);
+      const addBonus = 1 + ([0, 0.08, 0.14, 0.18, 0.24, 0.30, 0.38][skills.fireArrows || 0] || 0);
+      // Assume ~72% of spread arrows connect on waves (more on wide packs, less on single target)
+      effHit = rawDmg * addBonus * spreadNorm * (1 + (arrows - 1) * 0.72) * (1 - avgEnemyArmor * ((skills.piercing || 0) >= 3 ? 0.65 : 1));
+    } else if (cid === 'mage') {
+      const bolts = Math.min(3, (lv >= 4 ? 3 : lv >= 2 ? 2 : 1) + ((skills.multishot || 0) >= 4 ? 1 : 0));
+      const norm = 1 / (1 + (bolts - 1) * 0.32);
+      effHit = rawDmg * norm * bolts * (1 - avgEnemyArmor * 0.2) * (1 + ((skills.iceArrows || 0) > 0 || (skills.fireArrows || 0) > 0 ? 0.18 : 0));
+    } else if (cid === 'cannon') {
+      // Splash hits ~2.4 targets average on waves
+      effHit = rawDmg * (1 + 1.4 * 0.76) * (1 - avgEnemyArmor);
+    } else if (cid === 'knight') {
+      // Cleave hits ~2.1 ground targets average
+      effHit = rawDmg * 2.1 * (1 - avgEnemyArmor);
+    }
+    teamDps += (effHit / cd) * info.count;
+  }
+
+  let totalGold = 120 + getLevelConfig(stageLevel).goldBonus;
+  let totalEnemyHp = 0;
+  let totalWaveSec = 0;
+  let castleHp = 1000;
+  for (let w = 1; w <= WAVES_PER_LEVEL; w++) {
+    const plan = generateWavePlan(w, stageLevel);
+    let waveHp = 0;
+    let waveSpawnSec = 0;
+    for (const q of plan.queue) {
+      const def = ENEMY_TYPES[q.type];
+      const sc = q.isBoss && q.hpScaleOverride ? q.hpScaleOverride : plan.hpScale;
+      const eHp = def.hp * sc * (q.isElite ? 1.85 : 1);
+      waveHp += eHp;
+      waveSpawnSec += q.delay;
+      totalGold += Math.max(2, Math.round(def.gold * 0.48 * (q.isElite ? 1.55 : 1)));
+    }
+    if (w < WAVES_PER_LEVEL) totalGold += 14 + w * 4;
+    totalEnemyHp += waveHp;
+    const rampDps = teamDps * (0.45 + 0.55 * (w / WAVES_PER_LEVEL));
+    const clearSec = Math.max(waveSpawnSec + 4, waveHp / Math.max(20, rampDps));
+    totalWaveSec += clearSec;
+    // Estimate pressure: if wave HP overwhelms ramped DPS, castle takes damage
+    const pressureRatio = waveHp / Math.max(1, rampDps * (waveSpawnSec + 10));
+    if (pressureRatio > 0.75) {
+      castleHp -= Math.round((pressureRatio - 0.75) * 260);
+    }
+  }
+  return { name, stageLevel, teamDps: Math.round(teamDps), totalGold, totalEnemyHp: Math.round(totalEnemyHp), avgWaveSec: +(totalWaveSec / 10).toFixed(1), levelMin: +(totalWaveSec / 60).toFixed(2), castleHp: Math.max(0, castleHp) };
+}
+
+const buildReports = [
+  simulateBuild('Archer', 5, { archer: { count: 4, level: 3 }, knight: { count: 1, level: 1 } }, { multishot: 2, critMastery: 2, attackSpeed: 2 }),
+  simulateBuild('Mage', 5, { archer: { count: 2, level: 1 }, knight: { count: 1, level: 1 }, mage: { count: 2, level: 3 } }, { fireArrows: 2, iceArrows: 2, lightningArrows: 2 }),
+  simulateBuild('Cannon', 5, { archer: { count: 2, level: 1 }, knight: { count: 1, level: 1 }, cannon: { count: 2, level: 3 } }, { explosiveArrows: 3, attackSpeed: 2 }),
+  simulateBuild('Knight', 5, { archer: { count: 2, level: 1 }, knight: { count: 3, level: 3 } }, { fortressAura: 3, critMastery: 2, attackSpeed: 2 }),
+  simulateBuild('Mixed', 10, { archer: { count: 3, level: 3 }, knight: { count: 2, level: 2 }, mage: { count: 1, level: 3 }, cannon: { count: 1, level: 2 } }, { fireArrows: 2, iceArrows: 2, attackSpeed: 2, critMastery: 2 }),
+  simulateBuild('Synergy', 10, { archer: { count: 3, level: 4 }, knight: { count: 1, level: 2 }, mage: { count: 1, level: 3 } }, { fireArrows: 3, multishot: 3, lightningArrows: 2, critMastery: 2 }),
+];
+for (const r of buildReports) {
+  assert.ok(r.totalGold >= 900 && r.totalGold <= 3200, `Economy out of range for ${r.name}: ${r.totalGold}g`);
+  assert.ok(r.levelMin >= 1.8 && r.levelMin <= 6.5, `10-wave pacing out of range for ${r.name}: ${r.levelMin}m`);
+  assert.ok(r.teamDps >= 90 && r.teamDps <= 650, `DPS out of balanced band for ${r.name}: ${r.teamDps}`);
+}
+
 // 7. Verify handcrafted SVG artwork for all items/seasons (zero AI-generated images!) & zero em dashes
 const allArtKeys = [
   ...Object.values(CAT_CLASSES).map((c) => c.art),
@@ -241,4 +332,5 @@ for (const rel of copyFiles) {
   assert.equal(text.includes('\u2014'), false, `Found forbidden em dash (R-02) in ${rel}`);
 }
 
-console.log('SELF-CHECK PASS: 5 Seasons (50 Levels), 10 unique bosses, strict roster accumulation & seasonal reset, v3->v4 save migration, handcrafted SVG art, and zero em dashes verified.');
+console.log('BALANCE SIM (10 Waves):', buildReports.map((r) => `${r.name}(Lv${r.stageLevel}): DPS=${r.teamDps}, Gold=${r.totalGold}, AvgW=${r.avgWaveSec}s, Total=${r.levelMin}m, CastleHP=${r.castleHp}`).join(' | '));
+console.log('SELF-CHECK PASS: 5 Seasons (50 Levels x 10 Waves), 10 unique bosses, 6-build balance verified, 3-tier adaptive quality, v3->v4 save migration, handcrafted SVG art, and zero em dashes verified.');

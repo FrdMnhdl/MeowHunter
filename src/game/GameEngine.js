@@ -34,6 +34,18 @@ import { CombatSystem } from './systems/CombatSystem.js';
 // Core 3D Game Engine: Living 3D Main Menu + 5 Unique Biomes/Castles, 30-wave progression,
 // locked top-down Pan/Zoom camera, sequential level unlock storage, and pooled combat loop.
 
+function detectDeviceQuality() {
+  if (typeof window === 'undefined') return 'high';
+  const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  const smallScreen = Math.min(window.innerWidth, window.innerHeight) <= 820;
+  const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  const isMobile = coarse || mobileUa || smallScreen;
+  const cores = navigator.hardwareConcurrency || 4;
+  const mem = navigator.deviceMemory || 4;
+  if (!isMobile) return cores <= 2 ? 'medium' : 'high';
+  return cores <= 4 || mem <= 3 ? 'low' : 'medium';
+}
+
 export class GameEngine {
   constructor(canvas, damageLayerEl, hooks) {
     this.canvas = canvas;
@@ -47,7 +59,10 @@ export class GameEngine {
         });
       }
     });
-    this.quality = this.storage.data.quality || 'high';
+    const savedQ = this.storage.data.quality;
+    this.quality = savedQ === 'low' || savedQ === 'medium' || savedQ === 'high' ? savedQ : detectDeviceQuality();
+    this._lowFpsStreak = 0;
+    this._queryBuf = [];
     this.mode = 'menu'; // 'menu' | 'playing'
     this.speedMultiplier = 1;
     this.paused = false;
@@ -84,6 +99,7 @@ export class GameEngine {
     this.traps = new TrapSystem(this.scene, this.env.obstacles, this.vfx, this.audio);
     this.enemySystem = new EnemySystem(this.scene, this.env.obstacles, this.spatialGrid, this.vfx, this.audio);
     this.combatSystem = new CombatSystem(this.scene, this.spatialGrid, this.vfx, this.audio);
+    this.applyQuality(this.quality, false);
 
     this._fpsFrames = 0;
     this._fpsAccum = 0;
@@ -99,18 +115,26 @@ export class GameEngine {
     this.renderer.setAnimationLoop(() => this._tick());
   }
 
+  _pixelRatioForQuality(q) {
+    const dpr = window.devicePixelRatio || 1;
+    if (q === 'low') return 1;
+    if (q === 'medium') return Math.min(dpr, 1.35);
+    return Math.min(dpr, 2);
+  }
+
   _initRenderer() {
+    const isLow = this.quality === 'low';
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: true,
+      antialias: !isLow,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(this._pixelRatioForQuality(this.quality));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !isLow;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.info.autoReset = false;
   }
@@ -199,12 +223,10 @@ export class GameEngine {
 
   _applySavedSettings() {
     this.audio.applySettings(this.storage.data.audio);
-    const savedQuality = this.storage.data.quality === 'medium' ? 'medium' : 'high';
+    const rawQ = this.storage.data.quality;
+    const savedQuality = rawQ === 'low' || rawQ === 'medium' || rawQ === 'high' ? rawQ : detectDeviceQuality();
     if (this.quality !== savedQuality) {
-      this.quality = savedQuality;
-      this.env.setQuality(this.quality);
-      this.vfx.setQuality(this.quality);
-      this.renderer.setPixelRatio(this.quality === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : 1);
+      this.applyQuality(savedQuality, false);
     }
   }
 
@@ -333,6 +355,7 @@ export class GameEngine {
     this._lastPanPos = { x: 0, y: 0 };
     this._activeTouches = new Map();
     this._lastPinchDist = 0;
+    this._pinchCooldownUntil = 0;
 
     const toGround = (clientX, clientY) => {
       this._pointerNdc.x = (clientX / window.innerWidth) * 2 - 1;
@@ -350,15 +373,19 @@ export class GameEngine {
         const pts = Array.from(this._activeTouches.values());
         this._lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         this._isPanning = false;
+        this._pinchCooldownUntil = performance.now() + 300;
         return;
       }
 
-      this._downPos = { x: ev.clientX, y: ev.clientY, button: ev.button };
+      this._downPos = { x: ev.clientX, y: ev.clientY, button: ev.button, pointerType: ev.pointerType };
       if (ev.button === 2 && this.traps.placingType) {
         this.cancelTrapPlacement();
         return;
       }
-      if (!this.traps.placingType) {
+      if (this.traps.placingType) {
+        const pt = toGround(ev.clientX, ev.clientY);
+        if (pt) this.traps.updatePreview(pt.x, pt.z);
+      } else {
         this._isPanning = true;
         this._lastPanPos = { x: ev.clientX, y: ev.clientY };
       }
@@ -379,6 +406,7 @@ export class GameEngine {
           this._clampCameraTargets();
         }
         this._lastPinchDist = dist;
+        this._pinchCooldownUntil = performance.now() + 300;
         return;
       }
 
@@ -409,9 +437,12 @@ export class GameEngine {
       if (this._activeTouches.size < 2) this._lastPinchDist = 0;
       this._isPanning = false;
 
+      // Ignore accidental taps right after a 2-finger pinch gesture or right-click
+      if (performance.now() < this._pinchCooldownUntil) return;
       if (ev.button !== 0 || this._downPos.button !== 0) return;
+      const tapThreshold = ev.pointerType === 'touch' ? 14 : 8;
       const dragDist = Math.hypot(ev.clientX - this._downPos.x, ev.clientY - this._downPos.y);
-      if (dragDist > 8) return;
+      if (dragDist > tapThreshold) return;
 
       const pt = toGround(ev.clientX, ev.clientY);
       if (!pt) return;
@@ -496,13 +527,13 @@ export class GameEngine {
 
       castleHp: 1000,
       castleMaxHp: 1000,
-      gold: 165 + stageCfg.goldBonus,
+      gold: 120 + stageCfg.goldBonus,
       level: 1,
       xp: 0,
-      xpToNext: 40,
+      xpToNext: 32,
       enemiesKilled: 0,
       bossesDefeated: 0,
-      totalGoldEarned: 165 + stageCfg.goldBonus,
+      totalGoldEarned: 120 + stageCfg.goldBonus,
 
       globalDamageMult: 1.0,
       globalSpeedMult: 1.0,
@@ -511,17 +542,18 @@ export class GameEngine {
       catCounts: { archer: 2, knight: 1, mage: 0, cannon: 0 },
       catLevels: { archer: 1, knight: 1, mage: 1, cannon: 1 },
 
-      // Strict 6-Unique-Skill Slot System (30 total picks per 30-wave level -> 30 of 36 stars!)
+      // Strict 6-Unique-Skill Slot System paced cleanly for 10 waves
       skillSlots: [], // Max 6 entries: { id, level } (max 6 stars each)
       skills: emptySkills, // Fast lookup mirror of skillSlots
       skillPicksUsed: 0,
       maxSkillPicks: MAX_SKILL_PICKS_PER_LEVEL,
 
-      // Direct Castle Utility Purchases (separate from the 6 unique skill slots)
+      // Direct Castle & Trap Utility Purchases (separate from the 6 unique skill slots)
       castleServices: {
         castleWall: 0,
         castleRepair: 0,
         gateThorns: 0,
+        trapMastery: 0,
       },
 
       relics: [],
@@ -594,11 +626,11 @@ export class GameEngine {
     return true;
   }
 
-  // Economy & Upgrade Cost Helpers
+  // Economy & Upgrade Cost Helpers (progressive scaling so every purchase is a real choice)
   getRecruitCost(classId) {
     const def = CAT_CLASSES[classId];
     const count = this.state.catCounts[classId];
-    return Math.round(def.baseCost * Math.pow(1.42, count));
+    return Math.round(def.baseCost * Math.pow(1.62, count));
   }
 
   getCatUpgradeCost(classId) {
@@ -612,6 +644,10 @@ export class GameEngine {
     if (!def) return 0;
     const lv = this.state.castleServices[id] || 0;
     return Math.round(def.baseCost * Math.pow(def.costScale, lv));
+  }
+
+  getTrapCost(trapId) {
+    return this.traps.getTrapCost(trapId);
   }
 
   recruitCat(classId) {
@@ -662,10 +698,10 @@ export class GameEngine {
     this.state.castleServices[id] = curLv + 1;
 
     if (id === 'castleWall') {
-      this.state.castleMaxHp += 260;
-      this.healCastle(260);
+      this.state.castleMaxHp += 240;
+      this.healCastle(240);
     } else if (id === 'castleRepair') {
-      this.healCastle(Math.round(this.state.castleMaxHp * 0.35));
+      this.healCastle(Math.round(this.state.castleMaxHp * 0.32));
     }
 
     this.audio.play('upgrade');
@@ -675,7 +711,8 @@ export class GameEngine {
 
   beginTrapPlacement(trapId) {
     const def = TRAPS[trapId];
-    if (!def || this.state.gold < def.cost) return false;
+    const cost = this.getTrapCost(trapId);
+    if (!def || this.state.gold < cost) return false;
     this.traps.startPlacement(trapId);
     this._isPanning = false;
     this.hooks.onTrapModeChange(def);
@@ -690,13 +727,13 @@ export class GameEngine {
   _confirmTrapPlacement(x, z) {
     const trapId = this.traps.placingType;
     if (!trapId) return;
-    const def = TRAPS[trapId];
-    if (this.state.gold < def.cost) {
+    const cost = this.getTrapCost(trapId);
+    if (this.state.gold < cost) {
       this.cancelTrapPlacement();
       return;
     }
     if (this.traps.placeAt(x, z, trapId)) {
-      this.state.gold -= def.cost;
+      this.state.gold -= cost;
       this.cancelTrapPlacement();
       this.hooks.onHudUpdate(this);
     }
@@ -727,7 +764,7 @@ export class GameEngine {
   }
 
   addGold(amount) {
-    const bountyTable = [0, 0.18, 0.34, 0.50, 0.68, 0.86, 1.10];
+    const bountyTable = [0, 0.10, 0.20, 0.30, 0.40, 0.52, 0.65];
     const bonusMult = 1 + (bountyTable[this.state.skills.royalBounty] || 0);
     const gained = Math.max(1, Math.round(amount * bonusMult));
     this.state.gold += gained;
@@ -744,8 +781,8 @@ export class GameEngine {
     while (this.state.xp >= this.state.xpToNext) {
       this.state.xp -= this.state.xpToNext;
       this.state.level += 1;
-      // Paced smoothly across 30 waves (~27 level-ups + 3 boss drops = exact 30 skill picks!)
-      this.state.xpToNext = Math.round(45 + this.state.level * 38 + Math.pow(this.state.level, 1.38) * 10);
+      // Paced smoothly across 10 waves (~9-11 level-ups + 1 mid-wave crystal = ~10-12 skill picks!)
+      this.state.xpToNext = Math.round(32 + this.state.level * 22 + Math.pow(this.state.level, 1.32) * 8);
       this.audio.play('levelup');
       this.vfx.spawnRing(0, 0.35, 11.4, 0xffd85c, 11.5, 0.65, 1.85);
       this.vfx.burst(0, 2.2, 11.4, 0xffe478, 22, 8.5, 1.2, 1.7);
@@ -753,9 +790,8 @@ export class GameEngine {
       if (this._remainingSkillPickBudget() > 0) {
         this._queueRewardModal('levelup');
       } else {
-        // After all 30 skill opportunities are spent in this level, extra levels award bonus gold
-        this.addGold(90);
-        this.vfx.spawnDamageNumber(0, 2.6, 11.6, '+90 Emas', 'gold');
+        this.addGold(55);
+        this.vfx.spawnDamageNumber(0, 2.6, 11.6, '+55 Emas', 'gold');
       }
     }
   }
@@ -806,7 +842,7 @@ export class GameEngine {
     if (plan.isBossWave) {
       this.audio.setBossMode(true, levelCfg.musicTheme, plan.bossCategory);
     } else {
-      const isIntense = plan.isEliteMilestone || plan.waveNumber === 29 || plan.waveNumber % 5 === 0;
+      const isIntense = plan.isEliteMilestone || plan.waveNumber >= 8;
       this.audio.setBossMode(false, levelCfg.musicTheme);
       this.audio.setIntensity(isIntense ? 'elite' : 'normal');
     }
@@ -827,47 +863,47 @@ export class GameEngine {
     const sk = this.state.skills;
     const hasRelic = (eff) => this.state.relics.some((r) => r.effect === eff);
 
-    // Boss Magma Shield adds temporary +20% armor
-    let effectiveArmor = Math.min(0.75, enemy.armor + (enemy.shieldTimer > 0 ? 0.2 : 0));
+    // Boss Magma Shield adds temporary +15% armor; armor capped fairly so physical builds stay viable
+    let effectiveArmor = Math.min(0.58, enemy.armor + (enemy.shieldTimer > 0 ? 0.15 : 0));
     if (opts.isMagic || opts.isLightning) {
       effectiveArmor *= 0.2;
     } else if (sk.piercing >= 6) {
-      effectiveArmor *= 0.25;
+      effectiveArmor *= 0.35;
     } else if (sk.piercing >= 5) {
-      effectiveArmor *= 0.45;
+      effectiveArmor *= 0.52;
     } else if (sk.piercing >= 3) {
-      effectiveArmor *= 0.65;
+      effectiveArmor *= 0.70;
     }
 
     let dmg = Math.max(1, Math.round(rawDamage * (1 - effectiveArmor)));
 
     // Frozen vulnerability from Ice Skill Lv.3+ and Glacier Relic
     if (enemy.slowTimer > 0) {
-      const iceVuln = sk.iceArrows >= 6 ? 1.48 : sk.iceArrows >= 5 ? 1.34 : sk.iceArrows >= 3 ? 1.2 : 1.0;
-      const relicVuln = hasRelic('frozenBonusDamage') ? 1.35 : 1.0;
+      const iceVuln = sk.iceArrows >= 6 ? 1.30 : sk.iceArrows >= 5 ? 1.22 : sk.iceArrows >= 3 ? 1.12 : 1.0;
+      const relicVuln = hasRelic('frozenBonusDamage') ? 1.22 : 1.0;
       dmg = Math.round(dmg * iceVuln * relicVuln);
     }
 
     enemy.hp -= dmg;
     enemy.hitFlash = 0.1;
 
-    // Fire Burn DoT (scales with 6-level Fire skill)
+    // Fire Burn DoT (scales cleanly with 6-level Fire skill & Mage elemental mastery)
     if (opts.isFire) {
       const fLv = sk.fireArrows;
-      enemy.burnTimer = fLv >= 2 ? 3.8 : 3.0;
-      const burnMult = [1, 1.0, 1.4, 1.7, 2.1, 2.5, 3.0][fLv] || 1;
-      enemy.burnDps = Math.max(enemy.burnDps, (9 + fLv * 6 + this.state.wave * 1.4) * burnMult);
+      enemy.burnTimer = (fLv >= 2 ? 3.5 : 3.0) * (opts.isMagic ? 1.2 : 1.0);
+      const burnMult = [1, 1.0, 1.25, 1.45, 1.65, 1.9, 2.2][fLv] || 1;
+      enemy.burnDps = Math.max(enemy.burnDps, (7 + fLv * 4 + this.state.wave * 1.4) * burnMult);
     }
 
-    // Frost Slow (scales with 6-level Ice skill)
+    // Frost Slow (scales with 6-level Ice skill & Mage crowd-control bonus)
     if (opts.isIce) {
       const iLv = sk.iceArrows;
       const wasFrozen = enemy.slowTimer > 0;
-      enemy.slowTimer = iLv >= 2 ? 3.4 : 2.8;
-      const slowTable = [0.75, 0.72, 0.62, 0.58, 0.54, 0.5, 0.42];
-      enemy.slowMult = Math.min(enemy.slowMult, opts.slowFactor || slowTable[iLv] || 0.7);
+      enemy.slowTimer = (iLv >= 2 ? 3.0 : 2.5) * (opts.isMagic ? 1.2 : 1.0);
+      const slowTable = [0.78, 0.78, 0.70, 0.66, 0.63, 0.60, 0.54];
+      enemy.slowMult = Math.min(enemy.slowMult, opts.slowFactor || slowTable[iLv] || 0.72);
       if (wasFrozen && opts.isExplosive && this.activeSynergies.has('ice_explosion')) {
-        this._triggerFrostNova(enemy, Math.round(dmg * (0.65 + iLv * 0.1)));
+        this._triggerFrostNova(enemy, Math.round(dmg * (0.42 + iLv * 0.04)));
       }
     }
 
@@ -891,16 +927,16 @@ export class GameEngine {
   }
 
   _triggerFrostNova(origin, dmg) {
-    const r = 4.2 + this.state.skills.iceArrows * 0.35;
-    this.vfx.spawnRing(origin.x, 0.16, origin.z, 0x7ef2ff, r, 0.38, 1.7);
-    this.vfx.burst(origin.x, 0.8, origin.z, 0x9cf7ff, 14, 6.2, 1.0, 1.6, 5);
-    const nearby = [];
-    this.spatialGrid.queryRadius(origin.x, origin.z, r, nearby);
-    for (let i = 0; i < nearby.length; i++) {
-      const other = nearby[i];
+    const r = 3.4 + this.state.skills.iceArrows * 0.25;
+    this.vfx.spawnRing(origin.x, 0.16, origin.z, 0x7ef2ff, r, 0.36, 1.6);
+    this.vfx.burst(origin.x, 0.8, origin.z, 0x9cf7ff, 10, 5.8, 0.95, 1.5, 5);
+    this.spatialGrid.queryRadius(origin.x, origin.z, r, this._queryBuf);
+    const snap = this._queryBuf.slice();
+    for (let i = 0; i < snap.length; i++) {
+      const other = snap[i];
       if (other === origin || !other.active) continue;
-      other.slowTimer = 3.0;
-      other.slowMult = 0.5;
+      other.slowTimer = 2.4;
+      other.slowMult = 0.58;
       other.hp -= dmg;
       if (other.hp <= 0) this._killEnemy(other, false);
     }
@@ -925,16 +961,16 @@ export class GameEngine {
     this.addGold(enemy.gold);
     this.addXp(enemy.xp);
 
-    // Royal Bounty heal on kill (Lv.2 / Lv.4 / Lv.5 / Lv.6)
+    // Royal Bounty heal & bonus coin on kill
     if (sk.royalBounty >= 2) {
-      const healAmt = sk.royalBounty >= 6 ? 8 : sk.royalBounty >= 5 ? 6 : sk.royalBounty >= 4 ? 4 : 2;
+      const healAmt = sk.royalBounty >= 6 ? 6 : sk.royalBounty >= 5 ? 5 : sk.royalBounty >= 4 ? 3 : 2;
       this.state.castleHp = Math.min(this.state.castleMaxHp, this.state.castleHp + healAmt);
     }
-    if (sk.royalBounty >= 3 && Math.random() < 0.2) {
+    if (sk.royalBounty >= 3 && Math.random() < 0.12) {
       this.addGold(enemy.gold);
     }
 
-    this.vfx.burst(ex, ey + 0.7, ez, enemy.def.accent || 0xffe08c, isBoss ? 40 : isElite ? 16 : 9, isBoss ? 11.5 : 6.2, isBoss ? 1.6 : 0.9, 1.6);
+    this.vfx.burst(ex, ey + 0.7, ez, enemy.def.accent || 0xffe08c, isBoss ? 36 : isElite ? 14 : 8, isBoss ? 11.0 : 6.0, isBoss ? 1.5 : 0.85, 1.55);
     if (isBoss) {
       this.vfx.spawnRing(ex, 0.2, ez, 0xffbe3d, 9.0, 0.65, 2.0);
       this.addCameraShake(0.75);
@@ -944,43 +980,41 @@ export class GameEngine {
     }
 
     if (enemy.def.poisonBurst) {
-      this.vfx.spawnRing(ex, 0.14, ez, 0x92ff47, 2.8, 0.4, 1.5);
+      this.vfx.spawnRing(ex, 0.14, ez, 0x92ff47, 2.6, 0.4, 1.5);
     }
 
     // Fire Lv.5 or Chalice Relic: burning enemies explode on death
     if (wasBurning && (sk.fireArrows >= 5 || hasRelic('burnExplodeOnDeath'))) {
-      this.vfx.spawnRing(ex, 0.16, ez, 0xff6b24, 3.8, 0.35, 1.7);
-      const near = [];
-      this.spatialGrid.queryRadius(ex, ez, 3.8, near);
-      for (const n of near) {
-        if (n.active) this._damageEnemy(n, Math.round(32 + this.state.wave * 6), { isFire: true, isMagic: true });
+      this.vfx.spawnRing(ex, 0.16, ez, 0xff6b24, 3.2, 0.34, 1.6);
+      this.spatialGrid.queryRadius(ex, ez, 3.2, this._queryBuf);
+      const snap = this._queryBuf.slice();
+      for (let i = 0; i < snap.length; i++) {
+        if (snap[i].active) this._damageEnemy(snap[i], Math.round(22 + this.state.wave * 5), { isFire: true, isMagic: true });
       }
     }
 
     if (wasFrozen && this.activeSynergies.has('ice_explosion')) {
-      this._triggerFrostNova({ x: ex, z: ez }, Math.round(26 + this.state.wave * 5));
+      this._triggerFrostNova({ x: ex, z: ez }, Math.round(18 + this.state.wave * 4));
     }
 
-    if (hasRelic('goldenBell') && Math.random() < 0.18) {
+    if (hasRelic('goldenBell') && Math.random() < 0.14) {
       this.addGold(enemy.gold);
-      this.state.castleHp = Math.min(this.state.castleMaxHp, this.state.castleHp + 4);
+      this.state.castleHp = Math.min(this.state.castleMaxHp, this.state.castleHp + 3);
     }
 
-    // Upgraded High-Craft 3D Loot Drops:
-    // Bosses (Waves 10, 20, 30) drop a Relic Chest + Skill Crystal (within 30-pick budget) + Gold.
-    // Elites & Normal enemies drop Gold Coins (Skills & Relics come strictly from Level-Up & Boss Drops!)
+    // Balanced 3D Loot Drops (leaner economy so upgrades stay strategic!)
     if (isBoss) {
       this.enemySystem.spawnLoot(ex, ez, 'relic', 'legendary', 0);
       if (this._remainingSkillPickBudget() > 0) {
         this.enemySystem.spawnLoot(ex + 1.5, ez - 0.6, 'crystal', 'epic', 0);
       }
-      this.enemySystem.spawnLoot(ex - 1.5, ez - 0.5, 'gold', 'legendary', 150 + this.state.wave * 18);
+      this.enemySystem.spawnLoot(ex - 1.5, ez - 0.5, 'gold', 'legendary', 65 + this.state.wave * 7);
       this.audio.play('loot_drop');
     } else if (isElite) {
-      this.enemySystem.spawnLoot(ex, ez, 'gold', 'rare', 55 + this.state.wave * 9);
+      this.enemySystem.spawnLoot(ex, ez, 'gold', 'rare', 16 + this.state.wave * 3);
       this.audio.play('loot_drop');
-    } else if (Math.random() < 0.16) {
-      this.enemySystem.spawnLoot(ex, ez, 'gold', 'common', 16 + this.state.wave * 3);
+    } else if (Math.random() < 0.09) {
+      this.enemySystem.spawnLoot(ex, ez, 'gold', 'common', 8 + this.state.wave * 1);
     }
   }
 
@@ -1146,13 +1180,23 @@ export class GameEngine {
     return this.speedMultiplier;
   }
 
-  toggleQuality() {
-    this.quality = this.quality === 'high' ? 'medium' : 'high';
-    this.storage.setQuality(this.quality);
+  applyQuality(q, persist = true) {
+    this.quality = q === 'low' || q === 'medium' || q === 'high' ? q : 'medium';
+    if (persist) this.storage.setQuality(this.quality);
+    const pr = this._pixelRatioForQuality(this.quality);
+    this.renderer.setPixelRatio(pr);
+    this.renderer.shadowMap.enabled = this.quality !== 'low';
+    this.renderer.shadowMap.needsUpdate = true;
     this.env.setQuality(this.quality);
-    this.vfx.setQuality(this.quality);
-    this.renderer.setPixelRatio(this.quality === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : 1);
+    this.vfx.setQuality(this.quality, pr);
+    if (this.combatSystem) this.combatSystem.setQuality(this.quality);
     return this.quality;
+  }
+
+  toggleQuality() {
+    const order = ['high', 'medium', 'low'];
+    const next = order[(order.indexOf(this.quality) + 1) % order.length];
+    return this.applyQuality(next, true);
   }
 
   _tick() {
@@ -1165,6 +1209,22 @@ export class GameEngine {
       this._fps = Math.round(this._fpsFrames / this._fpsAccum);
       this._fpsFrames = 0;
       this._fpsAccum = 0;
+
+      // Adaptive mobile FPS guard: step down quality automatically if sustained FPS < 25 during gameplay
+      if (this.mode === 'playing' && !this.paused && !this.modalPaused) {
+        if (this._fps < 25 && this.quality !== 'low') {
+          this._lowFpsStreak++;
+          if (this._lowFpsStreak >= 6) {
+            this._lowFpsStreak = 0;
+            const nextQ = this.quality === 'high' ? 'medium' : 'low';
+            this.applyQuality(nextQ, false);
+            if (this.hooks.onQualityChange) this.hooks.onQualityChange(nextQ);
+          }
+        } else {
+          this._lowFpsStreak = 0;
+        }
+      }
+
       if (this.showPerf) {
         const activeProj = this.combatSystem.projectiles.reduce((n, p) => n + (p.active ? 1 : 0), 0);
         this.hooks.onPerfUpdate({
@@ -1197,7 +1257,7 @@ export class GameEngine {
       // Fortress Aura Lv.3+ passive castle HP regeneration
       const auraLv = this.state.skills.fortressAura;
       if (auraLv >= 3 && this.state.castleHp < this.state.castleMaxHp) {
-        const regen = auraLv >= 6 ? 30 : auraLv >= 5 ? 20 : auraLv === 4 ? 14 : 8;
+        const regen = auraLv >= 6 ? 18 : auraLv >= 5 ? 13 : auraLv === 4 ? 9 : 5;
         this.state.castleHp = Math.min(this.state.castleMaxHp, this.state.castleHp + regen * dt);
       }
 
@@ -1210,7 +1270,7 @@ export class GameEngine {
         }
       }
 
-      // 30-Wave Level Director
+      // 10-Wave Level Director
       if (this.state.waveState === 'intermission') {
         this.state.intermissionTimer -= dt;
         if (this.state.intermissionTimer <= 0) {
@@ -1229,24 +1289,24 @@ export class GameEngine {
       } else if (this.state.waveState === 'clearing') {
         if (this.enemySystem.active.length === 0) {
           this.enemySystem.magnetAllLoot();
-          const bonus = 32 + this.state.wave * 12;
+          const bonus = 14 + this.state.wave * 4;
           this.addGold(bonus);
 
-          // Check Level Victory after Wave 30 Final Boss!
+          // Check Level Victory after Wave 10 Final Encounter / Boss!
           if (this.state.wave >= WAVES_PER_LEVEL) {
             this._triggerVictory();
           } else {
             const nextWave = this.state.wave + 1;
             const levelCfg = getLevelConfig(this.state.stageLevel);
-            // Milestone Wave 10 & 20 grant a bonus Skill Crystal drop (keeps 30-wave skill budget rewarding!)
-            if ((this.state.wave === 10 || this.state.wave === 20) && this._remainingSkillPickBudget() > 0) {
+            // Mid-level Wave 5 clear drops 1 bonus Epic Skill Crystal
+            if (this.state.wave === 5 && this._remainingSkillPickBudget() > 0) {
               this.enemySystem.spawnLoot(0, 3.8, 'crystal', 'epic', 0);
             }
             const nextIsBoss = nextWave === WAVES_PER_LEVEL && levelCfg.bossCategory !== 'none';
             const nextBossKind = nextIsBoss && levelCfg.bossId ? levelCfg.bossId.replace(/^boss_/, '') : null;
             this.audio.setBossMode(false, levelCfg.musicTheme);
             this.state.waveState = 'intermission';
-            this.state.intermissionTimer = nextIsBoss ? 7.0 : 3.4;
+            this.state.intermissionTimer = nextIsBoss ? 6.0 : 3.2;
             this.hooks.onWaveBanner(
               nextIsBoss
                 ? (levelCfg.bossCategory === 'major' ? 'SIAGA BOS UTAMA' : 'SIAGA BOS MENENGAH')
@@ -1287,7 +1347,8 @@ export class GameEngine {
         onLootCollect: (loot) => this._handleLootCollected(loot),
       });
 
-      this.traps.update(dt, this._elapsed, this.spatialGrid, (e, dmg, opts) => this._damageEnemy(e, dmg, opts));
+      const trapDmgMult = 1 + (this.state.castleServices.trapMastery || 0) * 0.30;
+      this.traps.update(dt, this._elapsed, this.spatialGrid, (e, dmg, opts) => this._damageEnemy(e, dmg, opts), trapDmgMult);
 
       this.combatSystem.update(
         dt,

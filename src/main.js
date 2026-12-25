@@ -29,6 +29,7 @@ function boot() {
       onCastleHit: (amt, ratio) => ui && ui.flashCastleHpBar(amt, ratio),
       onModeChange: (mode, lv) => ui && ui.handleModeChange(mode, lv),
       onAuthChange: (session, syncState) => ui && ui.handleAuthChange(session, syncState),
+      onQualityChange: () => ui && ui._syncAudioControls(),
     });
 
     ui = new UIManager(game);
@@ -47,7 +48,7 @@ function boot() {
       } else if (qa === 'boss') {
         setTimeout(() => {
           game.startLevel(lvParam, true);
-          game.state.wave = 29;
+          game.state.wave = 9;
           game.state.waveState = 'intermission';
           game.state.intermissionTimer = 0.05;
         }, 380);
@@ -72,7 +73,7 @@ function boot() {
       } else if (qa === 'victory') {
         setTimeout(() => {
           game.startLevel(lvParam, true);
-          game.state.wave = 30;
+          game.state.wave = 10;
           game._triggerVictory();
         }, 420);
       } else if (qa === 'collapse') {

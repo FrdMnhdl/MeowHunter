@@ -19,7 +19,7 @@ export function createDefaultSave() {
       musicEnabled: true,
       sfxEnabled: true,
     },
-    quality: 'high',
+    quality: 'auto',
   };
 }
 
@@ -69,7 +69,7 @@ export function sanitizeSaveData(raw) {
     sfxEnabled: typeof rawAudio.sfxEnabled === 'boolean' ? rawAudio.sfxEnabled : def.audio.sfxEnabled,
   };
 
-  const quality = raw.quality === 'medium' ? 'medium' : 'high';
+  const quality = raw.quality === 'low' || raw.quality === 'medium' || raw.quality === 'high' ? raw.quality : 'auto';
 
   return {
     version: 4,
@@ -207,7 +207,7 @@ export class StorageManager {
   }
 
   setQuality(q) {
-    this.data.quality = q === 'medium' ? 'medium' : 'high';
+    this.data.quality = q === 'low' || q === 'medium' || q === 'high' ? q : 'auto';
     this.save(true);
   }
 }

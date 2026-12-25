@@ -1,4 +1,4 @@
-// Game data, 5-Season 50-Level progression (30 waves/level), Middle Boss (Lv 5/15/25/35/45)
+// Game data, 5-Season 50-Level progression (10 waves/level), Middle Boss (Lv 5/15/25/35/45)
 // & Major Boss (Lv 10/20/30/40/50), seasonal cumulative rosters, and 6-Unique-Skill build system in Bahasa Indonesia.
 
 import { LEVEL_CONFIGS, getLevelConfig } from './levelConfigs.js';
@@ -6,12 +6,12 @@ import { ENEMY_TYPES } from './enemies.js';
 
 export { ENEMY_TYPES };
 
-export const WAVES_PER_LEVEL = 30;
+export const WAVES_PER_LEVEL = 10;
 export const MAX_SKILL_SLOTS = 6;
 export const MAX_SKILL_LEVEL = 6;
-export const MAX_SKILL_PICKS_PER_LEVEL = 30; // 6 slots x 6 stars = 36 stars total -> 30 picks leaves 6 empty stars!
-export const BOSS_WAVES = [30];
-export const ELITE_MILESTONE_WAVES = [10, 20, 30];
+export const MAX_SKILL_PICKS_PER_LEVEL = 12; // Balanced across 10 waves so players commit to a 6-skill build without maxing everything
+export const BOSS_WAVES = [10];
+export const ELITE_MILESTONE_WAVES = [5, 10];
 
 export const RARITY = {
   common: { id: 'common', label: 'Umum', color: '#e8e2d5', hex: 0xe8e2d5 },
@@ -27,22 +27,23 @@ export function getStageConfig(stageLevel) {
   return { ...cfg, level: cfg.id };
 }
 
-// Cat defender roster slots on battlements & front courtyard
+// Cat defender roster slots on battlements & front courtyard (distinct roles + progressive upgrade economy)
 export const CAT_CLASSES = {
   archer: {
     id: 'archer',
     art: 'cat_archer',
     name: 'Kucing Pemanah',
-    role: 'Pemanah Evolusi',
-    desc: 'Menembakkan panah cepat dari atas menara. Pada Level 3 berevolusi menjadi 3 panah menyebar, Level 5 menjadi rentetan 5 panah.',
+    role: 'Pemanah Presisi',
+    desc: 'Unggul dalam serangan tunggal cepat dari atas menara. Pada Level 3 menembakkan 3 panah sebaran seimbang, Level 5 menjadi 4 panah.',
     damageType: 'Fisik / Elemen',
-    baseCost: 70,
-    upgradeBaseCost: 65,
-    costScale: 1.48,
+    baseCost: 75,
+    upgradeBaseCost: 75,
+    costScale: 1.62,
     maxCount: 4,
-    baseDamage: 16,
-    baseRange: 27,
-    baseCooldown: 0.72,
+    baseDamage: 15,
+    baseRange: 26,
+    baseCooldown: 0.78,
+    minCooldown: 0.28,
     slots: [
       { x: -3.8, y: 2.48, z: 12.1 },
       { x: 3.8, y: 2.48, z: 12.1 },
@@ -55,15 +56,16 @@ export const CAT_CLASSES = {
     art: 'cat_knight',
     name: 'Kucing Ksatria',
     role: 'Penjaga Garis Depan',
-    desc: 'Berpatroli dan maju menghampiri monster di garis depan, lalu menebas musuh dalam busur lebar dan memukul mundur lawan.',
-    damageType: 'Tebasan Area',
-    baseCost: 90,
-    upgradeBaseCost: 75,
-    costScale: 1.5,
+    desc: 'Menghadang monster darat di jembatan, menebas area dekat, dan memukul mundur penyerbu agar kastil tetap aman.',
+    damageType: 'Tebasan Dekat',
+    baseCost: 95,
+    upgradeBaseCost: 85,
+    costScale: 1.64,
     maxCount: 3,
-    baseDamage: 28,
+    baseDamage: 26,
     baseRange: 14.5,
-    baseCooldown: 0.98,
+    baseCooldown: 1.04,
+    minCooldown: 0.42,
     slots: [
       { x: 0, y: 0.08, z: 5.9 },
       { x: -3.6, y: 0.08, z: 5.8 },
@@ -74,16 +76,17 @@ export const CAT_CLASSES = {
     id: 'mage',
     art: 'cat_mage',
     name: 'Kucing Penyihir',
-    role: 'Ahli Sihir Menara',
-    desc: 'Melontarkan Komet Bintang Rune pelacak yang menembus zirah baja dan memicu efek elemen lebih kuat.',
+    role: 'Ahli Elemen & Zirah',
+    desc: 'Melontarkan Komet Rune pelacak yang menembus 80% zirah baja serta memperkuat efek bakar dan beku.',
     damageType: 'Sihir Tembus Zirah',
-    baseCost: 115,
-    upgradeBaseCost: 90,
-    costScale: 1.52,
+    baseCost: 125,
+    upgradeBaseCost: 100,
+    costScale: 1.65,
     maxCount: 2,
-    baseDamage: 25,
-    baseRange: 26,
-    baseCooldown: 1.15,
+    baseDamage: 28,
+    baseRange: 25,
+    baseCooldown: 1.16,
+    minCooldown: 0.46,
     slots: [
       { x: -6.3, y: 3.6, z: 15.7 },
       { x: 6.3, y: 3.6, z: 15.7 },
@@ -94,15 +97,16 @@ export const CAT_CLASSES = {
     art: 'cat_cannon',
     name: 'Kucing Meriam',
     role: 'Artileri Ledakan',
-    desc: 'Menembakkan peluru meriam berat dengan ledakan area besar yang menghancurkan gerombolan musuh.',
+    desc: 'Serangan lambat berdaya ledak area luas untuk membubarkan gerombolan monster darat yang rapat.',
     damageType: 'Ledakan Area',
-    baseCost: 140,
-    upgradeBaseCost: 105,
-    costScale: 1.55,
+    baseCost: 155,
+    upgradeBaseCost: 115,
+    costScale: 1.68,
     maxCount: 2,
-    baseDamage: 48,
-    baseRange: 24,
-    baseCooldown: 2.05,
+    baseDamage: 52,
+    baseRange: 23.5,
+    baseCooldown: 2.3,
+    minCooldown: 0.95,
     slots: [
       { x: -10.9, y: 2.9, z: 12.4 },
       { x: 10.9, y: 2.9, z: 12.4 },
@@ -128,12 +132,12 @@ export const SKILLS = {
     tag: 'Api',
     desc: 'Membakar musuh dengan bara api berkelanjutan dan memicu ledakan bara di level tinggi.',
     levelEffects: {
-      1: 'Serangan membakar target selama 3 detik dan +16% kerusakan api.',
-      2: 'Kerusakan bakar +40% dan +28% kerusakan serangan api.',
-      3: 'Membuka ledakan bara area kecil pada setiap benturan panah api!',
-      4: 'Radius ledakan api lebih luas dan kerusakan bakar meningkat tajam.',
+      1: 'Serangan membakar target 3 detik dan +8% kerusakan api.',
+      2: 'Kerusakan bakar +25% dan +14% kerusakan serangan api.',
+      3: 'Membuka percikan bara area kecil pada benturan panah api!',
+      4: 'Radius bara lebih luas dan +24% kerusakan api.',
       5: 'Musuh yang tumbang saat terbakar meledak membakar sekitar!',
-      6: 'Puncak Api Naga: +65% kerusakan api dan ledakan bara berantai dahsyat!',
+      6: 'Puncak Api Naga: +38% kerusakan api dan ledakan bara berantai!',
     },
   },
   lightningArrows: {
@@ -147,12 +151,12 @@ export const SKILLS = {
     tag: 'Petir',
     desc: 'Menyengat target dengan listrik tembus zirah dan memicu lompatan rantai petir.',
     levelEffects: {
-      1: 'Serangan petir tembus zirah dengan peluang 25% menyambar 2 musuh.',
-      2: 'Peluang sambaran naik menjadi 38% dan melompat ke 3 musuh.',
-      3: 'Rantai petir menyambar 4 musuh dengan +10% peluang kritis ekstra.',
-      4: 'Sambaran petir 52% memicu kejutan melambat dan kerusakan +25%.',
-      5: 'Badai Petir: 68% sambaran 5 loncatan berdaya hancur tinggi.',
-      6: 'Puncak Halilintar: 85% sambaran 6 loncatan dengan +50% daya petir!',
+      1: 'Serangan petir tembus zirah dengan peluang 20% menyambar 2 musuh.',
+      2: 'Peluang sambaran 28% dan melompat ke 2 musuh terdekat.',
+      3: 'Rantai petir menyambar 3 musuh dengan +6% peluang kritis ekstra.',
+      4: 'Sambaran 44% memicu kejutan melambat singkat dan +15% daya petir.',
+      5: 'Badai Petir: peluang 52% menyambar 4 musuh sekaligus.',
+      6: 'Puncak Halilintar: peluang 60% menyambar 4 musuh dengan +30% daya petir!',
     },
   },
   iceArrows: {
@@ -166,12 +170,12 @@ export const SKILLS = {
     tag: 'Es',
     desc: 'Membekukan monster, memperlambat langkah mereka, dan membuat mereka rapuh.',
     levelEffects: {
-      1: 'Memperlambat gerak musuh 28% selama 2.8 detik.',
-      2: 'Memperlambat 38% dan memperpanjang durasi beku menjadi 3.4 detik.',
-      3: 'Musuh yang membeku menerima +20% kerusakan dari seluruh pasukan!',
+      1: 'Memperlambat gerak musuh 22% selama 2.5 detik.',
+      2: 'Memperlambat 30% dan memperpanjang durasi beku menjadi 3.0 detik.',
+      3: 'Musuh yang membeku menerima +12% kerusakan dari seluruh pasukan!',
       4: 'Setiap tembakan es memicu percikan beku area di sekitar target.',
-      5: 'Beku mendalam 50% dan target beku menerima +34% kerusakan total.',
-      6: 'Puncak Glasier: lambat 58% dan target beku menerima +48% kerusakan!',
+      5: 'Beku mendalam 40% dan target beku menerima +22% kerusakan total.',
+      6: 'Puncak Glasier: lambat 46% dan target beku menerima +30% kerusakan!',
     },
   },
   explosiveArrows: {
@@ -183,14 +187,14 @@ export const SKILLS = {
     rarity: 'epic',
     maxLevel: MAX_SKILL_LEVEL,
     tag: 'Ledak',
-    desc: 'Setiap benturan proyektil menghasilkan gelombang ledakan area.',
+    desc: 'Setiap benturan proyektil menghasilkan gelombang ledakan area terkendali.',
     levelEffects: {
-      1: 'Benturan panah memicu ledakan area radius 2.5m.',
-      2: 'Radius ledakan 3.1m dan kerusakan area meningkat +20%.',
+      1: 'Benturan panah memicu ledakan area radius 1.9m.',
+      2: 'Radius ledakan 2.2m dan kerusakan area meningkat +8%.',
       3: 'Ledakan mendorong mundur monster darat menjauhi kastil!',
-      4: 'Radius ledakan 3.9m dengan kerusakan area +40%.',
-      5: 'Radius ledakan 4.6m dengan gelombang kejut ganda.',
-      6: 'Puncak Ledakan: radius 5.4m, dorongan kuat, dan kerusakan +75%!',
+      4: 'Radius ledakan 2.7m dengan kerusakan area +16%.',
+      5: 'Radius ledakan 3.1m dengan gelombang kejut ganda.',
+      6: 'Puncak Ledakan: radius 3.4m, dorongan kuat, dan kerusakan area +25%!',
     },
   },
   multishot: {
@@ -202,14 +206,14 @@ export const SKILLS = {
     rarity: 'epic',
     maxLevel: MAX_SKILL_LEVEL,
     tag: 'Multishot',
-    desc: 'Menambah jumlah panah yang ditembakkan Kucing Pemanah secara serempak.',
+    desc: 'Menambah jumlah panah sebaran Kucing Pemanah dengan daya per panah yang diseimbangkan.',
     levelEffects: {
       1: 'Menambah +1 panah ekstra per tembakan.',
-      2: 'Menambah +2 panah ekstra per tembakan.',
-      3: 'Menambah +3 panah ekstra dengan pola sebaran kipas lebih luas!',
-      4: 'Menambah +4 panah ekstra dan mempercepat laju panah +15%.',
-      5: 'Menambah +5 panah ekstra menyapu barisan depan.',
-      6: 'Puncak Badai Panah: +6 panah ekstra dan +15% kerusakan panah!',
+      2: 'Menambah +1 panah ekstra dan mempercepat laju panah +10%.',
+      3: 'Menambah +2 panah ekstra dengan pola sebaran kipas lebih luas!',
+      4: 'Menambah +2 panah ekstra dan +8% daya panah sebaran.',
+      5: 'Menambah +3 panah ekstra menyapu barisan depan.',
+      6: 'Puncak Badai Panah: +3 panah ekstra (maks 7 panah) dan +12% daya sebaran!',
     },
   },
   attackSpeed: {
@@ -221,14 +225,14 @@ export const SKILLS = {
     rarity: 'common',
     maxLevel: MAX_SKILL_LEVEL,
     tag: 'Kecepatan',
-    desc: 'Mempercepat ritme serangan seluruh prajurit kucing di benteng.',
+    desc: 'Mempercepat ritme serangan seluruh prajurit kucing di benteng secara seimbang.',
     levelEffects: {
-      1: 'Kecepatan serang seluruh kucing meningkat +15%.',
-      2: 'Kecepatan serang meningkat +30%.',
-      3: 'Kecepatan serang +45% dan laju proyektil lebih cepat +15%!',
-      4: 'Kecepatan serang meningkat +62%.',
-      5: 'Kecepatan serang meningkat +80%.',
-      6: 'Puncak Tempo Kilat: +100% kecepatan serang untuk seluruh pasukan!',
+      1: 'Kecepatan serang seluruh kucing meningkat +10%.',
+      2: 'Kecepatan serang meningkat +19%.',
+      3: 'Kecepatan serang +28% dan laju proyektil lebih cepat +12%!',
+      4: 'Kecepatan serang meningkat +36%.',
+      5: 'Kecepatan serang meningkat +44%.',
+      6: 'Puncak Tempo Kilat: +52% kecepatan serang untuk seluruh pasukan!',
     },
   },
   critMastery: {
@@ -242,12 +246,12 @@ export const SKILLS = {
     tag: 'Kritis',
     desc: 'Meningkatkan peluang serangan kritis dan pengganda kerusakan kritis.',
     levelEffects: {
-      1: 'Peluang kritis +9% dan kerusakan kritis +22%.',
-      2: 'Peluang kritis +17% dan kerusakan kritis +42%.',
-      3: 'Peluang kritis +25% dan kerusakan kritis +65%!',
-      4: 'Peluang kritis +33% dan kerusakan kritis +90%.',
-      5: 'Peluang kritis +41% dan kerusakan kritis +115%.',
-      6: 'Puncak Cakar Kritis: +50% peluang kritis dan +145% kerusakan kritis!',
+      1: 'Peluang kritis +6% dan kerusakan kritis +15%.',
+      2: 'Peluang kritis +12% dan kerusakan kritis +28%.',
+      3: 'Peluang kritis +18% dan kerusakan kritis +42%!',
+      4: 'Peluang kritis +24% dan kerusakan kritis +55%.',
+      5: 'Peluang kritis +30% dan kerusakan kritis +68%.',
+      6: 'Puncak Cakar Kritis: +36% peluang kritis dan +82% kerusakan kritis!',
     },
   },
   piercing: {
@@ -262,11 +266,11 @@ export const SKILLS = {
     desc: 'Proyektil menembus barisan musuh dan merobek zirah keras.',
     levelEffects: {
       1: 'Panah menembus +1 musuh tambahan dalam garis lurus.',
-      2: 'Panah menembus +2 musuh dan laju terbang +15%.',
-      3: 'Menembus +3 musuh dan mengabaikan 35% zirah musuh!',
-      4: 'Menembus +4 musuh dengan +12% kerusakan tambahan.',
-      5: 'Menembus +5 musuh dan mengabaikan 55% zirah musuh.',
-      6: 'Puncak Tombak Berlian: tembus +6 musuh dan abaikan 75% zirah!',
+      2: 'Panah menembus +2 musuh dan laju terbang +12%.',
+      3: 'Menembus +2 musuh dan mengabaikan 30% zirah musuh!',
+      4: 'Menembus +3 musuh dengan +8% kerusakan tambahan.',
+      5: 'Menembus +4 musuh dan mengabaikan 48% zirah musuh.',
+      6: 'Puncak Tombak Berlian: tembus +4 musuh dan abaikan 65% zirah!',
     },
   },
   homing: {
@@ -281,11 +285,11 @@ export const SKILLS = {
     desc: 'Panah melengkung di udara secara otomatis mengunci monster terdekat.',
     levelEffects: {
       1: 'Panah melengkung lembut mengejar musuh di udara.',
-      2: 'Belokan pelacak lebih tajam dan kecepatan proyektil +12%.',
-      3: 'Panah pelacak memperoleh bonus +16% kerusakan!',
+      2: 'Belokan pelacak lebih tajam dan kecepatan proyektil +10%.',
+      3: 'Panah pelacak memperoleh bonus +10% kerusakan!',
       4: 'Pelacakan presisi tinggi yang langsung mencari target baru.',
-      5: 'Kunci target cepat dengan +28% kerusakan proyektil.',
-      6: 'Puncak Pemburu Angin: kunci instan dengan +42% kerusakan!',
+      5: 'Kunci target cepat dengan +16% kerusakan proyektil.',
+      6: 'Puncak Pemburu Angin: kunci instan dengan +22% kerusakan!',
     },
   },
   ricochet: {
@@ -301,10 +305,10 @@ export const SKILLS = {
     levelEffects: {
       1: 'Panah memantul ke +1 musuh lain di sekitar target.',
       2: 'Panah memantul hingga +2 musuh di sekitarnya.',
-      3: 'Memantul +3 musuh dengan bonus +12% kerusakan setiap pantulan!',
-      4: 'Memantul hingga +4 musuh dengan jarak pantulan lebih jauh.',
-      5: 'Memantul hingga +5 musuh dengan +22% bonus kerusakan.',
-      6: 'Puncak Tarian Pisau: +6 pantulan beruntun dan +35% bonus kerusakan!',
+      3: 'Memantul +2 musuh dengan daya pantulan lebih kuat!',
+      4: 'Memantul hingga +3 musuh dengan jarak pantulan lebih jauh.',
+      5: 'Memantul hingga +3 musuh dengan daya pantulan penuh.',
+      6: 'Puncak Tarian Pisau: +4 pantulan beruntun berdaya penuh!',
     },
   },
   royalBounty: {
@@ -316,14 +320,14 @@ export const SKILLS = {
     rarity: 'legendary',
     maxLevel: MAX_SKILL_LEVEL,
     tag: 'Ekonomi',
-    desc: 'Melipatgandakan emas dari monster dan memulihkan kastil dari setiap kemenangan.',
+    desc: 'Meningkatkan perolehan emas dari monster dan memulihkan kastil dari setiap kemenangan.',
     levelEffects: {
-      1: 'Perolehan emas +18% dari semua monster dan peti harta.',
-      2: 'Emas +34% dan memulihkan +2 HP Kastil saat musuh tumbang.',
-      3: 'Emas +50% dan peluang 20% jatuhkan koin emas ganda!',
-      4: 'Emas +68% dan memulihkan +4 HP Kastil saat musuh tumbang.',
-      5: 'Emas +86% dan memulihkan +6 HP Kastil per musuh.',
-      6: 'Puncak Kas Kerajaan: +110% emas dan +8 HP Kastil per musuh!',
+      1: 'Perolehan emas +10% dari semua monster dan peti harta.',
+      2: 'Emas +20% dan memulihkan +2 HP Kastil saat musuh tumbang.',
+      3: 'Emas +30% dan peluang 12% jatuhkan koin emas ganda!',
+      4: 'Emas +40% dan memulihkan +3 HP Kastil saat musuh tumbang.',
+      5: 'Emas +52% dan memulihkan +5 HP Kastil per musuh.',
+      6: 'Puncak Kas Kerajaan: +65% emas dan +6 HP Kastil per musuh!',
     },
   },
   fortressAura: {
@@ -337,12 +341,12 @@ export const SKILLS = {
     tag: 'Benteng',
     desc: 'Memperkuat aura pelindung kastil, memantulkan serangan, dan menambah daya serang kucing.',
     levelEffects: {
-      1: 'Duri gerbang memantulkan kerusakan dan +10% kerusakan pasukan.',
-      2: 'Duri lebih tajam dan +20% kerusakan seluruh prajurit kucing.',
-      3: 'Regenerasi +8 HP Kastil/detik dan +30% kerusakan pasukan!',
-      4: 'Regenerasi +14 HP Kastil/detik dan +40% kerusakan pasukan.',
-      5: 'Regenerasi +20 HP Kastil/detik dan +52% kerusakan pasukan.',
-      6: 'Puncak Aegis Abadi: +30 HP/detik dan +68% kerusakan pasukan!',
+      1: 'Duri gerbang memantulkan kerusakan dan +6% kerusakan pasukan.',
+      2: 'Duri lebih tajam dan +12% kerusakan seluruh prajurit kucing.',
+      3: 'Regenerasi +5 HP Kastil/detik dan +18% kerusakan pasukan!',
+      4: 'Regenerasi +9 HP Kastil/detik dan +24% kerusakan pasukan.',
+      5: 'Regenerasi +13 HP Kastil/detik dan +30% kerusakan pasukan.',
+      6: 'Puncak Aegis Abadi: +18 HP/detik dan +36% kerusakan pasukan!',
     },
   },
 };
@@ -354,11 +358,11 @@ export const CASTLE_SERVICES = {
     art: 'def_wall',
     category: 'defense',
     name: 'Batu Granit Benteng',
-    desc: 'Meningkatkan HP Maksimum Kastil +260 dan langsung memulihkan +260 HP.',
+    desc: 'Meningkatkan HP Maksimum Kastil +240 dan langsung memulihkan +240 HP.',
     rarity: 'common',
-    baseCost: 85,
-    costScale: 1.48,
-    maxLevel: 10,
+    baseCost: 95,
+    costScale: 1.62,
+    maxLevel: 8,
     tag: 'HP Kastil',
   },
   castleRepair: {
@@ -366,10 +370,10 @@ export const CASTLE_SERVICES = {
     art: 'def_repair',
     category: 'defense',
     name: 'Perbaikan Cepat Tukang',
-    desc: 'Memulihkan 35% HP Kastil seketika. Tersedia selama kastil terluka.',
+    desc: 'Memulihkan 32% HP Kastil seketika. Tersedia selama kastil terluka.',
     rarity: 'common',
-    baseCost: 65,
-    costScale: 1.18,
+    baseCost: 80,
+    costScale: 1.32,
     maxLevel: 99,
     repeatable: true,
     tag: 'Pulihkan',
@@ -381,10 +385,22 @@ export const CASTLE_SERVICES = {
     name: 'Duri Gerbang Kerajaan',
     desc: 'Memantulkan kerusakan ke setiap monster yang menyerang tembok kastil.',
     rarity: 'rare',
-    baseCost: 95,
-    costScale: 1.55,
+    baseCost: 110,
+    costScale: 1.65,
     maxLevel: 5,
     tag: 'Pantul',
+  },
+  trapMastery: {
+    id: 'trapMastery',
+    art: 'trap_spikes',
+    category: 'traps',
+    name: 'Tempaan Jebakan Baja',
+    desc: 'Meningkatkan +30% kerusakan dan efisiensi seluruh jebakan medan perang.',
+    rarity: 'rare',
+    baseCost: 105,
+    costScale: 1.68,
+    maxLevel: 5,
+    tag: 'Upgrade Jebakan',
   },
 };
 
@@ -435,17 +451,18 @@ export const SYNERGIES = [
   },
 ];
 
-// Free-placement battlefield traps
+// Free-placement battlefield traps (progressive cost scaling per trap type)
 export const TRAPS = {
   spikes: {
     id: 'spikes',
     art: 'trap_spikes',
     name: 'Jebakan Duri Baja',
-    desc: 'Menusuk monster darat yang melintas dengan duri pegas setiap 1.2 detik.',
-    cost: 65,
+    desc: 'Menusuk monster darat yang melintas dengan duri pegas setiap 1.25 detik.',
+    cost: 75,
+    costScale: 1.24,
     radius: 2.3,
-    damage: 36,
-    cooldown: 1.2,
+    damage: 34,
+    cooldown: 1.25,
     rarity: 'common',
     color: 0xd0d8e0,
   },
@@ -453,11 +470,12 @@ export const TRAPS = {
     id: 'fireMine',
     art: 'trap_mine',
     name: 'Ranjau Bara Api',
-    desc: 'Meledak dahsyat saat diinjak monster, membakar semua musuh di sekitarnya. Terisi ulang setiap 5 detik.',
-    cost: 95,
-    radius: 3.4,
-    damage: 95,
-    cooldown: 5.0,
+    desc: 'Meledak saat diinjak monster, membakar semua musuh di sekitarnya. Terisi ulang setiap 5.2 detik.',
+    cost: 110,
+    costScale: 1.26,
+    radius: 3.2,
+    damage: 85,
+    cooldown: 5.2,
     rarity: 'rare',
     color: 0xff6229,
   },
@@ -465,11 +483,12 @@ export const TRAPS = {
     id: 'frostRune',
     art: 'trap_frost',
     name: 'Rune Pembeku',
-    desc: 'Lingkaran sihir es yang memperlambat monster darat 55% dan memberi kerusakan dingin.',
-    cost: 85,
-    radius: 3.2,
-    damage: 18,
-    cooldown: 1.4,
+    desc: 'Lingkaran sihir es yang memperlambat monster darat 48% dan memberi kerusakan dingin.',
+    cost: 95,
+    costScale: 1.25,
+    radius: 3.1,
+    damage: 16,
+    cooldown: 1.45,
     rarity: 'rare',
     color: 0x52dcff,
   },
@@ -482,8 +501,8 @@ export const ABILITIES = {
     art: 'arrow_multi',
     key: '1',
     name: 'Hujan Panah Kerajaan',
-    desc: 'Menghujani kerumunan musuh terpadat dengan 28 anak panah tajam dari langit.',
-    cooldown: 18,
+    desc: 'Menghujani kerumunan musuh terpadat dengan 22 anak panah tajam dari langit.',
+    cooldown: 20,
     rarity: 'rare',
   },
   fireMeteor: {
@@ -491,8 +510,8 @@ export const ABILITIES = {
     art: 'ability_meteor',
     key: '2',
     name: 'Meteor Cakar Api',
-    desc: 'Menjatuhkan meteor raksasa ke target terkuat, menghasilkan ledakan api masif.',
-    cooldown: 26,
+    desc: 'Menjatuhkan meteor raksasa ke target terkuat, menghasilkan ledakan api area.',
+    cooldown: 28,
     rarity: 'epic',
   },
   lionRoar: {
@@ -500,8 +519,8 @@ export const ABILITIES = {
     art: 'ability_roar',
     key: '3',
     name: 'Auman Singa Emas',
-    desc: 'Mempercepat serangan semua kucing +65% selama 8 detik dan memulihkan +140 HP Kastil.',
-    cooldown: 30,
+    desc: 'Mempercepat serangan semua kucing +40% selama 7 detik dan memulihkan +110 HP Kastil.',
+    cooldown: 32,
     rarity: 'legendary',
   },
 };
@@ -708,25 +727,32 @@ export function generateSkillCardChoices(state, count = 3) {
 }
 
 // =========================================================================
-// SEASONAL 30-WAVE DIRECTOR (Cumulative Roster + Middle Boss Lv 5,15,25,35,45 + Major Boss Lv 10,20,30,40,50)
+// SEASONAL 10-WAVE DIRECTOR (Cumulative Roster + Middle Boss Lv 5/15/25/35/45 + Major Boss Lv 10/20/30/40/50)
+// Pacing: W1-3 intro, W4-6 tactical escalation (W5 elite squad), W7-8 heavy pressure, W9 gauntlet, W10 Boss / Final Elite!
 // =========================================================================
 export function generateWavePlan(waveNumber, stageLevel = 1) {
   const stage = getStageConfig(stageLevel);
   const clampedWave = Math.max(1, Math.min(WAVES_PER_LEVEL, waveNumber));
 
-  // Middle Boss appears on Lv 5/15/25/35/45 (Wave 30), Major Boss on Lv 10/20/30/40/50 (Wave 30)
+  // Middle Boss appears on Lv 5/15/25/35/45 (Wave 10), Major Boss on Lv 10/20/30/40/50 (Wave 10)
   const hasLevelBoss = stage.bossCategory !== 'none' && !!stage.bossId;
   const isBossWave = hasLevelBoss && clampedWave === WAVES_PER_LEVEL;
-  const isEliteMilestone = clampedWave === 10 || clampedWave === 20 || (!hasLevelBoss && clampedWave === 30);
+  const isEliteMilestone = clampedWave === 5 || (!hasLevelBoss && clampedWave === WAVES_PER_LEVEL);
 
+  // Varied wave sizes & pacing (not uniform!)
+  const countTable = [0, 8, 11, 13, 15, 16, 18, 20, 22, 24, 22];
+  const baseCount = countTable[clampedWave] || 16;
   const totalCount = isBossWave
-    ? Math.round(16 + stage.seasonPos * 1.1)
-    : Math.round(9 + clampedWave * 2.0 + Math.pow(clampedWave, 1.08));
+    ? Math.round(12 + Math.min(6, stage.seasonPos * 0.5))
+    : Math.round(baseCount + Math.min(5, Math.floor((stage.seasonPos - 1) * 0.5)));
 
-  const baseHpScale = 1 + (clampedWave - 1) * 0.145 + Math.pow(Math.max(0, clampedWave - 10), 1.24) * 0.036;
+  // Smooth non-spongey 10-wave HP curve (Bosses use dedicated bossHpScale so they don't double-multiply!)
+  const baseHpScale = 1 + (clampedWave - 1) * 0.12 + Math.pow(Math.max(0, clampedWave - 5), 1.25) * 0.04;
   const hpScale = +(baseHpScale * stage.hpMult).toFixed(3);
-  const speedScale = Math.min(1.62, +((1 + (clampedWave - 1) * 0.012) * stage.speedMult).toFixed(3));
-  const spawnInterval = Math.max(0.17, 1.0 - clampedWave * 0.023);
+  const bossHpScale = +(stage.hpMult * (stage.bossCategory === 'major' ? 1.05 : 1.0)).toFixed(3);
+  const speedScale = Math.min(1.42, +((1 + (clampedWave - 1) * 0.016) * stage.speedMult).toFixed(3));
+  const intervalTable = [1.0, 1.02, 0.9, 0.82, 0.72, 0.68, 0.62, 0.56, 0.5, 0.46, 0.54];
+  const spawnInterval = intervalTable[clampedWave] || 0.65;
 
   // Strictly use ONLY this level's cumulative seasonal roster (never mixes previous seasons!)
   const pool = stage.cumulativeRoster && stage.cumulativeRoster.length > 0
@@ -736,10 +762,10 @@ export function generateWavePlan(waveNumber, stageLevel = 1) {
 
   const flyers = pool.filter((id) => ENEMY_TYPES[id]?.flying);
   const ranged = pool.filter((id) => ENEMY_TYPES[id]?.behavior === 'ranged');
-  const heavy = pool.filter((id) => (ENEMY_TYPES[id]?.armor || 0) >= 0.25 || (ENEMY_TYPES[id]?.hp || 0) >= 120);
+  const heavy = pool.filter((id) => (ENEMY_TYPES[id]?.armor || 0) >= 0.22 || (ENEMY_TYPES[id]?.hp || 0) >= 120);
   const fast = pool.filter((id) => (ENEMY_TYPES[id]?.speed || 0) >= 4.2 && !ENEMY_TYPES[id]?.flying);
 
-  // Select a focused tactical subset per wave (never blindly dumping every enemy identically)
+  // Select a focused tactical subset per wave matching the 10-wave pacing arc
   let wavePool = [];
   let themeName = `Serbuan ${stage.seasonName} ${clampedWave}`;
 
@@ -750,34 +776,42 @@ export function generateWavePlan(waveNumber, stageLevel = 1) {
   } else if (clampedWave === 1) {
     wavePool = [featured, pool[0]];
     themeName = `Garda Pembuka: ${ENEMY_TYPES[featured]?.name || stage.name}`;
-  } else if (isEliteMilestone) {
+  } else if (clampedWave === 2) {
+    wavePool = [pool[0], featured];
+    themeName = `Gelombang Pengintai ${stage.seasonName}`;
+  } else if (clampedWave === 3) {
+    wavePool = fast.length > 0 ? [fast[0], featured] : [featured, pool[0]];
+    themeName = 'Serbuan Awal Garis Depan';
+  } else if (clampedWave === 4) {
+    wavePool = ranged.length > 0 ? [pool[0], ranged[0], featured] : [featured, pool[Math.min(1, pool.length - 1)]];
+    themeName = ranged.length > 0 ? 'Tekanan Pasukan Jarak Jauh' : 'Barisan Penyerbu Cepat';
+  } else if (clampedWave === 5) {
+    wavePool = pool.slice(-Math.min(3, pool.length));
+    themeName = 'Garda Elit Pertengahan';
+  } else if (clampedWave === 6) {
+    wavePool = flyers.length > 0 ? [flyers[0], pool[0], featured] : heavy.length > 0 ? [heavy[0], featured, pool[0]] : pool.slice(-3);
+    themeName = flyers.length > 0 ? 'Serangan Udara dari Langit' : 'Formasi Perisai Berat';
+  } else if (clampedWave === 7) {
+    const picked = new Set([featured, pool[0]]);
+    if (heavy.length > 0) picked.add(heavy[0]);
+    if (ranged.length > 0) picked.add(ranged[ranged.length - 1]);
+    wavePool = Array.from(picked);
+    themeName = 'Gempuran Gabungan Zirah';
+  } else if (clampedWave === 8) {
+    const picked = new Set([featured]);
+    if (fast.length > 0) picked.add(fast[fast.length - 1]);
+    if (flyers.length > 0) picked.add(flyers[flyers.length - 1]);
+    if (ranged.length > 0) picked.add(ranged[0]);
+    if (picked.size < 2) picked.add(pool[0]);
+    wavePool = Array.from(picked);
+    themeName = 'Kepungan Cepat & Udara';
+  } else if (clampedWave === 9) {
     wavePool = pool.slice(-Math.min(4, pool.length));
-    themeName = clampedWave === 30
-      ? `Serbuan Elit Puncak ${stage.name}`
-      : `Garda Elit Gelombang ${clampedWave}`;
+    themeName = hasLevelBoss ? 'Garda Pengawal Sebelum Bos' : 'Gelombang Persiapan Puncak';
   } else {
-    const pattern = clampedWave % 5;
-    if (pattern === 2 && fast.length > 0) {
-      wavePool = [fast[0], featured];
-      themeName = 'Serbuan Cepat Garis Depan';
-    } else if (pattern === 3 && ranged.length > 0) {
-      wavePool = [pool[0], ranged[clampedWave % ranged.length], featured];
-      themeName = 'Gempuran Pasukan Jarak Jauh';
-    } else if (pattern === 4 && flyers.length > 0) {
-      wavePool = [flyers[clampedWave % flyers.length], pool[0], featured];
-      themeName = 'Serangan Udara dari Langit';
-    } else if (pattern === 0 && heavy.length > 0) {
-      wavePool = [heavy[clampedWave % heavy.length], featured, pool[0]];
-      themeName = 'Barisan Zirah Penghancur';
-    } else {
-      // Tactical mix rotating across unlocked seasonal roster
-      const start = (clampedWave - 1) % pool.length;
-      const picked = new Set([featured, pool[start]]);
-      if (pool.length > 2) picked.add(pool[(start + 1) % pool.length]);
-      if (pool.length > 4 && clampedWave >= 12) picked.add(pool[(start + 2) % pool.length]);
-      wavePool = Array.from(picked);
-      themeName = `Formasi ${stage.seasonName}`;
-    }
+    // Non-boss Wave 10: Challenging Final Elite Encounter (NO forced boss!)
+    wavePool = pool.slice(-Math.min(4, pool.length));
+    themeName = `Serbuan Elit Puncak ${stage.name}`;
   }
 
   // Deduplicate & weight featured new enemy prominently so each level feels distinct
@@ -790,8 +824,10 @@ export function generateWavePlan(waveNumber, stageLevel = 1) {
 
   const queue = [];
   const eliteChance = clampedWave >= 4
-    ? Math.min(0.34, 0.05 + (clampedWave - 4) * 0.01 + (stage.seasonId - 1) * 0.035)
-    : 0;
+    ? Math.min(0.28, 0.06 + (clampedWave - 4) * 0.032 + (stage.seasonId - 1) * 0.02)
+    : clampedWave === 3
+      ? 0.05
+      : 0;
 
   for (let i = 0; i < totalCount; i++) {
     let r = Math.random() * totalW;
@@ -804,10 +840,11 @@ export function generateWavePlan(waveNumber, stageLevel = 1) {
       }
     }
     const isElite = isEliteMilestone
-      ? i % 3 === 0
-      : (clampedWave === 29 ? i % 4 === 0 : i > 2 && Math.random() < eliteChance);
-    const delayJitter = i % 6 === 0 ? spawnInterval * 1.42 : spawnInterval * (0.55 + Math.random() * 0.7);
-    queue.push({ type: chosen, isElite, delay: delayJitter });
+      ? (clampedWave === WAVES_PER_LEVEL ? i % 5 === 0 : i % 6 === 0)
+      : (clampedWave === 9 ? i % 6 === 0 : i > 2 && Math.random() < eliteChance);
+    // Burst-and-breathe spawn cadence so waves feel organic, not metronomic
+    const burstPause = i > 0 && i % 5 === 0 ? spawnInterval * 1.65 : spawnInterval * (0.52 + Math.random() * 0.68);
+    queue.push({ type: chosen, isElite, delay: burstPause });
   }
 
   let bossType = null;
@@ -824,7 +861,8 @@ export function generateWavePlan(waveNumber, stageLevel = 1) {
       isBoss: true,
       bossCategory,
       bossTitle,
-      delay: 1.5,
+      hpScaleOverride: bossHpScale,
+      delay: 1.6,
     });
   }
 
@@ -839,6 +877,7 @@ export function generateWavePlan(waveNumber, stageLevel = 1) {
     bossType,
     bossTitle,
     hpScale,
+    bossHpScale,
     speedScale,
     queue,
   };

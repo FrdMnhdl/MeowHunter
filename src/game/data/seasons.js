@@ -91,9 +91,9 @@ export const SEASONS = [
     middleBossMusic: 'middle_boss',
     majorBossMusic: 'major_boss',
     ambience: 'blizzard',
-    baseHpMult: 1.55,
-    baseSpeedMult: 1.07,
-    baseGoldBonus: 80,
+    baseHpMult: 1.12,
+    baseSpeedMult: 1.04,
+    baseGoldBonus: 15,
     enemyLadder: [
       'snow_goblin',         // Lv 11
       'frost_golem',         // Lv 12
@@ -163,9 +163,9 @@ export const SEASONS = [
     middleBossMusic: 'middle_boss',
     majorBossMusic: 'major_boss',
     ambience: 'volcano',
-    baseHpMult: 2.25,
-    baseSpeedMult: 1.14,
-    baseGoldBonus: 150,
+    baseHpMult: 1.24,
+    baseSpeedMult: 1.08,
+    baseGoldBonus: 30,
     enemyLadder: [
       'ash_imp',             // Lv 21
       'basalt_beetle',       // Lv 22
@@ -235,9 +235,9 @@ export const SEASONS = [
     middleBossMusic: 'middle_boss',
     majorBossMusic: 'major_boss',
     ambience: 'nightforest',
-    baseHpMult: 3.1,
-    baseSpeedMult: 1.2,
-    baseGoldBonus: 220,
+    baseHpMult: 1.36,
+    baseSpeedMult: 1.12,
+    baseGoldBonus: 45,
     enemyLadder: [
       'lunar_sprite',         // Lv 31
       'moss_sentinel',        // Lv 32
@@ -307,9 +307,9 @@ export const SEASONS = [
     middleBossMusic: 'middle_boss',
     majorBossMusic: 'major_boss',
     ambience: 'fortress',
-    baseHpMult: 4.1,
-    baseSpeedMult: 1.26,
-    baseGoldBonus: 300,
+    baseHpMult: 1.48,
+    baseSpeedMult: 1.16,
+    baseGoldBonus: 60,
     enemyLadder: [
       'void_gremlin',          // Lv 41
       'dread_knight',          // Lv 42

@@ -13,8 +13,12 @@ export class VfxSystem {
     this.scene = scene;
     this.camera = camera;
     this.damageLayer = damageLayerEl;
-    this.maxParticles = quality === 'high' ? 420 : 200;
-    this.activeLimit = this.maxParticles;
+    this.quality = quality;
+    this.maxParticles = 420;
+    this.activeLimit = quality === 'low' ? 110 : quality === 'medium' ? 200 : 420;
+    this.burstScale = quality === 'low' ? 0.42 : quality === 'medium' ? 0.68 : 1.0;
+    this.ringLimit = quality === 'low' ? 10 : quality === 'medium' ? 18 : 28;
+    this.sphereLimit = quality === 'low' ? 5 : quality === 'medium' ? 10 : 14;
 
     this._color = new THREE.Color();
     this._projVec = new THREE.Vector3();
@@ -405,13 +409,20 @@ export class VfxSystem {
     this._popupCursor = 0;
   }
 
-  setQuality(q) {
-    this.activeLimit = q === 'high' ? this.maxParticles : Math.floor(this.maxParticles * 0.5);
+  setQuality(q, pixelRatio = null) {
+    this.quality = q;
+    this.activeLimit = q === 'low' ? 110 : q === 'medium' ? 200 : this.maxParticles;
+    this.burstScale = q === 'low' ? 0.42 : q === 'medium' ? 0.68 : 1.0;
+    this.ringLimit = q === 'low' ? 10 : q === 'medium' ? 18 : 28;
+    this.sphereLimit = q === 'low' ? 5 : q === 'medium' ? 10 : 14;
+    if (pixelRatio && this.particlePoints?.material?.uniforms?.uPixelRatio) {
+      this.particlePoints.material.uniforms.uPixelRatio.value = pixelRatio;
+    }
   }
 
   burst(x, y, z, hexColor, count = 8, speed = 5.5, scale = 1.0, hdrGain = 1.35, gravity = 10) {
     this._color.setHex(hexColor).multiplyScalar(hdrGain);
-    const n = Math.min(count, 28);
+    const n = Math.max(1, Math.min(Math.round(count * this.burstScale), 26));
     for (let i = 0; i < n; i++) {
       const p = this.particles[this._pCursor];
       this._pCursor = (this._pCursor + 1) % this.activeLimit;
@@ -436,7 +447,8 @@ export class VfxSystem {
   }
 
   spawnRing(x, y, z, hexColor, maxRadius = 3.2, duration = 0.4, hdrGain = 1.35) {
-    for (let i = 0; i < this.rings.length; i++) {
+    const lim = Math.min(this.ringLimit, this.rings.length);
+    for (let i = 0; i < lim; i++) {
       const r = this.rings[i];
       if (!r.active) {
         r.active = true;
@@ -455,7 +467,8 @@ export class VfxSystem {
   }
 
   spawnBurstSphere(x, y, z, hexColor, maxRadius = 2.6, duration = 0.38) {
-    for (let i = 0; i < this.burstSpheres.length; i++) {
+    const lim = Math.min(this.sphereLimit, this.burstSpheres.length);
+    for (let i = 0; i < lim; i++) {
       const s = this.burstSpheres[i];
       if (!s.active) {
         s.active = true;
@@ -535,6 +548,9 @@ export class VfxSystem {
 
   spawnDamageNumber(x, y, z, text, kind = 'normal') {
     if (!this.damageLayer) return;
+    // On low mobile tier, show only crit & gold numbers to eliminate DOM layout overhead
+    if (this.quality === 'low' && kind !== 'crit' && kind !== 'gold') return;
+    if (this.quality === 'medium' && kind === 'normal' && Math.random() < 0.45) return;
     const pop = this.popups[this._popupCursor];
     this._popupCursor = (this._popupCursor + 1) % this.popups.length;
     pop.active = true;

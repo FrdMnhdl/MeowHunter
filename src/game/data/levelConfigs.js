@@ -29,10 +29,10 @@ function buildLevelConfigs() {
       const bossId = isMiddleBoss || isMajorBoss ? newEnemyId : null;
       const bossDef = bossId ? ENEMY_TYPES[bossId] : null;
 
-      // Progressive per-level stat curve within each season
-      const hpMult = +(season.baseHpMult * (1 + (pos - 1) * 0.085)).toFixed(3);
-      const speedMult = +(season.baseSpeedMult + (pos - 1) * 0.012).toFixed(3);
-      const goldBonus = Math.round(season.baseGoldBonus + (pos - 1) * 14);
+      // Progressive per-level stat curve within each season (fair, non-spongey climb)
+      const hpMult = +(season.baseHpMult * (1 + (pos - 1) * 0.045)).toFixed(3);
+      const speedMult = +(season.baseSpeedMult + (pos - 1) * 0.008).toFixed(3);
+      const goldBonus = Math.round(season.baseGoldBonus + (pos - 1) * 5);
 
       const levelTitle = isMajorBoss
         ? `Tahta ${season.name}`
