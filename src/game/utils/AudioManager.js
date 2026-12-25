@@ -816,6 +816,58 @@ export class AudioManager {
       const f = 146.8 - 18 * p;
       return (Math.sin(2 * Math.PI * f * t) * 0.6 + Math.sin(2 * Math.PI * f * 2 * t) * 0.28 + Math.sin(2 * Math.PI * f * 3 * t) * 0.14) * Math.sin(p * Math.PI) * 0.48;
     }, 0.42));
+
+    // Wave Start (warm royal brass fifth + soft war-drum pulse)
+    this.buffers.set('wave_start', makeBuf(0.68, (t, p) => {
+      const drum1 = Math.sin(2 * Math.PI * (88 * Math.exp(-t * 14) + 46) * t) * Math.exp(-t * 16) * 0.52;
+      const dt2 = Math.max(0, t - 0.22);
+      const drum2 = t >= 0.22 ? Math.sin(2 * Math.PI * (82 * Math.exp(-dt2 * 15) + 44) * dt2) * Math.exp(-dt2 * 18) * 0.38 : 0;
+      const hornNotes = [[0.03, 293.66, 0.22], [0.24, 440.0, 0.42]];
+      let horn = 0;
+      for (const [st, hz, dur] of hornNotes) {
+        if (t >= st && t <= st + dur) {
+          const lt = t - st;
+          const env = Math.min(1, lt / 0.035) * Math.pow(Math.max(0, 1 - lt / dur), 1.15);
+          horn += (Math.sin(2 * Math.PI * hz * lt) * 0.56 + Math.sin(2 * Math.PI * hz * 2 * lt) * 0.26 + Math.sin(2 * Math.PI * hz * 3 * lt) * 0.1) * env;
+        }
+      }
+      return Math.tanh((drum1 + drum2 + horn * 0.62) * (1 - p * 0.15)) * 0.68;
+    }, 0.55));
+
+    // Elite / Peak Wave Start (tense minor horn + triple war-drum roll)
+    this.buffers.set('wave_elite', makeBuf(0.86, (t, p) => {
+      let drums = 0;
+      for (const dt0 of [0, 0.18, 0.36]) {
+        if (t >= dt0) {
+          const ld = t - dt0;
+          drums += Math.sin(2 * Math.PI * (96 * Math.exp(-ld * 13) + 42) * ld) * Math.exp(-ld * 15) * 0.46;
+        }
+      }
+      const notes = [[0.02, 220.0, 0.2], [0.21, 261.63, 0.2], [0.4, 329.63, 0.44]];
+      let horn = 0;
+      for (const [st, hz, dur] of notes) {
+        if (t >= st && t <= st + dur) {
+          const lt = t - st;
+          const env = Math.min(1, lt / 0.03) * Math.pow(Math.max(0, 1 - lt / dur), 1.1);
+          horn += (Math.sin(2 * Math.PI * hz * lt) * 0.54 + Math.sin(2 * Math.PI * hz * 2 * lt) * 0.28 + Math.sin(2 * Math.PI * hz * 3 * lt) * 0.12) * env;
+        }
+      }
+      return Math.tanh((drums + horn * 0.68) * (1 - p * 0.12)) * 0.72;
+    }, 0.52));
+
+    // Wave Clear (uplifting harp/chime triad resolving to octave)
+    this.buffers.set('wave_clear', makeBuf(0.64, (t, p) => {
+      const notes = [[0.0, 587.33], [0.09, 739.99], [0.18, 880.0], [0.28, 1174.66]];
+      let sig = 0;
+      for (const [st, hz] of notes) {
+        if (t >= st) {
+          const lt = t - st;
+          const env = Math.min(1, lt / 0.012) * Math.exp(-lt * 4.2);
+          sig += (Math.sin(2 * Math.PI * hz * lt) * 0.55 + Math.sin(2 * Math.PI * hz * 2 * lt) * 0.2) * env;
+        }
+      }
+      return Math.tanh(sig * 0.65) * 0.52 * (1 - p * 0.18);
+    }, 0.78));
     this.buffers.set('castle_hit', makeBuf(0.2, (t, p) => (Math.sin(2 * Math.PI * (95 - 35 * p) * t) * 0.65 + (Math.random() * 2 - 1) * 0.38) * Math.pow(1 - p, 1.8) * 0.56, 0.32));
     this.buffers.set('collapse', makeBuf(2.15, (t, p) => {
       const masterEnv = Math.min(1, t / 0.08) * Math.pow(1 - p, 0.85);
@@ -875,7 +927,15 @@ export class AudioManager {
     if (voice.isPlaying) voice.stop();
     voice.setBuffer(buffer);
 
-    const fixedPitch = type === 'collapse' || type === 'boss' || type === 'victory' || type === 'defeat' || type.startsWith('ui_');
+    const fixedPitch =
+      type === 'collapse' ||
+      type === 'boss' ||
+      type === 'victory' ||
+      type === 'defeat' ||
+      type === 'wave_start' ||
+      type === 'wave_elite' ||
+      type === 'wave_clear' ||
+      type.startsWith('ui_');
     voice.setPlaybackRate(fixedPitch ? 1.0 : 0.92 + Math.random() * 0.16);
 
     const baseScale =
@@ -885,9 +945,11 @@ export class AudioManager {
           ? 0.35
           : type === 'slash'
             ? 0.85
-            : type === 'collapse' || type === 'victory'
-              ? 0.92
-              : 0.72;
+            : type === 'wave_start' || type === 'wave_elite' || type === 'wave_clear'
+              ? 0.82
+              : type === 'collapse' || type === 'victory'
+                ? 0.92
+                : 0.72;
     voice.setVolume(Math.min(1.0, baseScale * this.settings.sfxVolume));
     voice.play();
   }

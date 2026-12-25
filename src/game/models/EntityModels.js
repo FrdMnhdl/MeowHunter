@@ -108,6 +108,24 @@ function initSharedAssets() {
   g.mushCap = new THREE.SphereGeometry(0.62, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
   g.orcTorso = new THREE.BoxGeometry(1.15, 1.1, 0.78);
   g.orcHead = new THREE.BoxGeometry(0.62, 0.58, 0.58);
+  // Shared Dark Knight & Knight armor/weapon geometries (cached once for zero per-spawn allocation)
+  g.dkBoot = new THREE.BoxGeometry(0.24, 0.16, 0.34);
+  g.dkLeg = new THREE.CylinderGeometry(0.12, 0.1, 0.54, 8);
+  g.dkCuirass = new THREE.CylinderGeometry(0.46, 0.36, 0.78, 8);
+  g.dkTasset = new THREE.BoxGeometry(0.26, 0.32, 0.1);
+  g.dkPauldron = new THREE.SphereGeometry(0.27, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.65);
+  g.dkHelm = new THREE.CylinderGeometry(0.27, 0.3, 0.44, 10);
+  g.dkHelmDome = new THREE.SphereGeometry(0.275, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.5);
+  g.dkHorn = new THREE.ConeGeometry(0.065, 0.34, 6);
+  g.dkSwordBlade = new THREE.BoxGeometry(0.11, 1.12, 0.045);
+  g.dkSwordTip = new THREE.ConeGeometry(0.08, 0.28, 4);
+  g.dkShieldTop = new THREE.BoxGeometry(0.1, 0.52, 0.54);
+  g.dkShieldBot = new THREE.ConeGeometry(0.28, 0.42, 4);
+  g.catPauldron = new THREE.SphereGeometry(0.17, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62);
+  g.catShieldTop = new THREE.BoxGeometry(0.1, 0.38, 0.44);
+  g.catShieldBot = new THREE.ConeGeometry(0.23, 0.32, 4);
+  g.catBlade = new THREE.BoxGeometry(0.075, 0.72, 0.14);
+  g.catBladeTip = new THREE.ConeGeometry(0.095, 0.24, 4);
   g.rangedRobe = new THREE.ConeGeometry(0.54, 1.25, 10);
   g.bossTorso = new THREE.DodecahedronGeometry(1.35, 0);
   g.bossCore = new THREE.OctahedronGeometry(0.62, 0);
@@ -338,38 +356,83 @@ export function createCatModel(catClass) {
     bowTipBot.position.set(0, -0.35, -0.18);
     weaponPivot.add(bowTipTop, bowTipBot);
   } else if (catClass === 'knight') {
-    // Steel Breastplate & Royal Crimson Cape
-    const armor = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.38, 0.58, 10), m.steel);
-    armor.position.set(0, 0.54, 0);
+    // Sculpted Steel Breastplate, Gold Gorget Trim, Twin Pauldrons & Royal Crimson Cape
+    const armor = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.33, 0.54, 10), m.steel);
+    armor.position.set(0, 0.55, 0);
     rig.add(armor);
-    capeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.65, 0.08), m.crimson);
-    capeMesh.position.set(0, 0.52, 0.32);
-    capeMesh.rotation.x = 0.18;
+    const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.38, 0.24), m.steel);
+    chestPlate.position.set(0, 0.58, -0.2);
+    rig.add(chestPlate);
+    const gorget = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.042, 6, 14), m.gold);
+    gorget.rotation.x = Math.PI / 2;
+    gorget.position.set(0, 0.78, 0);
+    rig.add(gorget);
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.04, 6, 14), m.leather);
+    belt.rotation.x = Math.PI / 2;
+    belt.position.set(0, 0.36, 0);
+    rig.add(belt);
+    for (const sx of [-0.36, 0.36]) {
+      const pauldron = new THREE.Mesh(g.catPauldron, m.steel);
+      pauldron.position.set(sx, 0.74, -0.02);
+      pauldron.rotation.z = sx < 0 ? 0.32 : -0.32;
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.02, 6, 12), m.gold);
+      trim.rotation.x = Math.PI / 2;
+      trim.position.y = 0.01;
+      pauldron.add(trim);
+      rig.add(pauldron);
+    }
+    capeMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 0.66, 8, 1, true, Math.PI * 0.72, Math.PI * 0.56), m.crimson);
+    capeMesh.material.side = THREE.DoubleSide;
+    capeMesh.position.set(0, 0.52, 0.16);
+    capeMesh.rotation.x = 0.22;
     rig.add(capeMesh);
 
-    // Steel Sallet Helm Band + Gold Crest
-    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.48), m.steel);
-    helm.position.set(0, 0.06, 0.02);
+    // Steel Sallet Helm Band + Sculpted Arched Crimson Plume Crest
+    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.44, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.46), m.steel);
+    helm.position.set(0, 0.07, 0.02);
     headGroup.add(helm);
-    const plume = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.28, 0.45), m.crimson);
-    plume.position.set(0, 0.52, 0.06);
+    const helmRim = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.028, 6, 16), m.gold);
+    helmRim.rotation.x = Math.PI / 2;
+    helmRim.position.set(0, 0.12, 0.02);
+    headGroup.add(helmRim);
+    const plume = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.068, 7, 12, Math.PI * 0.85), m.crimson);
+    plume.rotation.y = Math.PI / 2;
+    plume.rotation.z = 0.25;
+    plume.position.set(0, 0.44, 0.06);
     headGroup.add(plume);
 
-    // Kite Shield on left paw
-    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.62, 0.48), m.steel);
-    shield.position.set(-0.42, 0.56, -0.22);
-    shield.rotation.y = 0.45;
-    const shieldBoss = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), m.gold);
-    shieldBoss.position.set(-0.06, 0, 0);
-    shield.add(shieldBoss);
-    rig.add(shield);
+    // Tapered Royal Kite Shield on left paw
+    const shieldGroup = new THREE.Group();
+    shieldGroup.position.set(-0.46, 0.56, -0.2);
+    shieldGroup.rotation.y = 0.48;
+    const shieldTop = new THREE.Mesh(g.catShieldTop, m.steel);
+    shieldTop.position.y = 0.12;
+    const shieldBot = new THREE.Mesh(g.catShieldBot, m.steel);
+    shieldBot.rotation.x = Math.PI;
+    shieldBot.rotation.y = Math.PI / 4;
+    shieldBot.scale.set(0.32, 1, 1.32);
+    shieldBot.position.y = -0.23;
+    const shieldGoldFace = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.3), m.crimson);
+    shieldGoldFace.position.set(-0.01, 0.06, 0);
+    const shieldBoss = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), m.gold);
+    shieldBoss.position.set(-0.07, 0.08, 0);
+    shieldGroup.add(shieldTop, shieldBot, shieldGoldFace, shieldBoss);
+    rig.add(shieldGroup);
 
-    // Broadsword
-    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.08), m.gold);
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.88, 0.18), m.steel);
-    blade.position.set(0, 0.48, 0);
-    weaponPivot.position.set(0.42, 0.62, -0.15);
-    weaponPivot.add(hilt, blade);
+    // Forged Royal Broadsword (pommel, grip, crossguard, blade & tapered point)
+    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), m.gold);
+    pommel.position.set(0, -0.18, 0);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.2, 7), m.leather);
+    grip.position.set(0, -0.07, 0);
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.075, 0.09), m.gold);
+    const blade = new THREE.Mesh(g.catBlade, m.steel);
+    blade.position.set(0, 0.4, 0);
+    const bladeTip = new THREE.Mesh(g.catBladeTip, m.steel);
+    bladeTip.rotation.y = Math.PI / 4;
+    bladeTip.scale.set(0.56, 1, 1.05);
+    bladeTip.position.set(0, 0.88, 0);
+    weaponPivot.position.set(0.45, 0.62, -0.14);
+    weaponPivot.add(pommel, grip, hilt, blade, bladeTip);
   } else if (catClass === 'mage') {
     // Starry Royal Indigo Robe
     const robe = new THREE.Mesh(new THREE.ConeGeometry(0.44, 0.86, 12), m.indigoCloth);
@@ -830,6 +893,153 @@ export function createEnemyModel(type, isElite = false) {
     bodyGroup.add(torso, head, pauldronL, pauldronR, club);
     animRefs.weapon = club;
     animRefs.flashMeshes.push(torso, head);
+  } else if (arch === 'dark_knight') {
+    // Dedicated Armored Dark Knight (Ksatria Kelam): Greathelm with horns & glowing visor,
+    // articulated greaves, breastplate with chest rune, spiked pauldrons, cape, kite shield & runed greatsword!
+    const plateColor = new THREE.Color(primaryHex).lerp(new THREE.Color(0x5c5378), 0.42).getHex();
+    const plateMat = makeMat(plateColor, 0.42, 0.38, 0x1a132c, 0.35);
+    const trimMat = makeMat(0xa5b1cf, 0.32, 0.46, 0x262b3d, 0.2);
+    const bladeMat = makeMat(0xe2ecf8, 0.24, 0.45, 0x3b4963, 0.28);
+    const capeMat = makeMat(0x461c3d, 0.78, 0.08, 0x1c0a18, 0.22);
+    capeMat.side = THREE.DoubleSide;
+    const runeMat = makeMat(accentHex, 0.15, 0.2, accentHex, 1.85);
+
+    // Articulated armored legs (bipedal stride animation in EnemySystem)
+    const strideLegs = [];
+    for (const sx of [-0.24, 0.24]) {
+      const legPivot = new THREE.Group();
+      legPivot.position.set(sx, 0.62, 0);
+      const greave = new THREE.Mesh(g.dkLeg, plateMat);
+      greave.position.y = -0.28;
+      greave.castShadow = true;
+      const knee = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), trimMat);
+      knee.position.set(0, -0.16, 0.1);
+      const boot = new THREE.Mesh(g.dkBoot, trimMat);
+      boot.position.set(0, -0.54, 0.05);
+      legPivot.add(greave, knee, boot);
+      bodyGroup.add(legPivot);
+      strideLegs.push(legPivot);
+    }
+    animRefs.strideLegs = strideLegs;
+
+    // Armored Cuirass, Tassets & Glowing Chest Rune Core
+    const cuirass = new THREE.Mesh(g.dkCuirass, plateMat);
+    cuirass.position.y = 1.04;
+    cuirass.castShadow = true;
+    const chestRidge = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.46, 0.22), trimMat);
+    chestRidge.position.set(0, 1.1, 0.34);
+    const chestRune = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), runeMat);
+    chestRune.scale.set(0.85, 1.4, 0.55);
+    chestRune.position.set(0, 1.14, 0.45);
+    const waistBelt = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.055, 6, 12), trimMat);
+    waistBelt.rotation.x = Math.PI / 2;
+    waistBelt.position.y = 0.72;
+    for (const sx of [-0.28, 0, 0.28]) {
+      const tasset = new THREE.Mesh(g.dkTasset, plateMat);
+      tasset.position.set(sx, 0.62, 0.32);
+      tasset.rotation.x = -0.18;
+      bodyGroup.add(tasset);
+    }
+    bodyGroup.add(cuirass, chestRidge, chestRune, waistBelt);
+
+    // Layered Spiked Pauldrons
+    for (const sx of [-0.56, 0.56]) {
+      const pGrp = new THREE.Group();
+      pGrp.position.set(sx, 1.38, 0);
+      pGrp.rotation.z = sx < 0 ? 0.35 : -0.35;
+      const dome = new THREE.Mesh(g.dkPauldron, plateMat);
+      dome.castShadow = true;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.032, 6, 12), trimMat);
+      rim.rotation.x = Math.PI / 2;
+      const spike = new THREE.Mesh(g.dkHorn, trimMat);
+      spike.scale.set(0.85, 0.85, 0.85);
+      spike.position.set(sx < 0 ? -0.14 : 0.14, 0.22, 0);
+      spike.rotation.z = sx < 0 ? 0.55 : -0.55;
+      pGrp.add(dome, rim, spike);
+      bodyGroup.add(pGrp);
+    }
+
+    // Billowing Tattered Shadow Cape
+    const capePivot = new THREE.Group();
+    capePivot.position.set(0, 1.38, -0.34);
+    const cape = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.15, 2, 2), capeMat);
+    cape.position.set(0, -0.55, -0.08);
+    cape.rotation.x = 0.2;
+    capePivot.add(cape);
+    bodyGroup.add(capePivot);
+    animRefs.cape = capePivot;
+
+    // Horned Knight Greathelm with Glowing Visor Slit
+    const helmGrp = new THREE.Group();
+    helmGrp.position.set(0, 1.66, 0.02);
+    const helmBody = new THREE.Mesh(g.dkHelm, plateMat);
+    helmBody.castShadow = true;
+    const helmDome = new THREE.Mesh(g.dkHelmDome, plateMat);
+    helmDome.position.y = 0.21;
+    const helmCrest = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.44), runeMat);
+    helmCrest.position.set(0, 0.42, -0.02);
+    const browBar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.14), trimMat);
+    browBar.position.set(0, 0.12, 0.26);
+    const visorGlow = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.065, 0.08), runeMat);
+    visorGlow.position.set(0, 0.04, 0.275);
+    const nasalGuard = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.26, 0.09), trimMat);
+    nasalGuard.position.set(0, -0.02, 0.29);
+    for (const sx of [-1, 1]) {
+      const horn = new THREE.Mesh(g.dkHorn, trimMat);
+      horn.position.set(sx * 0.26, 0.34, 0.04);
+      horn.rotation.z = -sx * 0.62;
+      horn.rotation.x = 0.25;
+      helmGrp.add(horn);
+    }
+    helmGrp.add(helmBody, helmDome, helmCrest, browBar, visorGlow, nasalGuard);
+    bodyGroup.add(helmGrp);
+
+    // Left-Arm Sculpted Dark Kite Shield with Glowing Emblem
+    const shieldArm = new THREE.Group();
+    shieldArm.position.set(-0.62, 1.04, 0.24);
+    shieldArm.rotation.y = -0.52;
+    const shTop = new THREE.Mesh(g.dkShieldTop, plateMat);
+    shTop.position.y = 0.14;
+    shTop.castShadow = true;
+    const shBot = new THREE.Mesh(g.dkShieldBot, plateMat);
+    shBot.rotation.x = Math.PI;
+    shBot.rotation.y = Math.PI / 4;
+    shBot.scale.set(0.32, 1, 1.36);
+    shBot.position.y = -0.32;
+    const shRim = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.46, 0.44), trimMat);
+    shRim.position.set(0.01, 0.1, 0);
+    const shGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), runeMat);
+    shGem.scale.set(0.6, 1.35, 0.9);
+    shGem.position.set(0.08, 0.08, 0);
+    shieldArm.add(shTop, shBot, shRim, shGem);
+    bodyGroup.add(shieldArm);
+
+    // Right-Arm Articulated Runed Greatsword (pivoted at shoulder for smooth cleave swing)
+    const swordPivot = new THREE.Group();
+    swordPivot.position.set(0.66, 1.24, 0.16);
+    swordPivot.rotation.set(0.58, 0, -0.2);
+    const armGauntlet = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.42, 7), trimMat);
+    armGauntlet.position.set(0, -0.12, 0.16);
+    armGauntlet.rotation.x = 0.72;
+    const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), trimMat);
+    pommel.position.set(0, -0.34, 0.34);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.26, 6), m.leather);
+    grip.position.set(0, -0.18, 0.34);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.095, 0.11), trimMat);
+    guard.position.set(0, -0.02, 0.34);
+    const blade = new THREE.Mesh(g.dkSwordBlade, bladeMat);
+    blade.position.set(0, 0.56, 0.34);
+    blade.castShadow = true;
+    const bladeRune = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.9, 0.065), runeMat);
+    bladeRune.position.set(0, 0.52, 0.34);
+    const bladeTip = new THREE.Mesh(g.dkSwordTip, bladeMat);
+    bladeTip.rotation.y = Math.PI / 4;
+    bladeTip.scale.set(0.95, 1, 0.42);
+    bladeTip.position.set(0, 1.25, 0.34);
+    swordPivot.add(armGauntlet, pommel, grip, guard, blade, bladeRune, bladeTip);
+    bodyGroup.add(swordPivot);
+    animRefs.weapon = swordPivot;
+    animRefs.flashMeshes.push(cuirass, helmBody, shTop);
   } else if (arch === 'ranged') {
     const robeMat = makeMat(primaryHex, 0.72, 0.12);
     const orbMat = makeMat(accentHex, 0.18, 0.15, accentHex, 1.75);

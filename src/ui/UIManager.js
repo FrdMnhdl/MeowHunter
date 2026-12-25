@@ -242,7 +242,10 @@ export class UIManager {
     this.game = game;
     this.activePanel = null;
     this._bannerTimeout = null;
+    this._bannerFadeTimeout = null;
+    this._hideTimers = new WeakMap();
     this._rewardCallback = null;
+    this._rewardPicking = false;
     this._lastSkillSig = null;
     this._lastRelicSig = null;
     this._lastBossKey = '';
@@ -568,12 +571,55 @@ export class UIManager {
     this.el.portraitHint.classList.toggle('hidden', !show);
   }
 
+  _openModal(el) {
+    if (!el) return;
+    const prevTimer = this._hideTimers.get(el);
+    if (prevTimer) {
+      clearTimeout(prevTimer);
+      this._hideTimers.delete(el);
+    }
+    el.classList.remove('is-leaving', 'hidden');
+    void el.offsetWidth;
+  }
+
+  _closeModal(el, onClosed = null, instant = false) {
+    if (!el) {
+      if (onClosed) onClosed();
+      return;
+    }
+    const prevTimer = this._hideTimers.get(el);
+    if (prevTimer) {
+      clearTimeout(prevTimer);
+      this._hideTimers.delete(el);
+    }
+    if (el.classList.contains('hidden')) {
+      el.classList.remove('is-leaving');
+      if (onClosed) onClosed();
+      return;
+    }
+    if (instant) {
+      el.classList.remove('is-leaving');
+      el.classList.add('hidden');
+      if (onClosed) onClosed();
+      return;
+    }
+    el.classList.add('is-leaving');
+    const timer = setTimeout(() => {
+      this._hideTimers.delete(el);
+      el.classList.remove('is-leaving');
+      el.classList.add('hidden');
+      if (onClosed) onClosed();
+    }, 200);
+    this._hideTimers.set(el, timer);
+  }
+
   _clearGameModals() {
-    this.closePanel();
-    this.el.pauseBackdrop.classList.add('hidden');
-    this.el.gameoverBackdrop.classList.add('hidden');
-    this.el.victoryBackdrop.classList.add('hidden');
-    this.el.rewardBackdrop.classList.add('hidden');
+    this.closePanel(true);
+    this._closeModal(this.el.pauseBackdrop, null, true);
+    this._closeModal(this.el.gameoverBackdrop, null, true);
+    this._closeModal(this.el.victoryBackdrop, null, true);
+    this._closeModal(this.el.rewardBackdrop, null, true);
+    this._rewardPicking = false;
     this.el.btnPause.textContent = 'Jeda';
   }
 
@@ -733,7 +779,7 @@ export class UIManager {
       this.el.levelSelectedInfo.textContent = `Terkunci. Selesaikan Level ${activeCfg.id - 1} terlebih dahulu untuk membuka wilayah ini.`;
     } else if (activeCfg.bossCategory !== 'none') {
       const role = ENEMY_TYPES[activeCfg.bossId]?.role || 'Bos Musim';
-      this.el.levelSelectedInfo.textContent = `Hadapi ${activeCfg.bossName} (${role}) di puncak Gelombang 30!`;
+      this.el.levelSelectedInfo.textContent = `Hadapi ${activeCfg.bossName} (${role}) di puncak Gelombang ${WAVES_PER_LEVEL}!`;
     } else {
       this.el.levelSelectedInfo.textContent = `Musuh Baru: ${activeCfg.newEnemyName} (${activeCfg.newEnemyRole}) · ${activeCfg.cumulativeRoster.length} jenis musuh aktif`;
     }
@@ -750,12 +796,12 @@ export class UIManager {
     this.game.audio.unlock();
     this.game.audio.play('ui_modal');
     this._syncAudioControls();
-    this.el.settingsBackdrop.classList.remove('hidden');
+    this._openModal(this.el.settingsBackdrop);
   }
 
   closeSettings() {
     this.game.audio.play('ui_click');
-    this.el.settingsBackdrop.classList.add('hidden');
+    this._closeModal(this.el.settingsBackdrop);
   }
 
   _syncAudioControls() {
@@ -816,14 +862,14 @@ export class UIManager {
     this.el.btnMenuCredits.addEventListener('click', () => {
       this.game.audio.unlock();
       this.game.audio.play('ui_modal');
-      this.el.creditsBackdrop.classList.remove('hidden');
+      this._openModal(this.el.creditsBackdrop);
     });
     this.el.btnCloseCredits.addEventListener('click', () => {
       this.game.audio.play('ui_click');
-      this.el.creditsBackdrop.classList.add('hidden');
+      this._closeModal(this.el.creditsBackdrop);
     });
     this.el.creditsBackdrop.addEventListener('click', (ev) => {
-      if (ev.target === this.el.creditsBackdrop) this.el.creditsBackdrop.classList.add('hidden');
+      if (ev.target === this.el.creditsBackdrop) this._closeModal(this.el.creditsBackdrop);
     });
 
     this.el.btnLevelsBack.addEventListener('click', () => {
@@ -1010,7 +1056,7 @@ export class UIManager {
     window.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') {
         if (!this.el.settingsBackdrop.classList.contains('hidden')) this.closeSettings();
-        else if (!this.el.creditsBackdrop.classList.contains('hidden')) this.el.creditsBackdrop.classList.add('hidden');
+        else if (!this.el.creditsBackdrop.classList.contains('hidden')) this._closeModal(this.el.creditsBackdrop);
         else if (this.game.mode !== 'playing') {
           if (!this.el.levelSelect.classList.contains('hidden')) {
             this.el.levelSelect.classList.add('hidden');
@@ -1047,7 +1093,6 @@ export class UIManager {
     if (this.game.gameOver || this.game.victory) return;
     this.closePanel();
     const isPaused = this.game.togglePause();
-    this.el.pauseBackdrop.classList.toggle('hidden', !isPaused);
     this.el.btnPause.textContent = isPaused ? 'Lanjut' : 'Jeda';
     if (isPaused) {
       const st = this.game.state;
@@ -1057,7 +1102,10 @@ export class UIManager {
         <div class="stat-chip"><span>Monster Kalah</span><strong>${st.enemiesKilled}</strong></div>
         <div class="stat-chip"><span>Skill Aktif</span><strong>${st.skillSlots.length}/${MAX_SKILL_SLOTS}</strong></div>
       `;
+      this._openModal(this.el.pauseBackdrop);
       this.el.btnResume.focus();
+    } else {
+      this._closeModal(this.el.pauseBackdrop);
     }
   }
 
@@ -1067,19 +1115,19 @@ export class UIManager {
     this.activePanel = panelId;
     const meta = PANEL_META[panelId];
     this.el.panelTitle.textContent = meta.title;
-    this.el.panelBackdrop.classList.remove('hidden');
+    this._openModal(this.el.panelBackdrop);
 
     this.el.leftNav.querySelectorAll('.nav-orb').forEach((btn) => {
       btn.classList.toggle('selected', btn.dataset.panel === panelId);
     });
 
-    this.renderPanelBody();
+    this.renderPanelBody(true);
     this.el.btnClosePanel.focus();
   }
 
-  closePanel() {
+  closePanel(instant = false) {
     this.activePanel = null;
-    this.el.panelBackdrop.classList.add('hidden');
+    this._closeModal(this.el.panelBackdrop, null, instant);
     this.el.leftNav.querySelectorAll('.nav-orb').forEach((btn) => btn.classList.remove('selected'));
   }
 
@@ -1136,12 +1184,20 @@ export class UIManager {
     }
   }
 
-  renderPanelBody() {
+  renderPanelBody(animateCards = false) {
     if (!this.activePanel) return;
     const st = this.game.state;
     this.el.panelGold.textContent = st.gold;
     const body = this.el.panelBody;
     body.innerHTML = '';
+
+    const applyCardEnter = () => {
+      if (!animateCards) return;
+      body.querySelectorAll('.upgrade-card').forEach((card, idx) => {
+        card.classList.add('card-enter');
+        card.style.animationDelay = `${0.04 + Math.min(idx, 5) * 0.045}s`;
+      });
+    };
 
     if (this.activePanel === 'cats') {
       const grid = document.createElement('div');
@@ -1184,6 +1240,7 @@ export class UIManager {
         grid.appendChild(card);
       }
       body.appendChild(grid);
+      applyCardEnter();
 
       body.querySelectorAll('button[data-action]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1228,6 +1285,7 @@ export class UIManager {
         grid.appendChild(card);
       }
       body.appendChild(grid);
+      applyCardEnter();
 
       body.querySelectorAll('button[data-up]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1293,6 +1351,7 @@ export class UIManager {
         grid.appendChild(card);
       }
       body.appendChild(grid);
+      applyCardEnter();
 
       body.querySelectorAll('button[data-up]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1336,6 +1395,7 @@ export class UIManager {
         grid.appendChild(card);
       }
       body.appendChild(grid);
+      applyCardEnter();
 
       body.querySelectorAll('button[data-ab]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1478,6 +1538,10 @@ export class UIManager {
   }
 
   showWaveBanner(sub, title, isBoss = false, bossKind = null, hint = '', bossCategory = 'none') {
+    const banner = this.el.waveBanner;
+    clearTimeout(this._bannerTimeout);
+    clearTimeout(this._bannerFadeTimeout);
+
     this.el.waveBannerSub.textContent = sub;
     this.el.waveBannerTitle.textContent = title;
     this.el.waveBannerIcon.innerHTML = bossKind ? getBossFaceSvg(bossKind, 32, bossCategory) : getCatPawBadgeSvg(30);
@@ -1488,13 +1552,21 @@ export class UIManager {
       this.el.waveBannerHint.textContent = '';
       this.el.waveBannerHint.classList.add('hidden');
     }
-    this.el.waveBanner.classList.toggle('boss-alert', isBoss);
-    this.el.waveBanner.classList.toggle('boss-major', isBoss && bossCategory === 'major');
-    this.el.waveBanner.classList.remove('hidden');
-    clearTimeout(this._bannerTimeout);
+    banner.classList.toggle('boss-alert', isBoss);
+    banner.classList.toggle('boss-major', isBoss && bossCategory === 'major');
+    banner.classList.remove('is-leaving');
+    banner.classList.add('hidden');
+    void banner.offsetWidth;
+    banner.classList.remove('hidden');
+
+    const visibleMs = isBoss ? 3750 : 2250;
     this._bannerTimeout = setTimeout(() => {
-      this.el.waveBanner.classList.add('hidden');
-    }, isBoss ? 4000 : 2500);
+      banner.classList.add('is-leaving');
+      this._bannerFadeTimeout = setTimeout(() => {
+        banner.classList.remove('is-leaving');
+        banner.classList.add('hidden');
+      }, 260);
+    }, visibleMs);
   }
 
   showSynergyUnlock(synergy) {
@@ -1511,8 +1583,9 @@ export class UIManager {
   }
 
   showRewardChoices(kind, choices, onPick) {
-    this.closePanel();
+    this.closePanel(true);
     this._rewardCallback = onPick;
+    this._rewardPicking = false;
     const slotsCount = this.game.state.skillSlots.length;
     const isRelic = kind === 'relic';
 
@@ -1571,23 +1644,28 @@ export class UIManager {
         </div>
       `;
       btn.addEventListener('click', () => {
+        if (this._rewardPicking) return;
+        this._rewardPicking = true;
+        btn.classList.add('is-picked');
         this.game.audio.play('ui_card');
-        this.el.rewardBackdrop.classList.add('hidden');
         const cb = this._rewardCallback;
         this._rewardCallback = null;
-        if (cb) cb(item);
+        this._closeModal(this.el.rewardBackdrop, () => {
+          this._rewardPicking = false;
+          if (cb) cb(item);
+        });
       });
       wrap.appendChild(btn);
     });
 
-    this.el.rewardBackdrop.classList.remove('hidden');
+    this._openModal(this.el.rewardBackdrop);
     const firstBtn = wrap.querySelector('button');
     if (firstBtn) firstBtn.focus();
   }
 
   showVictory(info = {}) {
-    this.closePanel();
-    this.el.rewardBackdrop.classList.add('hidden');
+    this.closePanel(true);
+    this._closeModal(this.el.rewardBackdrop, null, true);
     const st = this.game.state;
     const hasNext = info.hasNextLevel !== undefined ? info.hasNextLevel : st.stageLevel < TOTAL_LEVELS;
     this.el.victoryKicker.textContent = `MUSIM ${st.seasonId} · LEVEL ${st.stageLevel}`;
@@ -1621,13 +1699,13 @@ export class UIManager {
       <div class="stat-chip"><span>Total Emas Diperoleh</span><strong>${st.totalGoldEarned}</strong></div>
       <div class="stat-chip"><span>Waktu Penyelesaian</span><strong>${formatDuration(st.runElapsedSec)}</strong></div>
     `;
-    this.el.victoryBackdrop.classList.remove('hidden');
+    this._openModal(this.el.victoryBackdrop);
     (hasNext ? this.el.btnNextLevel : this.el.btnReplayLevel).focus();
   }
 
   showGameOver() {
-    this.closePanel();
-    this.el.rewardBackdrop.classList.add('hidden');
+    this.closePanel(true);
+    this._closeModal(this.el.rewardBackdrop, null, true);
     const st = this.game.state;
     this.el.gameoverStats.innerHTML = `
       <div class="stat-chip"><span>Musim &amp; Level</span><strong>M${st.seasonId} · Lv.${st.stageLevel}</strong></div>
@@ -1635,7 +1713,7 @@ export class UIManager {
       <div class="stat-chip"><span>Monster Dikalahkan</span><strong>${st.enemiesKilled}</strong></div>
       <div class="stat-chip"><span>Waktu Bertahan</span><strong>${formatDuration(st.runElapsedSec)}</strong></div>
     `;
-    this.el.gameoverBackdrop.classList.remove('hidden');
+    this._openModal(this.el.gameoverBackdrop);
     this.el.btnRestartGameover.focus();
   }
 

@@ -863,7 +863,7 @@ export const ENEMY_TYPES = {
   dread_knight: {
     id: 'dread_knight',
     seasonId: 5,
-    archetype: 'orc',
+    archetype: 'dark_knight',
     name: 'Ksatria Kelam',
     role: 'Zirah Bayangan',
     hp: 202,

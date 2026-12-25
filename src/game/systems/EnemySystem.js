@@ -876,12 +876,35 @@ export class EnemySystem {
           leg.rotation.y = Math.sin(elapsed * 15 + e.phase + l * 1.45) * 0.26;
         }
       }
+      // Bipedal armored march stride & cape sway (Dark Knight)
+      if (e.animRefs.strideLegs) {
+        const moveAmt = Math.hypot(e.vx, e.vz) > 0.25 ? 1 : 0;
+        const swing = Math.sin(elapsed * 7.8 + e.phase) * 0.52 * moveAmt;
+        e.animRefs.strideLegs[0].rotation.x = swing;
+        e.animRefs.strideLegs[1].rotation.x = -swing;
+      }
+      if (e.animRefs.cape) {
+        const moveAmt = Math.hypot(e.vx, e.vz) > 0.25 ? 1 : 0.3;
+        e.animRefs.cape.rotation.x = 0.14 + Math.sin(elapsed * 6.2 + e.phase) * 0.14 * moveAmt;
+      }
       // Boss floating celestial / ice-lance / void halo rotation
       if (e.animRefs.halo) {
         e.animRefs.halo.rotation.z = elapsed * 1.45;
       }
-      if (e.animRefs.weapon && e.isBoss) {
-        e.animRefs.weapon.rotation.x = Math.sin(elapsed * 3.8 + e.phase) * 0.22;
+      if (e.animRefs.weapon) {
+        if (e.isBoss) {
+          e.animRefs.weapon.rotation.x = Math.sin(elapsed * 3.8 + e.phase) * 0.22;
+        } else if (e.navStage === 2) {
+          // Rhythmic sword/club windup and downward cleave against castle gate
+          const strikePhase = Math.max(0, Math.min(1, 1 - e.attackTimer / 1.25));
+          const cleave = strikePhase > 0.72
+            ? 0.42 + ((strikePhase - 0.72) / 0.28) * 1.18
+            : 0.42 - Math.sin((strikePhase / 0.72) * Math.PI) * 0.65;
+          e.animRefs.weapon.rotation.x = cleave;
+        } else {
+          const moveAmt = Math.hypot(e.vx, e.vz) > 0.25 ? 1 : 0.2;
+          e.animRefs.weapon.rotation.x = 0.42 + Math.sin(elapsed * 7.8 + e.phase) * 0.24 * moveAmt;
+        }
       }
 
       if (e.animRefs.core) {

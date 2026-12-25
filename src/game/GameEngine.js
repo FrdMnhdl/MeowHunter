@@ -829,10 +829,12 @@ export class GameEngine {
 
     if (plan.isBossWave) {
       this.audio.setBossMode(true, levelCfg.musicTheme, plan.bossCategory);
+      this.audio.play('boss');
     } else {
       const isIntense = plan.isEliteMilestone || plan.waveNumber >= 8;
       this.audio.setBossMode(false, levelCfg.musicTheme);
       this.audio.setIntensity(isIntense ? 'elite' : 'normal');
+      this.audio.play(isIntense ? 'wave_elite' : 'wave_start');
     }
     this.hooks.onWaveBanner(
       label,
@@ -1293,6 +1295,7 @@ export class GameEngine {
             const nextIsBoss = nextWave === WAVES_PER_LEVEL && levelCfg.bossCategory !== 'none';
             const nextBossKind = nextIsBoss && levelCfg.bossId ? levelCfg.bossId.replace(/^boss_/, '') : null;
             this.audio.setBossMode(false, levelCfg.musicTheme);
+            this.audio.play('wave_clear');
             this.state.waveState = 'intermission';
             this.state.intermissionTimer = nextIsBoss ? 6.0 : 3.2;
             this.hooks.onWaveBanner(
