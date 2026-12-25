@@ -242,6 +242,7 @@ export class UIManager {
       rewardBackdrop: document.getElementById('reward-backdrop'),
       rewardSheet: document.getElementById('reward-sheet'),
       rewardKicker: document.getElementById('reward-kicker'),
+      rewardSubDot: document.getElementById('reward-sub-dot'),
       rewardSlotPill: document.getElementById('reward-slot-pill'),
       rewardTitle: document.getElementById('reward-title'),
       rewardCards: document.getElementById('reward-cards'),
@@ -1745,6 +1746,7 @@ export class UIManager {
     if (!this.el.rewardDetailDrawer) return;
     this.el.rewardDetailDrawer.classList.add('hidden');
     this.el.rewardDetailDrawer.innerHTML = '';
+    this.el.rewardCards?.classList.remove('is-dimmed');
     this.el.rewardCards?.querySelectorAll('.reward-card.is-inspecting').forEach((c) => c.classList.remove('is-inspecting'));
   }
 
@@ -1753,13 +1755,19 @@ export class UIManager {
     if (!drawer) return;
 
     const affectedCats = item.affectedCats || ['all'];
-    const compatHtml = renderCatPortraitsHtml(affectedCats, seasonId, { compact: false, showLabel: true });
+    const isAllCats = affectedCats.includes('all') || affectedCats.length >= 4;
+    const catFacesHtml = renderCatPortraitsHtml(affectedCats, seasonId, {
+      compact: isAllCats || affectedCats.length > 1,
+      showLabel: false,
+    });
+    const compatLabel = item.affectedLabel || (isAllCats ? 'Semua Kucing' : 'Pasukan Kucing');
+
     const starsHtml = !isRelic && item.kind === 'skill' && item.maxLevel > 0
       ? renderStarsHtml(item.nextLevel, item.maxLevel, item.nextLevel - 1)
       : '';
     const lvHeading = !isRelic && item.kind === 'skill'
       ? item.isUpgrade
-        ? `Lv. ${item.currentLevel} → Lv. ${item.nextLevel} / ${item.maxLevel}`
+        ? `Upgrade · Lv. ${item.currentLevel} → ${item.nextLevel} / ${item.maxLevel}`
         : `Baru · Lv. 1 / ${item.maxLevel}`
       : isRelic
         ? 'Relik Bos'
@@ -1767,8 +1775,8 @@ export class UIManager {
 
     const levelCompareHtml = item.isUpgrade && item.currentLevelDesc
       ? `<div class="rd-compare">
-          <div class="rd-compare-row"><span class="rd-lbl">Saat ini (Lv.${item.currentLevel})</span><span>${item.currentLevelDesc}</span></div>
-          <div class="rd-compare-row is-next"><span class="rd-lbl">Berikutnya (Lv.${item.nextLevel})</span><span>${item.desc}</span></div>
+          <div class="rd-compare-row"><span class="rd-lbl">Lv. ${item.currentLevel} saat ini</span><span>${item.currentLevelDesc}</span></div>
+          <div class="rd-compare-row is-next"><span class="rd-lbl">Lv. ${item.nextLevel} berikutnya</span><span>${item.desc}</span></div>
         </div>`
       : `<p class="rd-desc">${item.desc}</p>`;
 
@@ -1777,11 +1785,11 @@ export class UIManager {
     if (synergies.length > 0) {
       const itemsHtml = synergies
         .map((syn) => {
-          const stLabel = syn.status === 'active' ? 'AKTIF' : syn.status === 'ready' ? 'SIAP DIBUKA' : 'TERSEDIA';
+          const stLabel = syn.status === 'active' ? 'Aktif' : syn.status === 'ready' ? 'Siap dibuka' : 'Tersedia';
           const synCats = renderCatPortraitsHtml(syn.affectedCats || ['all'], seasonId, { compact: true, showLabel: false });
           return `
-            <div class="rd-syn-item is-${syn.status}" ${syn.color ? `style="border-color:${syn.color}"` : ''}>
-              <div class="rd-syn-top">
+            <div class="rd-syn-row is-${syn.status}">
+              <div class="rd-syn-line">
                 <div class="rd-syn-formula" aria-hidden="true">
                   <img src="${getCardArtUrl(syn.artSelf)}" width="28" height="20" alt="" />
                   <span>+</span>
@@ -1789,32 +1797,32 @@ export class UIManager {
                   <span>→</span>
                   <img class="rd-syn-res" src="${getCardArtUrl(syn.artResult)}" width="30" height="22" alt="" />
                 </div>
-                <span class="rd-syn-badge is-${syn.status}">${stLabel}</span>
+                <strong class="rd-syn-name">${syn.synergyName}</strong>
+                <span class="rd-syn-status is-${syn.status}">${stLabel}</span>
               </div>
-              <div class="rd-syn-head">
-                <strong>${syn.synergyName}</strong>
-                ${synCats}
+              <div class="rd-syn-detail">
+                <span class="rd-syn-faces">${synCats}</span>
+                <p>${syn.desc}</p>
               </div>
-              <p>${syn.desc}</p>
             </div>
           `;
         })
         .join('');
       synListHtml = `
-        <div class="rd-section">
-          <div class="rd-section-title">Kombinasi Sinergi</div>
+        <section class="rd-section">
+          <h5 class="rd-section-title">Kombinasi Sinergi</h5>
           <div class="rd-syn-list">${itemsHtml}</div>
-        </div>
+        </section>
       `;
     }
 
     drawer.innerHTML = `
       <div class="rd-header">
-        <img class="rd-thumb rarity-${item.rarity}" src="${getCardArtUrl(item.art)}" width="56" height="40" alt="${item.name}" />
+        <img class="rd-thumb" src="${getCardArtUrl(item.art)}" width="64" height="46" alt="${item.name}" />
         <div class="rd-title-wrap">
           <div class="rd-title-row">
             <h4>${item.name}</h4>
-            ${item.rarityLabel ? `<span class="rd-rar rar-${item.rarity}">${item.rarityLabel}</span>` : ''}
+            ${item.rarityLabel ? `<span class="rd-rar-text rar-${item.rarity}">${item.rarityLabel}</span>` : ''}
           </div>
           <div class="rd-meta-line">
             <span>${lvHeading}</span>
@@ -1822,24 +1830,28 @@ export class UIManager {
           </div>
           ${starsHtml ? `<div class="rd-stars">${starsHtml}</div>` : ''}
         </div>
-        <button type="button" class="btn-icon-close rd-close" aria-label="Tutup detail">✕</button>
+        <button type="button" class="rd-close-btn" aria-label="Tutup detail">✕</button>
       </div>
       <div class="rd-body">
-        <div class="rd-compat-bar">
-          ${compatHtml}
+        <div class="rd-compat-line">
+          <div class="rd-compat-who">
+            <span class="rc-faces-inline ${isAllCats ? 'is-all' : ''}">${catFacesHtml}</span>
+            <span class="rd-compat-name">${compatLabel}</span>
+          </div>
           ${item.requirementText ? `<span class="rd-req">${item.requirementText}</span>` : ''}
         </div>
         ${levelCompareHtml}
         ${synListHtml}
       </div>
       <div class="rd-actions">
-        <button type="button" class="btn-secondary rd-btn-back">Tutup</button>
+        <button type="button" class="rd-btn-back">Kembali</button>
         <button type="button" class="btn-primary rd-btn-pick">Pilih Skill Ini</button>
       </div>
     `;
 
+    this.el.rewardCards?.classList.add('is-dimmed');
     drawer.classList.remove('hidden');
-    drawer.querySelector('.rd-close')?.addEventListener('click', () => {
+    drawer.querySelector('.rd-close-btn')?.addEventListener('click', () => {
       this.game.audio.play('ui_click');
       this._closeRewardDetail();
     });
@@ -1869,7 +1881,10 @@ export class UIManager {
     this.el.rewardKicker.textContent = isRelic ? 'Pilih 1 Relik Bos' : `Pilih 1 dari ${choices.length}`;
     if (this.el.rewardSlotPill) {
       this.el.rewardSlotPill.classList.toggle('hidden', isRelic);
-      this.el.rewardSlotPill.textContent = `Slot ${slotsCount}/${MAX_SKILL_SLOTS}`;
+      this.el.rewardSlotPill.textContent = `Slot ${slotsCount} / ${MAX_SKILL_SLOTS}`;
+    }
+    if (this.el.rewardSubDot) {
+      this.el.rewardSubDot.classList.toggle('hidden', isRelic);
     }
 
     this.el.rewardSheet.classList.remove('reveal-animate');
@@ -1880,69 +1895,83 @@ export class UIManager {
     const wrap = this.el.rewardCards;
     wrap.innerHTML = '';
 
-    const synLinkSvg = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><path d="M6.4 9.6L9.6 6.4M5 11L3.7 9.7a2.4 2.4 0 010-3.4l1.5-1.5a2.4 2.4 0 013.4 0M11 5l1.3 1.3a2.4 2.4 0 010 3.4l-1.5 1.5a2.4 2.4 0 01-3.4 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+    const synLinkSvg = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><path d="M6.4 9.6L9.6 6.4M5 11L3.7 9.7a2.4 2.4 0 010-3.4l1.5-1.5a2.4 2.4 0 013.4 0M11 5l1.3 1.3a2.4 2.4 0 010 3.4l-1.5 1.5a2.4 2.4 0 01-3.4 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
 
     choices.forEach((item, idx) => {
       const card = document.createElement('div');
       card.className = `reward-card rarity-${item.rarity}`;
       card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');
-      card.style.animationDelay = `${0.06 + idx * 0.06}s`;
+      card.style.animationDelay = `${0.05 + idx * 0.06}s`;
 
-      // Clean 1-line status + level metadata (zero duplicate stars/rarity clutter!)
-      let statusLineHtml = '';
+      // Pure typographic status + level line (ZERO oval/box badges!)
+      let metaLineHtml = '';
       if (!isRelic && item.kind === 'skill') {
         const isUp = item.isUpgrade;
-        const tagCls = isUp ? 'is-up' : 'is-new';
-        const tagTxt = isUp ? 'UPGRADE' : 'BARU';
+        const statusCls = isUp ? 'is-up' : 'is-new';
+        const statusTxt = isUp ? 'Upgrade' : 'Baru';
         const lvTxt = isUp ? `Lv. ${item.currentLevel} → ${item.nextLevel}` : 'Lv. 1';
-        statusLineHtml = `
-          <div class="rc-status-line">
-            <span class="rc-tag ${tagCls}">${tagTxt}</span>
-            <span class="rc-lv-txt">${lvTxt}</span>
+        metaLineHtml = `
+          <div class="rc-meta-line">
+            <span class="rc-status-word ${statusCls}">${statusTxt}</span>
+            <span class="rc-dot" aria-hidden="true">·</span>
+            <span class="rc-lv-word">${lvTxt}</span>
           </div>
         `;
       } else if (!isRelic && item.kind === 'bonus') {
-        statusLineHtml = `<div class="rc-status-line"><span class="rc-tag is-up">BONUS</span></div>`;
+        metaLineHtml = `<div class="rc-meta-line"><span class="rc-status-word is-up">Bonus Puncak</span></div>`;
       }
 
-      // Expressive Cat Face Portrait(s) docked neatly on artwork corner (no redundant text repetition!)
+      // Integrated unboxed Cat Face Portrait(s) + clean compatibility text at card bottom
       const affectedCats = item.affectedCats || ['all'];
+      const isAllCats = affectedCats.includes('all') || affectedCats.length >= 4;
       const isSingleCat = affectedCats.length === 1 && affectedCats[0] !== 'all';
-      const portraitDockHtml = renderCatPortraitsHtml(affectedCats, seasonId, {
+      const catFacesHtml = renderCatPortraitsHtml(affectedCats, seasonId, {
         compact: !isSingleCat,
         showLabel: false,
       });
+      const shortCatMap = { archer: 'Pemanah', knight: 'Ksatria', mage: 'Penyihir', cannon: 'Meriam' };
+      const compatText = isAllCats
+        ? 'Semua Kucing'
+        : !isSingleCat
+          ? affectedCats.map((c) => shortCatMap[c] || c).join(' · ')
+          : item.affectedLabel || 'Pasukan Kucing';
 
-      // Lightweight Tier-1 Synergy Indicator ONLY (full formula lives in contextual Detail drawer!)
-      let synPillHtml = '';
+      // Pure inline synergy text + icon (ZERO pill/box border!)
+      let synTriggerHtml = '';
       if (item.synergyStatus && item.synergyStatusLabel) {
-        synPillHtml = `
-          <button type="button" class="rc-syn-pill is-${item.synergyStatus}" title="Lihat kombinasi sinergi">
+        synTriggerHtml = `
+          <button type="button" class="rc-syn-link is-${item.synergyStatus}" title="Lihat kombinasi sinergi">
             ${synLinkSvg}<span>${item.synergyStatusLabel}</span>
           </button>
         `;
       }
 
       const detailBtnHtml = !isRelic && item.kind === 'skill'
-        ? `<button type="button" class="rc-detail-btn" aria-label="Lihat detail ${item.name}">Detail</button>`
+        ? `<button type="button" class="rc-detail-link" aria-label="Lihat detail ${item.name}">Detail ›</button>`
         : '';
 
-      card.setAttribute('aria-label', `Pilih ${item.name} (${item.affectedLabel || 'Semua Kucing'}): ${item.desc}`);
+      card.setAttribute('aria-label', `Pilih ${item.name} (${compatText}): ${item.desc}`);
       card.innerHTML = `
         <div class="reward-art-frame">
-          <img class="reward-art" src="${getCardArtUrl(item.art)}" width="220" height="132" alt="${item.name}" />
-          <div class="rc-portrait-dock ${isSingleCat ? 'is-single' : 'is-multi'}" title="${item.affectedLabel || 'Semua Kucing'}">
-            ${portraitDockHtml}
-          </div>
+          <img class="reward-art" src="${getCardArtUrl(item.art)}" width="260" height="146" alt="${item.name}" />
+          ${item.rarityLabel ? `<span class="rc-rarity-text rar-${item.rarity}">${item.rarityLabel}</span>` : ''}
         </div>
         <div class="reward-card-body">
-          ${statusLineHtml}
-          <h3>${item.name}</h3>
-          <p class="rc-effect">${item.desc}</p>
-          <div class="rc-footer">
-            ${synPillHtml || '<span class="rc-footer-spacer"></span>'}
-            ${detailBtnHtml}
+          <div class="rc-main-copy">
+            <h3>${item.name}</h3>
+            ${metaLineHtml}
+            <p class="rc-effect">${item.desc}</p>
+          </div>
+          <div class="rc-bottom-zone">
+            <div class="rc-compat-inline">
+              <span class="rc-faces-inline ${isSingleCat ? 'is-single' : 'is-multi'}">${catFacesHtml}</span>
+              <span class="rc-compat-text">${compatText}</span>
+            </div>
+            <div class="rc-action-row">
+              ${synTriggerHtml || '<span class="rc-footer-spacer"></span>'}
+              ${detailBtnHtml}
+            </div>
           </div>
         </div>
       `;
@@ -1974,8 +2003,8 @@ export class UIManager {
         this._openRewardDetail(item, seasonId, isRelic, commitPick);
       };
 
-      card.querySelector('.rc-detail-btn')?.addEventListener('click', openDetail);
-      card.querySelector('.rc-syn-pill')?.addEventListener('click', openDetail);
+      card.querySelector('.rc-detail-link')?.addEventListener('click', openDetail);
+      card.querySelector('.rc-syn-link')?.addEventListener('click', openDetail);
       card.addEventListener('click', commitPick);
       card.addEventListener('keydown', (ev) => {
         if (ev.key === 'Enter' || ev.key === ' ') {
@@ -1988,8 +2017,10 @@ export class UIManager {
 
     this._openModal(this.el.rewardBackdrop);
     this.game.audio.play('card_reveal');
-    const firstCard = wrap.querySelector('.reward-card');
-    if (firstCard) firstCard.focus();
+    if (this.el.rewardSheet) {
+      this.el.rewardSheet.setAttribute('tabindex', '-1');
+      this.el.rewardSheet.focus({ preventScroll: true });
+    }
   }
 
   showVictory(info = {}) {

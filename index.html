@@ -403,16 +403,17 @@
       </div>
     </div>
 
-    <!-- Skill / Relic Reward Modal (Stage 11 Clean Hierarchy + Contextual Detail Drawer) -->
+    <!-- Skill / Relic Reward Modal (Stage 12 Seamless Editorial Fantasy Cards) -->
     <div id="reward-backdrop" class="modal-backdrop reward-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reward-title">
-      <div class="modal-sheet reward-sheet" id="reward-sheet">
-        <div class="reward-burst-header">
+      <div class="reward-stage" id="reward-sheet">
+        <header class="reward-burst-header">
           <h2 id="reward-title">Pilih Skill</h2>
-          <div class="reward-subline">
+          <p class="reward-subline">
             <span class="reward-subtitle" id="reward-kicker">Pilih 1 dari 3</span>
-            <span class="reward-slot-pill" id="reward-slot-pill">Slot 0/6</span>
-          </div>
-        </div>
+            <span class="reward-sub-dot" id="reward-sub-dot" aria-hidden="true">·</span>
+            <span class="reward-slot-text" id="reward-slot-pill">Slot 0 / 6</span>
+          </p>
+        </header>
         <div id="reward-cards" class="reward-grid"></div>
         <aside id="reward-detail-drawer" class="reward-detail-drawer hidden" aria-label="Detail Skill"></aside>
       </div>
