@@ -100,7 +100,7 @@ export class GameEngine {
     this._initRenderer();
     this._initScene();
     this.menuScene = new MenuScene(this.renderer);
-    this.audio = new AudioManager(this.camera, this.storage.data.audio);
+    this.audio = new AudioManager(this.camera, this.storage.data.audio, this.scene);
     this._initInput();
 
     this.vfx = new VfxSystem(this.scene, this.camera, damageLayerEl, this.quality);
@@ -118,7 +118,7 @@ export class GameEngine {
     // Initialize clean default state while starting on the Living 3D Main Menu
     this.resetRun(1, false);
     this.mode = 'menu';
-    this.audio.setMusicTheme('menu');
+    this.audio.setGameState('MAIN_MENU', { seasonId: 1 });
     this.audio.setAmbience('forest');
     this.renderer.setAnimationLoop(() => this._tick());
   }
@@ -255,8 +255,10 @@ export class GameEngine {
     this.collapsing = false;
     this.mode = 'menu';
     if (this.menuScene) this.menuScene.triggerGateOpen(false);
+    this.audio.stopAllSfx();
+    this.audio.setPausedFilter(false);
     this.audio.setIntensity('normal');
-    this.audio.setMusicTheme('menu');
+    this.audio.setGameState('MAIN_MENU', { seasonId: 1 });
     this.audio.setAmbience('forest');
     if (this.hooks.onModeChange) this.hooks.onModeChange('menu', this.state?.stageLevel || 1);
   }
@@ -561,8 +563,10 @@ export class GameEngine {
     const stageCfg = getStageConfig(stageLevel);
     const levelCfg = getLevelConfig(stageLevel);
     if (applyLevelAudio) {
+      this.audio.stopAllSfx();
+      this.audio.setPausedFilter(false);
       this.audio.setIntensity('normal');
-      this.audio.setMusicTheme(levelCfg.musicTheme);
+      this.audio.setGameState('GAMEPLAY', { seasonId: stageCfg.seasonId });
       this.audio.setAmbience(levelCfg.ambience);
     }
     const emptySkills = {};
@@ -921,11 +925,17 @@ export class GameEngine {
       : `GELOMBANG ${plan.waveNumber}/${WAVES_PER_LEVEL}`;
 
     if (plan.isBossWave) {
-      this.audio.setBossMode(true, levelCfg.musicTheme, plan.bossCategory);
+      this.audio.setGameState(plan.bossCategory === 'middle' ? 'MIDDLE_BOSS' : 'MAJOR_BOSS', {
+        seasonId: this.state.seasonId,
+        bossCategory: plan.bossCategory,
+      });
+      this.audio.setIntensity('boss');
       this.audio.play('boss_warning');
     } else {
       const isIntense = plan.isEliteMilestone || plan.waveNumber >= 8;
-      this.audio.setBossMode(false, levelCfg.musicTheme);
+      this.audio.setGameState(plan.isEliteMilestone ? 'ELITE' : 'GAMEPLAY', {
+        seasonId: this.state.seasonId,
+      });
       this.audio.setIntensity(isIntense ? 'elite' : 'normal');
       this.audio.play(isIntense ? 'wave_elite' : 'wave_start');
     }
@@ -1204,9 +1214,9 @@ export class GameEngine {
     if (isBoss) {
       this.vfx.spawnRing(ex, 0.2, ez, 0xffbe3d, 9.0, 0.65, 2.0);
       this.addCameraShake(0.75);
-      this.audio.play('explosion');
+      this.audio.play('boss_die');
     } else {
-      this.audio.play('enemy_die');
+      this.audio.playEnemyDeath(enemy);
     }
 
     if (enemy.def.poisonBurst) {
@@ -1426,6 +1436,7 @@ export class GameEngine {
       this._collapseVfxTimer = 0;
       this.cancelTrapPlacement();
       this.env.startCollapse();
+      this.audio.stopMusic(0.55);
       this.audio.setIntensity('normal');
       this.audio.play('collapse');
       this.addCameraShake(1.0);
@@ -1449,7 +1460,8 @@ export class GameEngine {
     // STRICT PROGRESSION RULE: Level N+1 unlocks ONLY here when Wave 30 Final Boss is defeated!
     const unlockedNew = this.storage.markLevelCompleted(this.state.stageLevel);
     const levelCfg = getLevelConfig(this.state.stageLevel);
-    this.audio.setBossMode(false, levelCfg.musicTheme);
+    this.audio.setIntensity('normal');
+    this.audio.setGameState('VICTORY', { seasonId: this.state.seasonId });
     this.audio.play('victory');
     if (unlockedNew) {
       setTimeout(() => this.audio.play('ui_unlock'), 700);
@@ -1481,6 +1493,7 @@ export class GameEngine {
   togglePause() {
     if (this.gameOver || this.victory) return this.paused;
     this.paused = !this.paused;
+    this.audio.setPausedFilter(this.paused);
     return this.paused;
   }
 
@@ -1662,7 +1675,8 @@ export class GameEngine {
             }
             const nextIsBoss = nextWave === WAVES_PER_LEVEL && levelCfg.bossCategory !== 'none';
             const nextBossKind = nextIsBoss && levelCfg.bossId ? levelCfg.bossId.replace(/^boss_/, '') : null;
-            this.audio.setBossMode(false, levelCfg.musicTheme);
+            this.audio.setGameState('GAMEPLAY', { seasonId: this.state.seasonId });
+            this.audio.setIntensity('normal');
             this.audio.play('wave_clear');
             this.state.waveState = 'intermission';
             this.state.intermissionTimer = nextIsBoss ? 6.0 : 3.2;
@@ -1747,6 +1761,7 @@ export class GameEngine {
 
       if (this.collapseTimer >= 2.35) {
         this.collapsing = false;
+        this.audio.setGameState('DEFEAT', { seasonId: this.state.seasonId });
         this.audio.play('defeat');
         this.hooks.onGameOver(this);
       }

@@ -45,6 +45,12 @@ import { getSkillCompatibilitySummary } from '../src/game/config/skillCompatibil
 import { SKILL_BALANCE, computeCappedSkillHeal } from '../src/game/config/skillBalanceConfig.js';
 import { getCatPortraitUrl, renderCatPortraitsHtml } from '../src/game/config/characterPortraitRegistry.js';
 import { KNIGHT_ANIM_CONFIG, TREE_WIND_CONFIG } from '../src/game/config/animationConfig.js';
+import {
+  AMBIENT_TRACKS,
+  MUSIC_TRACKS,
+  SFX_REGISTRY,
+  resolveMusicTrackForState,
+} from '../src/game/config/audioRegistry.js';
 import { getCardArtUrl } from '../src/ui/cardArt.js';
 
 // 1. SpatialGrid queryRadius & findNearest correctness
@@ -459,11 +465,85 @@ const copyFiles = [
   'src/game/config/bossDatabase.js',
   'src/game/config/levelPathConfig.js',
   'src/game/config/responsiveLayout.js',
+  'src/game/config/audioRegistry.js',
+  'src/game/utils/AudioManager.js',
+  'src/styles/main.css',
+  'public/audio/CREDITS_AUDIO_CC0.md',
 ];
 for (const rel of copyFiles) {
   const text = fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
   assert.equal(text.includes('\u2014'), false, `Found forbidden em dash (R-02) in ${rel}`);
 }
 
+// 8. Stage 13 Complete Audio Overhaul verification (CC0 OGG files on disk, unique seasonal/boss routing, preserved SFX & 5-bus save)
+{
+  const checkAssetFile = (webPath, label) => {
+    const abs = path.join(process.cwd(), 'public', webPath.replace(/^\/+/, ''));
+    assert.ok(fs.existsSync(abs), `Missing audio asset file for ${label}: ${abs}`);
+    const stat = fs.statSync(abs);
+    assert.ok(stat.size > 500, `Audio asset file too small/corrupt for ${label}: ${stat.size} bytes`);
+  };
+
+  const musicKeys = Object.keys(MUSIC_TRACKS);
+  assert.equal(musicKeys.length, 17, 'Must have 17 curated CC0 music tracks');
+  for (const [k, def] of Object.entries(MUSIC_TRACKS)) {
+    checkAssetFile(def.path, `music:${k}`);
+    assert.equal(def.license, 'CC0 1.0', `Music ${k} must be verified CC0 1.0`);
+  }
+
+  const ambKeys = Object.keys(AMBIENT_TRACKS);
+  assert.equal(ambKeys.length, 5, 'Must have 5 seasonal ambience loops');
+  for (const [k, def] of Object.entries(AMBIENT_TRACKS)) {
+    checkAssetFile(def.path, `ambient:${k}`);
+    assert.equal(def.license, 'CC0 1.0', `Ambience ${k} must be verified CC0 1.0`);
+  }
+
+  let cc0SfxFileCount = 0;
+  for (const [k, def] of Object.entries(SFX_REGISTRY)) {
+    if (def.source === 'cc0') {
+      assert.ok(Array.isArray(def.paths) && def.paths.length >= 1, `CC0 SFX ${k} must declare paths`);
+      for (const p of def.paths) {
+        checkAssetFile(p, `sfx:${k}`);
+        cc0SfxFileCount++;
+      }
+    }
+  }
+  assert.ok(cc0SfxFileCount >= 70, `Expected >= 70 verified CC0 SFX audio files, got ${cc0SfxFileCount}`);
+
+  // Explicitly verify Knight Sword & Royal Cannon signature SFX are preserved!
+  for (const keepKey of ['sword_swing', 'sword_hit', 'slash', 'cannon', 'cannon_impact']) {
+    assert.equal(SFX_REGISTRY[keepKey]?.source, 'preserved', `Signature SFX ${keepKey} must remain preserved`);
+  }
+
+  // Distinct game-state & seasonal soundtrack routing
+  const routed = [
+    resolveMusicTrackForState('MAIN_MENU', 1),
+    resolveMusicTrackForState('LEVEL_SELECTION', 1),
+    resolveMusicTrackForState('GAMEPLAY', 1),
+    resolveMusicTrackForState('GAMEPLAY', 2),
+    resolveMusicTrackForState('GAMEPLAY', 3),
+    resolveMusicTrackForState('GAMEPLAY', 4),
+    resolveMusicTrackForState('GAMEPLAY', 5),
+    resolveMusicTrackForState('ELITE', 1),
+    resolveMusicTrackForState('MIDDLE_BOSS', 1),
+    resolveMusicTrackForState('MAJOR_BOSS', 1),
+    resolveMusicTrackForState('MIDDLE_BOSS', 2),
+    resolveMusicTrackForState('MAJOR_BOSS', 2),
+    resolveMusicTrackForState('MIDDLE_BOSS', 3),
+    resolveMusicTrackForState('MAJOR_BOSS', 3),
+    resolveMusicTrackForState('MAJOR_BOSS', 4),
+    resolveMusicTrackForState('VICTORY', 1),
+    resolveMusicTrackForState('DEFEAT', 1),
+  ];
+  assert.equal(new Set(routed).size, 17, 'All 17 game-state/seasonal/boss routes must map to distinct CC0 tracks');
+
+  // 5-bus volume persistence check
+  const san5 = sanitizeSaveData({
+    audio: { masterVolume: 0.9, musicVolume: 0.6, sfxVolume: 0.8, ambientVolume: 0.42, uiVolume: 0.65 },
+  });
+  assert.equal(san5.audio.ambientVolume, 0.42, 'StorageManager must persist ambientVolume');
+  assert.equal(san5.audio.uiVolume, 0.65, 'StorageManager must persist uiVolume');
+}
+
 console.log('BALANCE SIM (10 Waves):', buildReports.map((r) => `${r.name}(Lv${r.stageLevel}): DPS=${r.teamDps}, Gold=${r.totalGold}, AvgW=${r.avgWaveSec}s, Total=${r.levelMin}m, CastleHP=${r.castleHp}`).join(' | '));
-console.log('SELF-CHECK PASS: 5 Seasons (50 Levels x 10 Waves), 10 unique bosses, 6-build balance verified, 3-tier adaptive quality, v3->v4 save migration, handcrafted SVG art, and zero em dashes verified.');
+console.log('SELF-CHECK PASS: 5 Seasons (50 Levels x 10 Waves), 10 unique bosses, Stage 13 CC0 audio (17 tracks + 5 ambiences + 70+ SFX + preserved Knight/Cannon + 5-bus save), and zero em dashes verified.');

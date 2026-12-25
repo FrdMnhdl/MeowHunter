@@ -439,6 +439,14 @@
             <label for="slider-sfx">Efek Suara <strong id="val-sfx">85%</strong></label>
             <input type="range" id="slider-sfx" min="0" max="100" value="85" />
           </div>
+          <div class="setting-row">
+            <label for="slider-ambient">Suara Ambien <strong id="val-ambient">48%</strong></label>
+            <input type="range" id="slider-ambient" min="0" max="100" value="48" />
+          </div>
+          <div class="setting-row">
+            <label for="slider-ui">Suara UI <strong id="val-ui">72%</strong></label>
+            <input type="range" id="slider-ui" min="0" max="100" value="72" />
+          </div>
           <div class="setting-toggles">
             <button type="button" id="btn-set-music-toggle" class="btn-secondary">Musik: Aktif</button>
             <button type="button" id="btn-set-sfx-toggle" class="btn-secondary">Efek Suara: Aktif</button>
@@ -449,10 +457,62 @@
           </div>
           <div class="setting-toggles">
             <button type="button" id="btn-set-reset-cam" class="btn-secondary">Reset Kamera</button>
+            <button type="button" id="btn-open-audio-showcase" class="btn-secondary">Galeri Audio</button>
           </div>
         </div>
         <div class="modal-actions settings-footer">
           <button type="button" id="btn-done-settings" class="btn-primary">Tutup</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stage 13 Interactive Audio Showcase / Sound Gallery Modal -->
+    <div id="audio-showcase-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="audio-showcase-title">
+      <div class="modal-sheet audio-showcase-sheet">
+        <div class="modal-header">
+          <div class="audio-showcase-title-wrap">
+            <h2 id="audio-showcase-title">Galeri Audio</h2>
+            <span class="audio-showcase-sub">Soundtrack CC0, Ambien Musim, dan Efek Suara 3D</span>
+          </div>
+          <div class="audio-showcase-head-actions">
+            <button type="button" id="btn-showcase-stop" class="btn-ghost-sm">Hentikan Musik</button>
+            <button type="button" id="btn-close-audio-showcase" class="btn-icon-close" aria-label="Tutup">✕</button>
+          </div>
+        </div>
+
+        <div class="audio-live-bar">
+          <canvas id="audio-spectrum-canvas" width="420" height="52" aria-hidden="true"></canvas>
+          <div class="audio-live-meta">
+            <div class="audio-now-title" id="audio-now-playing">Klik trek atau efek suara untuk memutar</div>
+            <div class="audio-diag-line" id="audio-diag-ctx">Mesin Web Audio 3D siap</div>
+          </div>
+        </div>
+
+        <div class="audio-showcase-scroll">
+          <section class="audio-section">
+            <div class="audio-section-head">
+              <h3>Soundtrack Kerajaan & Pertempuran</h3>
+              <span class="audio-section-note">17 trek CC0 1.0</span>
+            </div>
+            <div id="audio-music-grid" class="audio-music-grid"></div>
+          </section>
+
+          <section class="audio-section">
+            <div class="audio-section-head">
+              <h3>Ambien Lingkungan Musim</h3>
+              <span class="audio-section-note">5 loop seamless</span>
+            </div>
+            <div id="audio-ambient-grid" class="audio-ambient-grid"></div>
+          </section>
+
+          <section class="audio-section">
+            <div class="audio-section-head">
+              <h3>Efek Suara Pertempuran & Antarmuka</h3>
+              <span class="audio-section-note">Variasi CC0 + Pedang & Meriam Dipertahankan</span>
+            </div>
+            <div id="audio-sfx-tabs" class="audio-sfx-tabs" role="tablist"></div>
+            <div id="audio-sfx-grid" class="audio-sfx-grid"></div>
+          </section>
         </div>
       </div>
     </div>

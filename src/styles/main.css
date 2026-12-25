@@ -4463,3 +4463,284 @@ body.reduced-motion *::after {
   .rd-btn-back,
   .rd-btn-pick { min-height: 36px; font-size: 12.5px; }
 }
+
+/* =========================================================================
+   STAGE 13: AUDIO SHOWCASE / SOUND GALLERY MODAL (Desktop + Mobile)
+   ========================================================================= */
+.audio-showcase-sheet {
+  width: min(860px, 95vw);
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px;
+  overflow: hidden;
+}
+
+.audio-showcase-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.audio-showcase-title-wrap h2 {
+  margin: 0;
+}
+.audio-showcase-sub {
+  font-size: 12px;
+  color: #a99b8b;
+}
+.audio-showcase-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.audio-live-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(14, 11, 10, 0.85);
+  border: 1px solid rgba(242, 198, 91, 0.24);
+}
+#audio-spectrum-canvas {
+  width: 220px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background: rgba(8, 6, 5, 0.72);
+}
+.audio-live-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.audio-now-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f8efdf;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.audio-diag-line {
+  font-size: 11.5px;
+  color: #a69888;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.audio-showcase-scroll {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(232, 185, 78, 0.45) rgba(20, 16, 13, 0.45);
+}
+
+.audio-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.audio-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.audio-section-head h3 {
+  margin: 0;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 15px;
+  color: #f3d078;
+  letter-spacing: 0.04em;
+}
+.audio-section-note {
+  font-size: 11.5px;
+  color: #9f9182;
+}
+
+.audio-music-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.audio-track-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: rgba(25, 20, 17, 0.88);
+  border: 1px solid rgba(255, 240, 210, 0.12);
+  color: #f5ecdc;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.14s ease;
+}
+.audio-track-btn:hover {
+  border-color: rgba(242, 198, 91, 0.55);
+  background: rgba(36, 29, 23, 0.94);
+  transform: translateY(-1px);
+}
+.audio-track-btn.is-active {
+  border-color: var(--gold-bright);
+  background: rgba(58, 42, 20, 0.82);
+  box-shadow: inset 0 2px 0 var(--gold-bright);
+}
+.audio-track-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.audio-track-state {
+  color: #e8c068;
+  font-weight: 800;
+}
+.audio-track-group {
+  color: #938577;
+  font-weight: 600;
+}
+.audio-track-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #faf3e8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.audio-track-meta {
+  font-size: 11px;
+  color: #a99b8b;
+}
+
+.audio-ambient-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.audio-amb-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(22, 24, 21, 0.88);
+  border: 1px solid rgba(130, 210, 165, 0.18);
+  color: #e9f3ea;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.audio-amb-btn strong {
+  font-size: 12px;
+  font-weight: 700;
+}
+.audio-amb-btn span {
+  font-size: 10.5px;
+  color: #95a998;
+}
+.audio-amb-btn:hover {
+  border-color: rgba(130, 224, 170, 0.55);
+}
+.audio-amb-btn.is-active {
+  border-color: #7ee3a8;
+  background: rgba(24, 56, 38, 0.84);
+}
+
+.audio-sfx-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.audio-sfx-tab {
+  padding: 6px 11px;
+  border-radius: 7px;
+  background: rgba(24, 19, 16, 0.9);
+  border: 1px solid rgba(255, 240, 210, 0.14);
+  color: #c2b4a3;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.audio-sfx-tab.active {
+  background: rgba(66, 48, 22, 0.92);
+  border-color: var(--gold-bright);
+  color: #fff3d1;
+}
+
+.audio-sfx-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.audio-sfx-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: rgba(24, 20, 18, 0.9);
+  border: 1px solid rgba(255, 240, 210, 0.12);
+  color: #f5ecdc;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+.audio-sfx-btn:hover {
+  border-color: rgba(242, 198, 91, 0.52);
+  transform: translateY(-1px);
+}
+.audio-sfx-btn.is-preserved {
+  border-color: rgba(242, 198, 91, 0.34);
+}
+.audio-sfx-btn.is-pulsing {
+  animation: audio-sfx-pulse 0.28s ease-out;
+}
+@keyframes audio-sfx-pulse {
+  0% { transform: scale(0.97); border-color: var(--gold-bright); }
+  100% { transform: scale(1); }
+}
+.audio-sfx-btn strong {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.audio-sfx-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  color: #9e9081;
+}
+.audio-sfx-src {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 10px;
+}
+.audio-sfx-src.src-cc0 { color: #7ad8a2; }
+.audio-sfx-src.src-keep { color: #f5cb66; }
+
+@media (max-width: 720px) {
+  .audio-showcase-sheet { padding: 14px; }
+  .audio-live-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+  #audio-spectrum-canvas { width: 100%; height: 38px; }
+  .audio-music-grid,
+  .audio-sfx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .audio-ambient-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

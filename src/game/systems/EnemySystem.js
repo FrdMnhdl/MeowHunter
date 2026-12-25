@@ -246,7 +246,7 @@ export class EnemySystem {
     if (isBoss) {
       this.activeBoss = e;
       this.vfx.spawnRing(e.x, 0.18, e.z, def.accent || 0xff6b24, def.bossCategory === 'major' ? 8.8 : 6.2, e.entranceDur, 1.9);
-      this.audio.play('boss_warning');
+      this.audio.playAt('boss_roar', e.x, e.y + 2.0, e.z);
     }
     return e;
   }
@@ -512,7 +512,7 @@ export class EnemySystem {
           e.root.scale.setScalar(e.scale);
           this.vfx.spawnRing(e.x, 0.22, e.z, e.def.accent || 0xff7b29, isMajor ? 11.5 : 7.5, 0.62, 2.0);
           this.vfx.burst(e.x, e.y + 1.0, e.z, e.def.accent || 0xffbe3d, isMajor ? 34 : 20, isMajor ? 10.5 : 7.5, 1.45, 1.8);
-          this.audio.play('boss_impact');
+          this.audio.playAt('boss_impact', e.x, e.y + 0.6, e.z);
           if (onBossLand) onBossLand(e, isMajor);
         }
         continue;
@@ -611,12 +611,16 @@ export class EnemySystem {
             e.shieldTimer = kind === 'ice_queen' || kind === 'eclipse_empress' ? 5.0 : 6.5;
             this.vfx.spawnRing(e.x, 0.2, e.z, accent, 7.2, 0.58, 2.0);
             this.vfx.burst(e.x, 2.2, e.z, accent, 24, 9.5, 1.4, 1.8);
+            this.audio.setBossPhase(2);
+            this.audio.playAt('boss_phase', e.x, e.y + 2.0, e.z);
             onRangedShoot(e, kind === 'shadow_sovereign' ? 5 : 4);
           } else if (e.bossPhase === 2 && hpRatio <= 0.32) {
             e.bossPhase = 3;
             e.speed = e.def.speed * (kind === 'shadow_sovereign' ? 1.48 : 1.38);
             this.vfx.spawnRing(e.x, 0.2, e.z, 0xff3b5c, 8.2, 0.65, 2.0);
             this.vfx.burst(e.x, 2.4, e.z, accent, 28, 10.5, 1.5, 1.9);
+            this.audio.setBossPhase(3);
+            this.audio.playAt('boss_phase', e.x, e.y + 2.0, e.z);
             onRangedShoot(e, 5);
             onBossSummon(e);
           }
@@ -627,6 +631,8 @@ export class EnemySystem {
           if (kind === 'frost_colossus' || kind === 'treant') e.shieldTimer = 4.5;
           this.vfx.spawnRing(e.x, 0.2, e.z, accent, 6.4, 0.55, 1.9);
           this.vfx.burst(e.x, 1.8, e.z, accent, 18, 8.2, 1.2, 1.6);
+          this.audio.setBossPhase(2);
+          this.audio.playAt('boss_phase', e.x, e.y + 1.8, e.z);
           if (kind === 'magma_behemoth' || kind === 'lunar_stag' || kind === 'shadow_reaper') {
             onRangedShoot(e, 3);
           }
@@ -860,7 +866,7 @@ export class EnemySystem {
             }
             if (e.isBoss) {
               this.vfx.spawnRing(e.x, 0.14, e.z + 1.2, e.def.accent || 0xff5a26, 4.8, 0.45, 1.8);
-              this.audio.play('explosion');
+              this.audio.playAt('boss_impact', e.x, 1.0, e.z);
             }
           }
         } else {

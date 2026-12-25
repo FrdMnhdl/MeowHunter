@@ -22,6 +22,7 @@ import { renderCatPortraitsHtml } from '../game/config/characterPortraitRegistry
 import { getSkillCompatibilitySummary } from '../game/config/skillCompatibility.js';
 import { buildSeasonRoadSvg, getLevelPathConfig, getSeasonPathBackdropSvg } from '../game/config/levelPathConfig.js';
 import { bindResponsiveLayout } from '../game/config/responsiveLayout.js';
+import { AMBIENT_TRACKS, MUSIC_TRACKS, SFX_CATEGORIES, SFX_REGISTRY } from '../game/config/audioRegistry.js';
 import { getCardArtUrl } from './cardArt.js';
 
 // Crafted Bahasa Indonesia UI Controller (Stage 10):
@@ -150,14 +151,29 @@ export class UIManager {
       sliderMaster: document.getElementById('slider-master'),
       sliderMusic: document.getElementById('slider-music'),
       sliderSfx: document.getElementById('slider-sfx'),
+      sliderAmbient: document.getElementById('slider-ambient'),
+      sliderUi: document.getElementById('slider-ui'),
       valMaster: document.getElementById('val-master'),
       valMusic: document.getElementById('val-music'),
       valSfx: document.getElementById('val-sfx'),
+      valAmbient: document.getElementById('val-ambient'),
+      valUi: document.getElementById('val-ui'),
       btnSetMusicToggle: document.getElementById('btn-set-music-toggle'),
       btnSetSfxToggle: document.getElementById('btn-set-sfx-toggle'),
       btnSetQuality: document.getElementById('btn-set-quality'),
       btnSetReducedMotion: document.getElementById('btn-set-reduced-motion'),
       btnSetResetCam: document.getElementById('btn-set-reset-cam'),
+      btnOpenAudioShowcase: document.getElementById('btn-open-audio-showcase'),
+      audioShowcaseBackdrop: document.getElementById('audio-showcase-backdrop'),
+      btnCloseAudioShowcase: document.getElementById('btn-close-audio-showcase'),
+      btnShowcaseStop: document.getElementById('btn-showcase-stop'),
+      audioSpectrumCanvas: document.getElementById('audio-spectrum-canvas'),
+      audioNowPlaying: document.getElementById('audio-now-playing'),
+      audioDiagCtx: document.getElementById('audio-diag-ctx'),
+      audioMusicGrid: document.getElementById('audio-music-grid'),
+      audioAmbientGrid: document.getElementById('audio-ambient-grid'),
+      audioSfxTabs: document.getElementById('audio-sfx-tabs'),
+      audioSfxGrid: document.getElementById('audio-sfx-grid'),
       synergyToast: document.getElementById('synergy-toast'),
       synToastArtA: document.getElementById('syn-toast-art-a'),
       synToastArtB: document.getElementById('syn-toast-art-b'),
@@ -623,6 +639,7 @@ export class UIManager {
     if (this.game.mode === 'playing') {
       this.game.returnToMenu();
     }
+    this.game.audio.setGameState('LEVEL_SELECTION');
     this._closeModal(this.el.mainMenu);
     if (forceSeasonId && forceSeasonId >= 1 && forceSeasonId <= SEASONS.length) {
       this._selectedSeasonId = forceSeasonId;
@@ -804,11 +821,217 @@ export class UIManager {
     this._closeModal(this.el.settingsBackdrop);
   }
 
+  openAudioShowcase() {
+    this.game.audio.unlock();
+    this.game.audio.play('ui_modal');
+    this._closeModal(this.el.settingsBackdrop, null, true);
+    this._audioShowcaseCategory = this._audioShowcaseCategory || 'archer';
+    this._renderAudioShowcase();
+    this._openModal(this.el.audioShowcaseBackdrop);
+    this._startAudioShowcaseLoop();
+  }
+
+  closeAudioShowcase() {
+    this.game.audio.play('ui_click');
+    this._stopAudioShowcaseLoop();
+    this._closeModal(this.el.audioShowcaseBackdrop);
+  }
+
+  _renderAudioShowcase() {
+    const musicGrid = this.el.audioMusicGrid;
+    const ambGrid = this.el.audioAmbientGrid;
+    const tabsEl = this.el.audioSfxTabs;
+    if (!musicGrid || !ambGrid || !tabsEl) return;
+
+    const curMusic = this.game.audio.currentMusicTheme;
+    const curAmb = this.game.audio.currentAmbience;
+
+    musicGrid.innerHTML = '';
+    for (const track of Object.values(MUSIC_TRACKS)) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `audio-track-btn ${track.key === curMusic ? 'is-active' : ''}`;
+      btn.dataset.musicKey = track.key;
+      btn.innerHTML = `
+        <div class="audio-track-top">
+          <span class="audio-track-state">${track.stateLabel}</span>
+          <span class="audio-track-group">${track.group}</span>
+        </div>
+        <strong class="audio-track-title">${track.title}</strong>
+        <span class="audio-track-meta">${track.composer} · ${track.license}</span>
+      `;
+      btn.addEventListener('click', () => {
+        this.game.audio.unlock();
+        if (!this.game.storage.data.audio.musicEnabled) {
+          this.game.updateAudioSettings({ musicEnabled: true });
+          this._syncAudioControls();
+        }
+        this.game.audio.setMusicTheme(track.key, 0.45);
+        this._syncAudioShowcaseActive();
+      });
+      musicGrid.appendChild(btn);
+    }
+
+    ambGrid.innerHTML = '';
+    for (const amb of Object.values(AMBIENT_TRACKS)) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `audio-amb-btn ${amb.key === curAmb ? 'is-active' : ''}`;
+      btn.dataset.ambKey = amb.key;
+      btn.innerHTML = `
+        <strong>${amb.title}</strong>
+        <span>${amb.composer} · ${amb.license}</span>
+      `;
+      btn.addEventListener('click', () => {
+        this.game.audio.unlock();
+        if (!this.game.storage.data.audio.musicEnabled) {
+          this.game.updateAudioSettings({ musicEnabled: true });
+          this._syncAudioControls();
+        }
+        this.game.audio.setAmbience(amb.key, 0.55);
+        this._syncAudioShowcaseActive();
+      });
+      ambGrid.appendChild(btn);
+    }
+
+    tabsEl.innerHTML = '';
+    for (const cat of SFX_CATEGORIES) {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.role = 'tab';
+      const active = cat.id === this._audioShowcaseCategory;
+      tab.className = `audio-sfx-tab ${active ? 'active' : ''}`;
+      tab.setAttribute('aria-selected', String(active));
+      tab.textContent = cat.label;
+      tab.addEventListener('click', () => {
+        this.game.audio.unlock();
+        this.game.audio.play('ui_click');
+        this._audioShowcaseCategory = cat.id;
+        tabsEl.querySelectorAll('.audio-sfx-tab').forEach((t) => {
+          const on = t === tab;
+          t.classList.toggle('active', on);
+          t.setAttribute('aria-selected', String(on));
+        });
+        this._renderAudioSfxGrid();
+      });
+      tabsEl.appendChild(tab);
+    }
+
+    this._renderAudioSfxGrid();
+  }
+
+  _renderAudioSfxGrid() {
+    const grid = this.el.audioSfxGrid;
+    if (!grid) return;
+    grid.innerHTML = '';
+    const cat = this._audioShowcaseCategory || 'archer';
+    for (const [key, def] of Object.entries(SFX_REGISTRY)) {
+      if (def.category !== cat) continue;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isPreserved = def.source === 'preserved';
+      const varCount = def.paths ? def.paths.length : 1;
+      btn.className = `audio-sfx-btn ${isPreserved ? 'is-preserved' : ''}`;
+      btn.dataset.sfxKey = key;
+      btn.innerHTML = `
+        <strong>${def.label}</strong>
+        <span class="audio-sfx-meta">
+          <span class="audio-sfx-src ${isPreserved ? 'src-keep' : 'src-cc0'}">${isPreserved ? 'Dipertahankan' : 'CC0'}</span>
+          <span>${varCount > 1 ? `${varCount} variasi` : def.spatial ? '3D Spasial' : 'UI / Global'}</span>
+        </span>
+      `;
+      btn.addEventListener('click', () => {
+        this.game.audio.unlock();
+        if (!this.game.storage.data.audio.sfxEnabled) {
+          this.game.updateAudioSettings({ sfxEnabled: true });
+          this._syncAudioControls();
+        }
+        // Pre-warm if not yet loaded, then trigger
+        if (def.source === 'cc0' && !this.game.audio.sfxBuffers.has(key)) {
+          this.game.audio._loadSfxBuffers(key).then(() => {
+            this.game.audio.play(key, { force: true });
+          });
+        } else {
+          this.game.audio.play(key, { force: true });
+        }
+        btn.classList.remove('is-pulsing');
+        void btn.offsetWidth;
+        btn.classList.add('is-pulsing');
+      });
+      grid.appendChild(btn);
+    }
+  }
+
+  _syncAudioShowcaseActive() {
+    if (!this.el.audioMusicGrid || !this.el.audioAmbientGrid) return;
+    const curM = this.game.audio.currentMusicTheme;
+    const curA = this.game.audio.currentAmbience;
+    this.el.audioMusicGrid.querySelectorAll('.audio-track-btn').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.musicKey === curM);
+    });
+    this.el.audioAmbientGrid.querySelectorAll('.audio-amb-btn').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.ambKey === curA);
+    });
+  }
+
+  _startAudioShowcaseLoop() {
+    this._stopAudioShowcaseLoop();
+    const canvas = this.el.audioSpectrumCanvas;
+    const ctx2d = canvas ? canvas.getContext('2d') : null;
+    const draw = () => {
+      if (!this.el.audioShowcaseBackdrop || this.el.audioShowcaseBackdrop.classList.contains('hidden')) {
+        this._audioShowcaseRaf = 0;
+        return;
+      }
+      const diag = this.game.audio.getDiagnostics();
+      if (this.el.audioNowPlaying) {
+        const track = MUSIC_TRACKS[diag.musicKey];
+        this.el.audioNowPlaying.textContent = diag.musicPlaying && track
+          ? `${track.title} · ${track.composer} (${track.stateLabel})`
+          : diag.unlocked
+            ? `Siap memutar · Trek aktif: ${track?.title || diag.musicKey}`
+            : 'Klik trek atau efek suara untuk mengaktifkan Web Audio';
+      }
+      if (this.el.audioDiagCtx) {
+        const amb = AMBIENT_TRACKS[diag.ambienceKey];
+        this.el.audioDiagCtx.textContent = `AudioContext: ${diag.contextState} · Ambien: ${amb?.title || diag.ambienceKey} · Suara aktif: ${diag.activeVoices} · Cache musik: ${diag.cachedMusicCount}`;
+      }
+      if (ctx2d && canvas) {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx2d.clearRect(0, 0, w, h);
+        const spec = this.game.audio.getSpectrum();
+        const bars = 36;
+        const gap = 3;
+        const bw = (w - gap * (bars - 1)) / bars;
+        for (let i = 0; i < bars; i++) {
+          const v = spec ? spec[i] / 255 : 0.06;
+          const bh = Math.max(3, v * (h - 6));
+          const x = i * (bw + gap);
+          const y = h - bh;
+          ctx2d.fillStyle = v > 0.55 ? '#f5cc66' : v > 0.25 ? '#d9a441' : 'rgba(229, 185, 86, 0.36)';
+          ctx2d.fillRect(x, y, bw, bh);
+        }
+      }
+      this._audioShowcaseRaf = requestAnimationFrame(draw);
+    };
+    this._audioShowcaseRaf = requestAnimationFrame(draw);
+  }
+
+  _stopAudioShowcaseLoop() {
+    if (this._audioShowcaseRaf) {
+      cancelAnimationFrame(this._audioShowcaseRaf);
+      this._audioShowcaseRaf = 0;
+    }
+  }
+
   _syncAudioControls() {
     const a = this.game.storage.data.audio;
     const mPct = Math.round(a.masterVolume * 100);
     const muPct = Math.round(a.musicVolume * 100);
     const sPct = Math.round(a.sfxVolume * 100);
+    const ambPct = Math.round((typeof a.ambientVolume === 'number' ? a.ambientVolume : 0.48) * 100);
+    const uiPct = Math.round((typeof a.uiVolume === 'number' ? a.uiVolume : 0.72) * 100);
 
     this.el.sliderMaster.value = String(mPct);
     this.el.sliderMusic.value = String(muPct);
@@ -816,6 +1039,14 @@ export class UIManager {
     this.el.valMaster.textContent = `${mPct}%`;
     this.el.valMusic.textContent = `${muPct}%`;
     this.el.valSfx.textContent = `${sPct}%`;
+    if (this.el.sliderAmbient) {
+      this.el.sliderAmbient.value = String(ambPct);
+      if (this.el.valAmbient) this.el.valAmbient.textContent = `${ambPct}%`;
+    }
+    if (this.el.sliderUi) {
+      this.el.sliderUi.value = String(uiPct);
+      if (this.el.valUi) this.el.valUi.textContent = `${uiPct}%`;
+    }
 
     const qLabels = { auto: 'Auto', high: 'Tinggi', medium: 'Sedang', low: 'Rendah' };
     const qTier = qLabels[this.game.quality] || 'Sedang';
@@ -881,6 +1112,7 @@ export class UIManager {
 
     this.el.btnLevelsBack.addEventListener('click', () => {
       this.game.audio.play('ui_click');
+      this.game.audio.setGameState('MAIN_MENU', { seasonId: 1 });
       this._closeModal(this.el.levelSelect, () => {
         this._refreshMainMenuMeta();
         this._openModal(this.el.mainMenu);
@@ -924,6 +1156,26 @@ export class UIManager {
     onSlider(this.el.sliderMaster, 'masterVolume');
     onSlider(this.el.sliderMusic, 'musicVolume');
     onSlider(this.el.sliderSfx, 'sfxVolume');
+    if (this.el.sliderAmbient) onSlider(this.el.sliderAmbient, 'ambientVolume');
+    if (this.el.sliderUi) onSlider(this.el.sliderUi, 'uiVolume');
+
+    if (this.el.btnOpenAudioShowcase) {
+      this.el.btnOpenAudioShowcase.addEventListener('click', () => this.openAudioShowcase());
+    }
+    if (this.el.btnCloseAudioShowcase) {
+      this.el.btnCloseAudioShowcase.addEventListener('click', () => this.closeAudioShowcase());
+    }
+    if (this.el.btnShowcaseStop) {
+      this.el.btnShowcaseStop.addEventListener('click', () => {
+        this.game.audio.stopMusic(0.35);
+        this.game.audio.play('ui_click');
+      });
+    }
+    if (this.el.audioShowcaseBackdrop) {
+      this.el.audioShowcaseBackdrop.addEventListener('click', (ev) => {
+        if (ev.target === this.el.audioShowcaseBackdrop) this.closeAudioShowcase();
+      });
+    }
 
     this.el.btnSetMusicToggle.addEventListener('click', () => {
       this.game.audio.unlock();
@@ -1089,10 +1341,15 @@ export class UIManager {
           this._closeRewardDetail();
           return;
         }
+        if (this.el.audioShowcaseBackdrop && !this.el.audioShowcaseBackdrop.classList.contains('hidden')) {
+          this.closeAudioShowcase();
+          return;
+        }
         if (!this.el.settingsBackdrop.classList.contains('hidden')) this.closeSettings();
         else if (!this.el.creditsBackdrop.classList.contains('hidden')) this._closeModal(this.el.creditsBackdrop);
         else if (this.game.mode !== 'playing') {
           if (!this.el.levelSelect.classList.contains('hidden')) {
+            this.game.audio.setGameState('MAIN_MENU', { seasonId: 1 });
             this._closeModal(this.el.levelSelect, () => {
               this._refreshMainMenuMeta();
               this._openModal(this.el.mainMenu);

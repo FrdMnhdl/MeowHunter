@@ -202,14 +202,14 @@ export class TrapSystem {
         if (trap.id === 'fireMine') {
           this.vfx.spawnRing(trap.x, 0.14, trap.z, 0xff6229, trap.def.radius * 1.25, 0.4, 1.8);
           this.vfx.burst(trap.x, 0.5, trap.z, 0xff7b33, 18, 8.2, 1.25, 1.7);
-          this.audio.play('explosion');
+          this.audio.playAt('explosion', trap.x, 0.5, trap.z);
         } else if (trap.id === 'frostRune') {
           this.vfx.spawnRing(trap.x, 0.12, trap.z, 0x52dcff, trap.def.radius, 0.38, 1.5);
           this.vfx.burst(trap.x, 0.35, trap.z, 0x7ef2ff, 10, 4.5, 0.9, 1.4, 4);
-          this.audio.play('trap_trigger');
+          this.audio.playAt('frost_nova', trap.x, 0.4, trap.z);
         } else {
           this.vfx.burst(trap.x, 0.3, trap.z, 0xd8e2ec, 8, 5.0, 0.8, 1.2);
-          this.audio.play('trap_trigger');
+          this.audio.playAt('trap_trigger', trap.x, 0.3, trap.z);
         }
       }
     }

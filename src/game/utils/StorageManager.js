@@ -16,6 +16,8 @@ export function createDefaultSave() {
       masterVolume: 0.8,
       musicVolume: 0.55,
       sfxVolume: 0.85,
+      ambientVolume: 0.48,
+      uiVolume: 0.72,
       musicEnabled: true,
       sfxEnabled: true,
     },
@@ -67,6 +69,8 @@ export function sanitizeSaveData(raw) {
     masterVolume: clamp01(rawAudio.masterVolume, def.audio.masterVolume),
     musicVolume: clamp01(rawAudio.musicVolume, def.audio.musicVolume),
     sfxVolume: clamp01(rawAudio.sfxVolume, def.audio.sfxVolume),
+    ambientVolume: clamp01(rawAudio.ambientVolume, def.audio.ambientVolume),
+    uiVolume: clamp01(rawAudio.uiVolume, def.audio.uiVolume),
     musicEnabled: typeof rawAudio.musicEnabled === 'boolean' ? rawAudio.musicEnabled : def.audio.musicEnabled,
     sfxEnabled: typeof rawAudio.sfxEnabled === 'boolean' ? rawAudio.sfxEnabled : def.audio.sfxEnabled,
   };

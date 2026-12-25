@@ -594,7 +594,7 @@ export class CombatSystem {
       });
       cur = next;
     }
-    this.audio.play('lightning');
+    this.audio.playAt('lightning', originEnemy.x, originEnemy.y + 0.9, originEnemy.z);
   }
 
   update(dt, elapsed, game, onDamageEnemy, onCastleProjectileHit) {
@@ -1244,7 +1244,7 @@ export class CombatSystem {
         if (hasRelic('crown_thunder') && this._shotCounter % 5 === 0) {
           this._triggerChainLightning(target, arrowDmg, 3, game, onDamageEnemy);
         }
-        this.audio.play('arrow');
+        this.audio.playAt('arrow', cat.x, cat.y + 1.0, cat.z);
       } else if (cat.classId === 'mage') {
         this._mageCastCounter++;
         const manaLv = sk.manaOverload || 0;
@@ -1310,6 +1310,7 @@ export class CombatSystem {
             target,
             life: 3.0,
           });
+          this.audio.playAt('arcane_orb', cat.x, cat.y + 1.35, cat.z);
         }
 
         // Mage Skill: Frost Nova periodic freezing explosion on target cluster!
@@ -1319,6 +1320,7 @@ export class CombatSystem {
           const fnDmg = Math.round(mageDmg * (0.8 + fnLv * 0.15));
           this.vfx.spawnRing(target.x, 0.18, target.z, 0x8ef6ff, fnRad, 0.45, 1.85);
           this.vfx.burst(target.x, 0.85, target.z, 0xb8fbff, 14, 6.2, 1.0, 1.6, 3);
+          this.audio.playAt('frost_nova', target.x, 0.85, target.z);
           this.spatialGrid.queryRadius(target.x, target.z, fnRad, this._queryBuf);
           const fSnap = this._queryBuf.slice();
           for (let k = 0; k < fSnap.length; k++) {
@@ -1355,7 +1357,8 @@ export class CombatSystem {
         }
 
         this.vfx.burst(cat.x, cat.y + 1.3, cat.z - 0.3, cat.def.projectileTint || 0x62f2ff, 5, 3.4, 0.72, 1.6, 2);
-        this.audio.play('magic');
+        const mageSfx = hasFire && !hasIce ? 'fire_spell' : hasIce && !hasFire ? 'frost_hit' : 'magic';
+        this.audio.playAt(mageSfx, cat.x, cat.y + 1.3, cat.z);
       } else if (cat.classId === 'cannon') {
         const anvilDmg = hasRelic('heavyAnvil') ? 1.22 : 1;
         const anvilRad = hasRelic('heavyAnvil') ? 1.15 : 1;
@@ -1403,7 +1406,10 @@ export class CombatSystem {
         });
         this.vfx.burst(cat.x, cat.y + 0.95, cat.z - 1.1, cat.def.projectileTint || 0xffa642, 10, 6.5, 1.05, 1.65, 5);
         this.vfx.burst(cat.x, cat.y + 1.05, cat.z - 1.0, 0x5c5854, 6, 3.2, 0.95, 1.2, -1.5);
-        this.audio.play('cannon');
+        this.audio.playAt('cannon', cat.x, cat.y + 1.0, cat.z);
+        if (hsLv > 0) {
+          this.audio.playAt('heavy_shell', cat.x, cat.y + 1.0, cat.z, { volumeScale: 0.6 });
+        }
       }
     }
 
@@ -1554,6 +1560,7 @@ export class CombatSystem {
             const bMult = rcLv >= 6 ? 0.88 : rcLv >= 4 ? 0.82 : rcLv >= 2 ? 0.78 : 0.65;
             p.damage = Math.max(8, Math.round(p.damage * bMult));
             p.hitSet.clear();
+            this.audio.playAt('cannon_ricochet', p.x, 0.6, p.z);
             continue;
           }
         }
@@ -1600,10 +1607,12 @@ export class CombatSystem {
         const splCol = p.isIce || p.isFrostbite ? 0x9ef6ff : 0x5ce0ff;
         this.vfx.burst(hitEnemy.x, hitEnemy.y + 0.85, hitEnemy.z, splCol, 8, 5.2, 0.85, 1.5, 8);
         this.vfx.spawnRing(hitEnemy.x, 0.16, hitEnemy.z, splCol, 1.85, 0.26, 1.55);
-        this.audio.play('fish_splash');
+        this.audio.playAt('fish_splash', hitEnemy.x, hitEnemy.y + 0.85, hitEnemy.z);
         if ((sk.fishArrow || 0) >= 2 && !hitEnemy.isBoss && !hitEnemy.flying) {
           hitEnemy.z -= 0.38;
         }
+      } else if (p.kind === 'arrow') {
+        this.audio.playAt(p.isIce ? 'frost_hit' : 'arrow_hit', hitEnemy.x, hitEnemy.y + 0.7, hitEnemy.z);
       }
 
       // Season 1 Exclusive: Thorn Arrow splits into barbed forest splinters behind impact!
@@ -1713,8 +1722,9 @@ export class CombatSystem {
     this.vfx.spawnBurstSphere(p.x, Math.max(0.45, p.y), p.z, blastColor, r * (isMeteor ? 0.72 : 0.52), isMeteor ? 0.48 : 0.32);
     this.vfx.burst(p.x, Math.max(0.4, p.y), p.z, blastColor, isMeteor ? 28 : 14, isMeteor ? 11 : 6.5, isMeteor ? 1.7 : 1.15, 1.7);
     if (isMeteor || p.kind === 'cannonball') {
-      game.addCameraShake(isMeteor ? 0.65 : 0.28);
-      this.audio.play(p.kind === 'cannonball' ? 'cannon_impact' : 'explosion');
+      game.addCameraShake(isMeteor ? 0.65 : p.isClusterSub ? 0.14 : 0.28);
+      const blastSfx = p.kind === 'cannonball' ? (p.isClusterSub ? 'cluster_boom' : 'cannon_impact') : 'explosion';
+      this.audio.playAt(blastSfx, p.x, Math.max(0.5, p.y), p.z);
     }
 
     this.spatialGrid.queryRadius(p.x, p.z, r, this._queryBuf);
@@ -1876,7 +1886,7 @@ export class CombatSystem {
       } else if (p < cfg.spinEnd) {
         if (!sw.swingSfxPlayed) {
           sw.swingSfxPlayed = true;
-          this.audio.play('sword_swing');
+          this.audio.playAt('whirlwind_swing', cat.x, cat.y + 0.9, cat.z);
         }
         const u = (p - cfg.anticipationEnd) / (cfg.spinEnd - cfg.anticipationEnd);
         // Smooth S-curve acceleration through full 360-deg spin
@@ -1904,7 +1914,7 @@ export class CombatSystem {
       } else if (p < cfg.strikeEnd) {
         if (!sw.swingSfxPlayed) {
           sw.swingSfxPlayed = true;
-          this.audio.play('sword_swing');
+          this.audio.playAt('heavy_cleave', cat.x, cat.y + 0.9, cat.z);
         }
         const u = (p - cfg.anticipationEnd) / (cfg.strikeEnd - cfg.anticipationEnd);
         const snap = 1 - Math.pow(1 - u, 3);
@@ -1931,7 +1941,7 @@ export class CombatSystem {
       } else if (p < cfg.strikeEnd) {
         if (!sw.swingSfxPlayed) {
           sw.swingSfxPlayed = true;
-          this.audio.play('sword_swing');
+          this.audio.playAt('shield_bash', cat.x, cat.y + 0.9, cat.z);
         }
         const u = (p - cfg.anticipationEnd) / (cfg.strikeEnd - cfg.anticipationEnd);
         const lunge = 1 - Math.pow(1 - u, 3);
@@ -1964,7 +1974,7 @@ export class CombatSystem {
       } else if (p < cfg.strikeEnd) {
         if (!sw.swingSfxPlayed) {
           sw.swingSfxPlayed = true;
-          this.audio.play('sword_swing');
+          this.audio.playAt('sword_swing', cat.x, cat.y + 0.9, cat.z);
         }
         const u = (p - cfg.anticipationEnd) / (cfg.strikeEnd - cfg.anticipationEnd);
         const snap = 1 - Math.pow(1 - u, 3); // Fast weighty acceleration into impact!
@@ -2123,7 +2133,7 @@ export class CombatSystem {
     }
     if (hitAny) {
       this.vfx.burst(queryX, 0.85, queryZ, slashCol, doWhirl ? 16 : doHeavy ? 14 : 10, 5.8, 1.15, 1.55);
-      this.audio.play('sword_hit');
+      this.audio.playAt('sword_hit', queryX, 0.85, queryZ);
     }
   }
 

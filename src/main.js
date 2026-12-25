@@ -154,6 +154,8 @@ async function boot() {
           game.startLevel(lvParam, true, { skipIntro: true });
           game._applyCastleDamage(999999);
         }, 420);
+      } else if (qa === 'audio') {
+        setTimeout(() => ui.openAudioShowcase(), 350);
       }
     }
   } catch (err) {
