@@ -35,21 +35,56 @@ export class CombatSystem {
     arrowTrailGeo.rotateX(-Math.PI / 2);
     arrowTrailGeo.translate(0, 0, -1.22);
 
-    // Creative Arcane Rune-Star Comet geometry for Mage Cat & Shadow Crystal for Enemy Mages
+    // 1. Mage Cat Signature Celestial Star-Sigil Bolt (radiant turquoise/gold prism + twin counter-rotating rune rings)
     const starShardGeo = new THREE.OctahedronGeometry(0.24, 0);
-    starShardGeo.scale(1.0, 1.0, 2.1);
-    const starCrossGeo = new THREE.OctahedronGeometry(0.2, 0);
-    starCrossGeo.scale(2.0, 0.55, 0.55);
-    const haloGeo = new THREE.TorusGeometry(0.42, 0.042, 6, 16);
-    const innerRingGeo = new THREE.TorusGeometry(0.28, 0.032, 6, 12);
-    const tailGeo = new THREE.ConeGeometry(0.24, 1.35, 6);
+    starShardGeo.scale(1.0, 1.0, 2.2);
+    const starCrossGeo = new THREE.OctahedronGeometry(0.22, 0);
+    starCrossGeo.scale(2.1, 0.5, 0.5);
+    const haloGeo = new THREE.TorusGeometry(0.44, 0.04, 6, 18);
+    const innerRingGeo = new THREE.TorusGeometry(0.29, 0.032, 6, 14);
+    const tailGeo = new THREE.ConeGeometry(0.22, 1.45, 6);
     tailGeo.rotateX(-Math.PI / 2);
-    tailGeo.translate(0, 0, -0.78);
+    tailGeo.translate(0, 0, -0.82);
 
-    const cannonGeo = new THREE.SphereGeometry(0.32, 10, 8);
+    // 2. Distinct Enemy Ranged Silhouettes (ZERO visual overlap with Mage Cat!)
+    // - Cursed Void Hex-Shard (dark obsidian core + 3 jagged orbiting spikes)
+    const hexCoreGeo = new THREE.TetrahedronGeometry(0.32, 0);
+    const hexSpikeGeo = new THREE.ConeGeometry(0.09, 0.42, 4);
+    // - Toxic Spore Cluster (lumpy cluster of bulbous acid pods)
+    const sporePodGeo = new THREE.DodecahedronGeometry(0.22, 0);
+    // - Molten Basalt Ember Slag (jagged charred rock + glowing magma core)
+    const slagShellGeo = new THREE.DodecahedronGeometry(0.28, 0);
+    const slagCoreGeo = new THREE.OctahedronGeometry(0.2, 0);
+    // - Glacial Icicle Lance (sharp elongated crystal spear)
+    const icicleGeo = new THREE.ConeGeometry(0.15, 1.15, 5);
+    icicleGeo.rotateX(Math.PI / 2);
+    // - Craggy Thrown Stone Boulder
+    const stoneRockGeo = new THREE.DodecahedronGeometry(0.29, 0);
+
+    // 3. Royal Iron Mortar Cannonball (iron sphere + brass collar + sizzling glowing fuse)
+    const cannonGeo = new THREE.SphereGeometry(0.34, 12, 10);
+    const cannonBandGeo = new THREE.TorusGeometry(0.33, 0.038, 6, 14);
+    const fuseSparkGeo = new THREE.OctahedronGeometry(0.12, 0);
     const meteorGeo = new THREE.DodecahedronGeometry(1.05, 0);
 
-    this.projGeo = { arrowGeo, tipGeo, starShardGeo, starCrossGeo, haloGeo, innerRingGeo, tailGeo, cannonGeo, meteorGeo };
+    const ironShellMat = new THREE.MeshStandardMaterial({ color: 0x2a2e38, roughness: 0.34, metalness: 0.85 });
+    const brassBandMat = new THREE.MeshStandardMaterial({ color: 0xe6b44c, roughness: 0.28, metalness: 0.82 });
+    const fuseSparkMat = new THREE.MeshBasicMaterial({ color: 0xffd15c, toneMapped: false });
+    const darkHexMat = new THREE.MeshStandardMaterial({ color: 0x1d0f2b, roughness: 0.4, metalness: 0.3, emissive: new THREE.Color(0x5a177a), emissiveIntensity: 0.9 });
+    const hexSpikeMat = new THREE.MeshBasicMaterial({ color: 0xff3d8b, toneMapped: false });
+    const sporePodMat = new THREE.MeshStandardMaterial({ color: 0x62b82e, roughness: 0.52, emissive: new THREE.Color(0x49d428), emissiveIntensity: 0.85 });
+    const sporeBubbleMat = new THREE.MeshBasicMaterial({ color: 0xb8ff54, toneMapped: false });
+    const slagShellMat = new THREE.MeshStandardMaterial({ color: 0x261a18, roughness: 0.86, flatShading: true });
+    const slagCoreMat = new THREE.MeshBasicMaterial({ color: 0xff7024, toneMapped: false });
+    const frostLanceMat = new THREE.MeshStandardMaterial({ color: 0xb8f6ff, roughness: 0.14, metalness: 0.22, emissive: new THREE.Color(0x3ec5ff), emissiveIntensity: 1.05 });
+    const stoneRockMat = new THREE.MeshStandardMaterial({ color: 0x7d7668, roughness: 0.92, flatShading: true });
+    const meteorMat = new THREE.MeshBasicMaterial({ color: 0xff6e24, toneMapped: false });
+
+    this.projGeo = {
+      arrowGeo, tipGeo, starShardGeo, starCrossGeo, haloGeo, innerRingGeo, tailGeo,
+      hexCoreGeo, hexSpikeGeo, sporePodGeo, slagShellGeo, slagCoreGeo, icicleGeo, stoneRockGeo,
+      cannonGeo, cannonBandGeo, fuseSparkGeo, meteorGeo,
+    };
 
     this.poolSize = 180;
     for (let i = 0; i < this.poolSize; i++) {
@@ -62,7 +97,7 @@ export class CombatSystem {
       const tip = new THREE.Mesh(tipGeo, mat);
       const arrowTrail = new THREE.Mesh(arrowTrailGeo, tailMat);
 
-      // Multi-part arcane rune star spell (core crystal + cross blades + 2 counter-rotating rings + comet tail)
+      // Mage Cat Celestial Rune-Star Bolt (exclusively for Mage Cat!)
       const spellGroup = new THREE.Group();
       const spellCore = new THREE.Mesh(starShardGeo, mat);
       const spellCross = new THREE.Mesh(starCrossGeo, mat);
@@ -72,9 +107,59 @@ export class CombatSystem {
       const spellTail = new THREE.Mesh(tailGeo, tailMat);
       spellGroup.add(spellCore, spellCross, spellRingOuter, spellRingInner, spellTail);
 
-      const cannon = new THREE.Mesh(cannonGeo, new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.4, metalness: 0.85 }));
-      const meteor = new THREE.Mesh(meteorGeo, new THREE.MeshBasicMaterial({ color: 0xff6e24, toneMapped: false }));
-      group.add(shaft, tip, arrowTrail, spellGroup, cannon, meteor);
+      // Enemy Arcane/Void Cursed Hex-Shard (jagged dark obsidian tetrahedron + 3 rotating crimson spikes)
+      const enemyHexGroup = new THREE.Group();
+      const hexCore = new THREE.Mesh(hexCoreGeo, darkHexMat);
+      enemyHexGroup.add(hexCore);
+      for (let s = 0; s < 3; s++) {
+        const ang = (s / 3) * Math.PI * 2;
+        const sp = new THREE.Mesh(hexSpikeGeo, hexSpikeMat);
+        sp.position.set(Math.cos(ang) * 0.34, Math.sin(ang) * 0.34, 0);
+        sp.rotation.z = ang - Math.PI / 2;
+        enemyHexGroup.add(sp);
+      }
+
+      // Enemy Toxic Spore Pod Cluster
+      const enemySporeGroup = new THREE.Group();
+      const spMain = new THREE.Mesh(sporePodGeo, sporePodMat);
+      const spB1 = new THREE.Mesh(sporePodGeo, sporeBubbleMat);
+      spB1.scale.setScalar(0.58);
+      spB1.position.set(0.18, 0.12, 0.08);
+      const spB2 = new THREE.Mesh(sporePodGeo, sporePodMat);
+      spB2.scale.setScalar(0.68);
+      spB2.position.set(-0.16, -0.1, 0.12);
+      const spB3 = new THREE.Mesh(sporePodGeo, sporeBubbleMat);
+      spB3.scale.setScalar(0.48);
+      spB3.position.set(0.02, 0.16, -0.15);
+      enemySporeGroup.add(spMain, spB1, spB2, spB3);
+
+      // Enemy Molten Basalt Ember Slag
+      const enemyEmberGroup = new THREE.Group();
+      const slagRock = new THREE.Mesh(slagShellGeo, slagShellMat);
+      const slagGlow = new THREE.Mesh(slagCoreGeo, slagCoreMat);
+      slagGlow.scale.setScalar(1.18);
+      enemyEmberGroup.add(slagRock, slagGlow);
+
+      // Enemy Glacial Icicle Lance
+      const enemyFrostMesh = new THREE.Mesh(icicleGeo, frostLanceMat);
+
+      // Enemy Craggy Thrown Stone
+      const enemyStoneMesh = new THREE.Mesh(stoneRockGeo, stoneRockMat);
+
+      // Royal Iron Cannonball with Brass Collar & Sizzling Fuse Spark
+      const cannonGroup = new THREE.Group();
+      const cannonBall = new THREE.Mesh(cannonGeo, ironShellMat);
+      const cannonBand = new THREE.Mesh(cannonBandGeo, brassBandMat);
+      const fuseSpark = new THREE.Mesh(fuseSparkGeo, fuseSparkMat);
+      fuseSpark.position.set(0, 0.38, 0);
+      cannonGroup.add(cannonBall, cannonBand, fuseSpark);
+
+      const meteor = new THREE.Mesh(meteorGeo, meteorMat);
+      group.add(
+        shaft, tip, arrowTrail,
+        spellGroup, enemyHexGroup, enemySporeGroup, enemyEmberGroup, enemyFrostMesh, enemyStoneMesh,
+        cannonGroup, meteor
+      );
       group.visible = false;
       this.scene.add(group);
 
@@ -92,7 +177,13 @@ export class CombatSystem {
         spellCross,
         spellRingOuter,
         spellRingInner,
-        cannon,
+        enemyHexGroup,
+        enemySporeGroup,
+        enemyEmberGroup,
+        enemyFrostMesh,
+        enemyStoneMesh,
+        cannon: cannonGroup,
+        fuseSpark,
         meteor,
         kind: 'arrow',
         x: 0, y: 0, z: 0,
@@ -210,60 +301,44 @@ export class CombatSystem {
     p.target = opts.target || null;
     p.fromEnemy = !!opts.fromEnemy;
 
-    // Configure visible mesh variant + HDR emissive color matching upgrade/element/ranged profile!
+    // Configure completely distinct 3D mesh per projectile type (Mage Cat != any Enemy Ranged!)
     p.shaft.visible = p.kind === 'arrow' || p.kind === 'enemyArrow';
     p.tip.visible = p.kind === 'arrow' || p.kind === 'enemyArrow';
     p.arrowTrail.visible = p.kind === 'arrow' || p.kind === 'enemyArrow';
-    p.spellGroup.visible =
-      p.kind === 'mageOrb' ||
-      p.kind === 'enemyOrb' ||
-      p.kind === 'enemySpore' ||
-      p.kind === 'enemyEmber' ||
-      p.kind === 'enemyFrost';
-    p.cannon.visible = p.kind === 'cannonball' || p.kind === 'enemyStone';
+    p.spellGroup.visible = p.kind === 'mageOrb';
+    p.enemyHexGroup.visible = p.kind === 'enemyOrb';
+    p.enemySporeGroup.visible = p.kind === 'enemySpore';
+    p.enemyEmberGroup.visible = p.kind === 'enemyEmber';
+    p.enemyFrostMesh.visible = p.kind === 'enemyFrost';
+    p.enemyStoneMesh.visible = p.kind === 'enemyStone';
+    p.cannon.visible = p.kind === 'cannonball';
     p.meteor.visible = p.kind === 'meteor';
 
     let hex = 0xfce69c;
     let ringHex = 0xffe08c;
     let hdr = 1.25;
     if (p.fromEnemy) {
-      if (p.kind === 'enemySpore') {
-        hex = 0x82ff47;
-        ringHex = 0xb94cff;
-        hdr = 1.55;
-      } else if (p.kind === 'enemyEmber') {
-        hex = 0xff7b29;
-        ringHex = 0xffd24c;
-        hdr = 1.75;
-      } else if (p.kind === 'enemyFrost') {
-        hex = 0xa8f7ff;
-        ringHex = 0x45c8ff;
-        hdr = 1.68;
-      } else if (p.kind === 'enemyArrow') {
+      if (p.kind === 'enemyArrow') {
         hex = 0x9cf06b;
         ringHex = 0xffe07d;
-        hdr = 1.5;
-      } else if (p.kind === 'enemyStone') {
-        hex = 0xd9c29c;
-        ringHex = 0xffcf5c;
-        hdr = 1.1;
+        hdr = 1.45;
       } else {
-        hex = 0xb94cff;
-        ringHex = 0xff4c9b;
-        hdr = 1.65;
+        hex = 0xff428a;
+        ringHex = 0x9b30ff;
+        hdr = 1.5;
       }
     } else if (p.kind === 'mageOrb') {
       if (p.isFire) {
-        hex = 0xff9a38;
-        ringHex = 0xff4f24;
+        hex = 0xffc04c;
+        ringHex = 0xff6324;
       } else if (p.isIce) {
-        hex = 0xb8fbff;
-        ringHex = 0x45c8ff;
+        hex = 0xd6fcff;
+        ringHex = 0x45d2ff;
       } else {
-        hex = 0x7ef6ff;
-        ringHex = 0xc978ff;
+        hex = 0x7ef8ff;
+        ringHex = 0xffdf6b;
       }
-      hdr = 1.7;
+      hdr = 1.72;
     } else if (p.isFire && p.isLightning) {
       hex = 0xffc842;
       ringHex = 0x70ecff;
@@ -892,7 +967,8 @@ export class CombatSystem {
           splashRadius: (3.4 + lv * 0.22 + sk.explosiveArrows * 0.22) * anvilRad,
           life: flightTime + 0.25,
         });
-        this.vfx.burst(cat.x, cat.y + 0.95, cat.z - 1.1, 0xffa642, 8, 6.0, 0.95, 1.6, 5);
+        this.vfx.burst(cat.x, cat.y + 0.95, cat.z - 1.1, 0xffa642, 10, 6.5, 1.05, 1.65, 5);
+        this.vfx.burst(cat.x, cat.y + 1.05, cat.z - 1.0, 0x5c5854, 6, 3.2, 0.95, 1.2, -1.5);
         this.audio.play('cannon');
       }
     }
@@ -937,11 +1013,11 @@ export class CombatSystem {
       p.y += p.vy * dt;
       p.z += p.vz * dt;
       p.group.position.set(p.x, p.y, p.z);
-      if (p.kind === 'arrow') {
+      if (p.kind === 'arrow' || p.kind === 'enemyArrow' || p.kind === 'enemyFrost') {
         p.group.rotation.y = Math.atan2(p.vx, p.vz);
         p.group.rotation.x = -Math.atan2(p.vy, Math.hypot(p.vx, p.vz));
-      } else if (p.kind === 'mageOrb' || p.kind === 'enemyOrb' || p.kind === 'enemySpore' || p.kind === 'enemyEmber') {
-        // Align arcane/spore/ember comet tail with velocity while spinning rune star & counter-rotating rings!
+      } else if (p.kind === 'mageOrb') {
+        // Mage Cat Star-Sigil Comet: aligned ribbon tail + celestial spinning star prism & twin rune halos
         p.group.rotation.set(0, Math.atan2(p.vx, p.vz), 0);
         p.spellCore.rotation.z += dt * 11;
         p.spellCross.rotation.z -= dt * 13;
@@ -949,25 +1025,44 @@ export class CombatSystem {
         p.spellRingOuter.rotation.y += dt * 5;
         p.spellRingInner.rotation.y -= dt * 9;
         p.spellRingInner.rotation.z += dt * 6;
+      } else if (p.kind === 'enemyOrb') {
+        // Enemy Cursed Hex-Shard: rapid sinister erratic tumble
+        p.group.rotation.x += dt * 9.5;
+        p.group.rotation.y -= dt * 12.0;
+        p.group.rotation.z += dt * 6.5;
+      } else if (p.kind === 'cannonball') {
+        p.group.rotation.x += dt * 8.5;
+        p.group.rotation.z += dt * 3.5;
+        if (p.fuseSpark) p.fuseSpark.scale.setScalar(0.85 + Math.sin(elapsed * 32 + i) * 0.3);
       } else {
         p.group.rotation.y += dt * 7;
         p.group.rotation.x += dt * 5;
       }
 
-      // Subtle elemental & enemy ranged trail particles (scaled down on medium/low mobile)
-      const trailRate = this.quality === 'low' ? 4 : this.quality === 'medium' ? 10 : (p.fromEnemy ? 14 : 20);
-      if ((p.kind === 'mageOrb' || p.fromEnemy || p.isFire || p.isLightning || p.isIce || p.kind === 'meteor') && Math.random() < dt * trailRate) {
-        const trailCol =
-          p.fromEnemy
-            ? (p.kind === 'enemySpore' ? 0x82ff47 : p.kind === 'enemyEmber' ? 0xff7b29 : p.kind === 'enemyStone' ? 0xd9c8a9 : 0xc47dff)
-            : p.kind === 'mageOrb'
-              ? (p.isFire ? 0xff7833 : p.isIce ? 0x8ef6ff : 0xc982ff)
-              : p.isFire || p.kind === 'meteor'
-                ? 0xff6e2b
-                : p.isLightning
-                  ? 0x70ecff
-                  : 0x8af6ff;
-        this.vfx.burst(p.x, p.y, p.z, trailCol, 1, 1.8, 0.55, 1.5, 0.5);
+      // Distinct trail particles per unit family (Mage starlight != Enemy cursed smoke/spores/cinders!)
+      const trailRate = this.quality === 'low' ? 4 : this.quality === 'medium' ? 10 : (p.fromEnemy ? 13 : 18);
+      if ((p.kind === 'mageOrb' || p.kind === 'cannonball' || p.fromEnemy || p.isFire || p.isLightning || p.isIce || p.kind === 'meteor') && Math.random() < dt * trailRate) {
+        if (p.kind === 'cannonball') {
+          this.vfx.burst(p.x, p.y + 0.15, p.z, Math.random() < 0.4 ? 0xffb84c : 0x595550, 1, 1.4, 0.55, 1.2, -1.2);
+        } else if (p.kind === 'mageOrb') {
+          const mCol = p.isFire ? 0xffa838 : p.isIce ? 0xbef9ff : (Math.random() < 0.5 ? 0x7ef8ff : 0xffe478);
+          this.vfx.burst(p.x, p.y, p.z, mCol, 1, 2.2, 0.45, 1.75, -0.5);
+        } else if (p.fromEnemy) {
+          const eCol =
+            p.kind === 'enemySpore'
+              ? 0x78e838
+              : p.kind === 'enemyEmber'
+                ? (Math.random() < 0.55 ? 0xff6a24 : 0x382826)
+                : p.kind === 'enemyFrost'
+                  ? 0xb8f6ff
+                  : p.kind === 'enemyStone'
+                    ? 0xa89b84
+                    : (Math.random() < 0.5 ? 0xd92677 : 0x45125c);
+          this.vfx.burst(p.x, p.y, p.z, eCol, 1, 1.6, 0.5, 1.35, p.kind === 'enemySpore' ? 2.2 : 0.4);
+        } else {
+          const trailCol = p.isFire || p.kind === 'meteor' ? 0xff6e2b : p.isLightning ? 0x70ecff : 0x8af6ff;
+          this.vfx.burst(p.x, p.y, p.z, trailCol, 1, 1.8, 0.55, 1.5, 0.5);
+        }
       }
 
       // Enemy ranged projectile hitting castle wall
@@ -1022,6 +1117,12 @@ export class CombatSystem {
         isMagic: p.isMagic,
         isExplosive: p.isExplosive,
       });
+
+      // Mage Cat signature starburst halo on hit (distinct from enemy dark hex bursts!)
+      if (p.kind === 'mageOrb') {
+        const starCol = p.isFire ? 0xff9a38 : p.isIce ? 0x9cf7ff : 0x7ef8ff;
+        this.vfx.spawnRing(hitEnemy.x, 0.16, hitEnemy.z, starCol, 1.75, 0.24, 1.7);
+      }
 
       // Explosive AoE or Fire+Multishot synergy blast
       if (p.isExplosive && p.splashRadius > 0) {
@@ -1091,8 +1192,8 @@ export class CombatSystem {
     this.vfx.spawnBurstSphere(p.x, Math.max(0.45, p.y), p.z, blastColor, r * (isMeteor ? 0.72 : 0.52), isMeteor ? 0.48 : 0.32);
     this.vfx.burst(p.x, Math.max(0.4, p.y), p.z, blastColor, isMeteor ? 28 : 14, isMeteor ? 11 : 6.5, isMeteor ? 1.7 : 1.15, 1.7);
     if (isMeteor || p.kind === 'cannonball') {
-      game.addCameraShake(isMeteor ? 0.65 : 0.25);
-      this.audio.play('explosion');
+      game.addCameraShake(isMeteor ? 0.65 : 0.28);
+      this.audio.play(p.kind === 'cannonball' ? 'cannon_impact' : 'explosion');
     }
 
     this.spatialGrid.queryRadius(p.x, p.z, r, this._queryBuf);

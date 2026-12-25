@@ -796,9 +796,68 @@ export class AudioManager {
     this.buffers.set('slash', slashBuf);
 
     this.buffers.set('arrow', makeBuf(0.095, (t, p) => (Math.sin(2 * Math.PI * (410 - 190 * p) * t) * Math.exp(-t * 48) * 0.38 + (Math.random() * 2 - 1) * Math.sin(p * Math.PI) * Math.pow(1 - p, 1.4) * 0.28) * 0.72, 0.65));
-    this.buffers.set('magic', makeBuf(0.19, (t, p) => (Math.sin(2 * Math.PI * (880 + 220 * p) * t) * 0.5 + Math.sin(2 * Math.PI * 1318.5 * t) * 0.35 + Math.sin(2 * Math.PI * 1760 * t) * 0.22) * Math.pow(1 - p, 1.7) * Math.min(1, t / 0.008) * 0.34, 0.72));
-    this.buffers.set('cannon', makeBuf(0.28, (t, p) => (Math.sin(2 * Math.PI * (125 * Math.pow(1 - p, 0.75) + 34) * t) * 0.78 + (Math.random() * 2 - 1) * Math.exp(-t * 36) * 0.55) * Math.pow(1 - p, 1.85) * 0.68, 0.38));
-    this.buffers.set('explosion', this.buffers.get('cannon'));
+
+    // Rich Celestial Arcane Spell Cast (crystalline harp-bell shimmer + airy ethereal sweep + warm chord resonance)
+    const magicDur = 0.36;
+    const magicLen = Math.floor(sr * magicDur);
+    const magicBuf = ctx.createBuffer(1, magicLen, sr);
+    const mCh = magicBuf.getChannelData(0);
+    let mLp = 0;
+    let mBp = 0;
+    const mNotes = [[0.0, 783.99], [0.045, 1046.5], [0.095, 1318.51], [0.145, 1567.98]];
+    for (let i = 0; i < magicLen; i++) {
+      const t = i / sr;
+      const p = i / magicLen;
+      // Sweeping airy crystal whoosh via resonant bandpass
+      const cf = 1400 + 2600 * Math.sin(p * Math.PI);
+      const fb = Math.min(0.82, 2 * Math.sin((Math.PI * cf) / sr));
+      const wn = Math.random() * 2 - 1;
+      mLp += fb * mBp;
+      mBp += fb * (wn - mLp - 0.32 * mBp);
+      const whoosh = mBp * Math.sin(p * Math.PI) * Math.pow(1 - p, 0.9) * 0.32;
+      // Sparkling celestial pentatonic bell-harp cascade
+      let chime = 0;
+      for (const [st, hz] of mNotes) {
+        if (t >= st) {
+          const lt = t - st;
+          const env = Math.min(1, lt / 0.008) * Math.exp(-lt * 10.5);
+          const vib = 1 + Math.sin(2 * Math.PI * 16 * lt) * 0.005;
+          chime += (Math.sin(2 * Math.PI * hz * vib * lt) * 0.45 + Math.sin(2 * Math.PI * hz * 2.0 * lt) * 0.18 + Math.sin(2 * Math.PI * hz * 3.0 * lt) * 0.07) * env;
+        }
+      }
+      const warmSub = Math.sin(2 * Math.PI * (392 + 120 * p) * t) * Math.sin(p * Math.PI) * 0.16;
+      mCh[i] = Math.tanh((whoosh + chime * 0.72 + warmSub) * 0.95) * 0.78;
+    }
+    this.buffers.set('magic', magicBuf);
+
+    // Heavy Royal Black-Powder Cannon Blast (sharp muzzle crack + iron barrel resonance + deep punchy sub-bass boom)
+    const cannonDur = 0.44;
+    const cannonLen = Math.floor(sr * cannonDur);
+    const cannonBuf = ctx.createBuffer(1, cannonLen, sr);
+    const cCh = cannonBuf.getChannelData(0);
+    let cLp = 0;
+    for (let i = 0; i < cannonLen; i++) {
+      const t = i / sr;
+      const p = i / cannonLen;
+      const crack = (Math.random() * 2 - 1) * Math.exp(-t * 44) * 0.82;
+      const punchFreq = 148 * Math.exp(-t * 14) + 36;
+      const punch = Math.sin(2 * Math.PI * punchFreq * t) * Math.min(1, t / 0.004) * Math.exp(-t * 6.8) * 0.92;
+      const ironRing = (Math.sin(2 * Math.PI * 310 * t) * 0.24 + Math.sin(2 * Math.PI * 525 * t) * 0.14) * Math.exp(-t * 22);
+      const tailNoise = (Math.random() * 2 - 1) * Math.exp(-t * 8.5) * 0.48;
+      cLp += (tailNoise - cLp) * 0.16;
+      cCh[i] = Math.tanh((crack + punch + ironRing + cLp * 1.45) * (1 - p * 0.2)) * 0.92;
+    }
+    this.buffers.set('cannon', cannonBuf);
+
+    // Distinct Mortar Shell Detonation (seismic impact thump + crackling rock/earth scatter)
+    this.buffers.set('cannon_impact', makeBuf(0.46, (t, p) => {
+      const thump = Math.sin(2 * Math.PI * (108 * Math.exp(-t * 11) + 32) * t) * Math.min(1, t / 0.005) * Math.exp(-t * 6.2) * 0.92;
+      const blast = (Math.random() * 2 - 1) * Math.exp(-t * 9.5) * 0.72;
+      const crackle = t > 0.04 ? (Math.random() < 0.03 ? (Math.random() * 2 - 1) * 0.45 : 0) * Math.pow(1 - p, 1.4) : 0;
+      return Math.tanh((thump + blast + crackle) * 1.05) * 0.88;
+    }, 0.34));
+
+    this.buffers.set('explosion', makeBuf(0.36, (t, p) => (Math.sin(2 * Math.PI * (135 * Math.pow(1 - p, 0.75) + 36) * t) * 0.78 + (Math.random() * 2 - 1) * Math.exp(-t * 16) * 0.62) * Math.pow(1 - p, 1.55) * 0.74, 0.38));
     this.buffers.set('lightning', makeBuf(0.13, (t, p) => ((Math.random() * 2 - 1) * 0.48 + Math.sin(2 * Math.PI * (1480 - 920 * p) * t) * 0.28) * Math.pow(1 - p, 1.9) * 0.42, 0.78));
     this.buffers.set('hit', makeBuf(0.06, (t, p) => Math.sin(2 * Math.PI * (175 - 80 * p) * t) * Math.pow(1 - p, 2.3) * 0.36, 0.45));
     this.buffers.set('enemy_die', makeBuf(0.11, (t, p) => (Math.sin(2 * Math.PI * (260 - 150 * p) * t) * 0.5 + (Math.random() * 2 - 1) * 0.2) * Math.pow(1 - p, 2.0) * 0.34, 0.5));
@@ -943,13 +1002,15 @@ export class AudioManager {
         ? 0.48
         : type === 'ui_hover'
           ? 0.35
-          : type === 'slash'
-            ? 0.85
-            : type === 'wave_start' || type === 'wave_elite' || type === 'wave_clear'
-              ? 0.82
-              : type === 'collapse' || type === 'victory'
-                ? 0.92
-                : 0.72;
+          : type === 'slash' || type === 'cannon' || type === 'cannon_impact'
+            ? 0.88
+            : type === 'magic'
+              ? 0.8
+              : type === 'wave_start' || type === 'wave_elite' || type === 'wave_clear'
+                ? 0.82
+                : type === 'collapse' || type === 'victory'
+                  ? 0.92
+                  : 0.72;
     voice.setVolume(Math.min(1.0, baseScale * this.settings.sfxVolume));
     voice.play();
   }

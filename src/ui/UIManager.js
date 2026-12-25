@@ -817,8 +817,10 @@ export class UIManager {
     this.el.valMusic.textContent = `${muPct}%`;
     this.el.valSfx.textContent = `${sPct}%`;
 
-    const qLabels = { high: 'Tinggi', medium: 'Sedang', low: 'Rendah' };
-    const qLabel = qLabels[this.game.quality] || 'Sedang';
+    const qLabels = { auto: 'Auto', high: 'Tinggi', medium: 'Sedang', low: 'Rendah' };
+    const qTier = qLabels[this.game.quality] || 'Sedang';
+    const qMode = this.game.qualityMode || this.game.quality;
+    const qLabel = qMode === 'auto' ? `Auto (${qTier})` : qLabels[qMode] || qTier;
     this.el.btnSetMusicToggle.textContent = `Musik: ${a.musicEnabled ? 'Aktif' : 'Mati'}`;
     this.el.btnSetSfxToggle.textContent = `Efek Suara: ${a.sfxEnabled ? 'Aktif' : 'Bisu'}`;
     this.el.btnSetQuality.textContent = `Grafis: ${qLabel}`;
@@ -827,7 +829,7 @@ export class UIManager {
     this.el.btnMusic.classList.toggle('muted', !a.musicEnabled);
     this.el.btnAudio.textContent = a.sfxEnabled ? 'Suara' : 'Bisu';
     this.el.btnAudio.classList.toggle('muted', !a.sfxEnabled);
-    this.el.btnQuality.textContent = qLabel;
+    this.el.btnQuality.textContent = qMode === 'auto' ? 'Auto' : qTier;
   }
 
   flashCastleHpBar(amount, ratio) {

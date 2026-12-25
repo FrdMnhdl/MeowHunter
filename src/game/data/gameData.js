@@ -649,34 +649,14 @@ export function generateSkillCardChoices(state, count = 3) {
       usedIds.add(card.skillId);
     }
   } else {
-    // Balanced mix before 6 slots are full: avoid always offering 3 new skills when upgrades exist
-    const shUp = shuffle(upgradable);
-    const shNew = shuffle(unowned);
-
-    if (shUp.length > 0 && shNew.length > 0) {
-      // Pick 1-2 upgrades + 1-2 new skills randomly so builds grow naturally
-      const wantUpgrades = Math.min(shUp.length, Math.random() < 0.55 ? 2 : 1);
-      for (let i = 0; i < wantUpgrades && picked.length < count; i++) {
-        picked.push(shUp[i]);
-        usedIds.add(shUp[i].skillId);
-      }
-      for (let i = 0; i < shNew.length && picked.length < count; i++) {
-        if (!usedIds.has(shNew[i].skillId)) {
-          picked.push(shNew[i]);
-          usedIds.add(shNew[i].skillId);
-        }
-      }
-      for (let i = 0; i < shUp.length && picked.length < count; i++) {
-        if (!usedIds.has(shUp[i].skillId)) {
-          picked.push(shUp[i]);
-          usedIds.add(shUp[i].skillId);
-        }
-      }
-    } else {
-      const combined = shuffle([...shUp, ...shNew]);
-      for (const card of combined) {
-        if (picked.length >= count) break;
+    // True uniform randomization across all eligible skills (new + owned upgradable)
+    // so acquiring 1 skill does NOT guarantee it immediately reappears as an upgrade next pick.
+    const combined = shuffle([...upgradable, ...unowned]);
+    for (const card of combined) {
+      if (picked.length >= count) break;
+      if (!usedIds.has(card.skillId)) {
         picked.push(card);
+        usedIds.add(card.skillId);
       }
     }
   }

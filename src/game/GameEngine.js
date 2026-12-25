@@ -60,7 +60,8 @@ export class GameEngine {
       }
     });
     const savedQ = this.storage.data.quality;
-    this.quality = savedQ === 'low' || savedQ === 'medium' || savedQ === 'high' ? savedQ : detectDeviceQuality();
+    this.qualityMode = savedQ === 'low' || savedQ === 'medium' || savedQ === 'high' || savedQ === 'auto' ? savedQ : 'auto';
+    this.quality = this.qualityMode === 'auto' ? detectDeviceQuality() : this.qualityMode;
     this._lowFpsStreak = 0;
     this._queryBuf = [];
     this.mode = 'menu'; // 'menu' | 'playing'
@@ -133,9 +134,9 @@ export class GameEngine {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 1.04;
     this.renderer.shadowMap.enabled = !isLow;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.info.autoReset = false;
   }
 
@@ -147,14 +148,18 @@ export class GameEngine {
 
     this.env = buildEnvironment(this.scene, this.renderer, this.quality, 1);
 
-    // Calibrated HDR Bloom Composer (threshold > 1.18 so sunlit bridge/stone never blooms)
-    this.composer = new EffectComposer(this.renderer);
+    // Calibrated MSAA HalfFloat HDR Bloom Composer (preserves crisp 4x anti-aliased edges + subtle selective bloom)
+    const composerRT = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, {
+      type: THREE.HalfFloatType,
+      samples: this.renderer.capabilities.isWebGL2 ? 4 : 0,
+    });
+    this.composer = new EffectComposer(this.renderer, composerRT);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.28,
-      0.38,
-      1.18
+      0.22,
+      0.34,
+      1.24
     );
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
@@ -224,9 +229,9 @@ export class GameEngine {
   _applySavedSettings() {
     this.audio.applySettings(this.storage.data.audio);
     const rawQ = this.storage.data.quality;
-    const savedQuality = rawQ === 'low' || rawQ === 'medium' || rawQ === 'high' ? rawQ : detectDeviceQuality();
-    if (this.quality !== savedQuality) {
-      this.applyQuality(savedQuality, false);
+    const savedMode = rawQ === 'low' || rawQ === 'medium' || rawQ === 'high' || rawQ === 'auto' ? rawQ : 'auto';
+    if (this.qualityMode !== savedMode) {
+      this.applyQuality(savedMode, false);
     }
   }
 
@@ -1171,8 +1176,10 @@ export class GameEngine {
   }
 
   applyQuality(q, persist = true) {
-    this.quality = q === 'low' || q === 'medium' || q === 'high' ? q : 'medium';
-    if (persist) this.storage.setQuality(this.quality);
+    const mode = q === 'low' || q === 'medium' || q === 'high' || q === 'auto' ? q : 'auto';
+    this.qualityMode = mode;
+    this.quality = mode === 'auto' ? detectDeviceQuality() : mode;
+    if (persist) this.storage.setQuality(mode);
     const pr = this._pixelRatioForQuality(this.quality);
     this.renderer.setPixelRatio(pr);
     this.renderer.shadowMap.enabled = this.quality !== 'low';
@@ -1180,12 +1187,12 @@ export class GameEngine {
     this.env.setQuality(this.quality);
     this.vfx.setQuality(this.quality, pr);
     if (this.combatSystem) this.combatSystem.setQuality(this.quality);
-    return this.quality;
+    return this.qualityMode;
   }
 
   toggleQuality() {
-    const order = ['high', 'medium', 'low'];
-    const next = order[(order.indexOf(this.quality) + 1) % order.length];
+    const order = ['auto', 'high', 'medium', 'low'];
+    const next = order[(order.indexOf(this.qualityMode) + 1) % order.length];
     return this.applyQuality(next, true);
   }
 
@@ -1200,14 +1207,20 @@ export class GameEngine {
       this._fpsFrames = 0;
       this._fpsAccum = 0;
 
-      // Adaptive mobile FPS guard: step down quality automatically if sustained FPS < 25 during gameplay
-      if (this.mode === 'playing' && !this.paused && !this.modalPaused) {
+      // Adaptive mobile FPS guard (active in Auto mode): step down smoothly if sustained FPS < 25
+      if (this.mode === 'playing' && !this.paused && !this.modalPaused && this.qualityMode === 'auto') {
         if (this._fps < 25 && this.quality !== 'low') {
           this._lowFpsStreak++;
           if (this._lowFpsStreak >= 6) {
             this._lowFpsStreak = 0;
             const nextQ = this.quality === 'high' ? 'medium' : 'low';
-            this.applyQuality(nextQ, false);
+            this.quality = nextQ;
+            const pr = this._pixelRatioForQuality(nextQ);
+            this.renderer.setPixelRatio(pr);
+            this.renderer.shadowMap.enabled = nextQ !== 'low';
+            this.env.setQuality(nextQ);
+            this.vfx.setQuality(nextQ, pr);
+            if (this.combatSystem) this.combatSystem.setQuality(nextQ);
             if (this.hooks.onQualityChange) this.hooks.onQualityChange(nextQ);
           }
         } else {

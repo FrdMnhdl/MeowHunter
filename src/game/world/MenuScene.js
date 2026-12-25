@@ -133,9 +133,10 @@ export class MenuScene {
     groundGeo.computeVertexNormals();
     const groundMat = new THREE.MeshStandardMaterial({
       map: this._meadowTex.map,
-      bumpMap: this._meadowTex.bumpMap,
-      bumpScale: 0.08,
-      roughness: 0.88,
+      normalMap: this._meadowTex.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: this._meadowTex.roughnessMap,
+      roughness: 0.94,
     });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.receiveShadow = true;
@@ -206,7 +207,12 @@ export class MenuScene {
     this.scene.add(pond);
 
     // Wooden mini pier beside the Fishing Cat
-    const jettyMat = new THREE.MeshStandardMaterial({ map: this._woodTex, roughness: 0.82 });
+    const jettyMat = new THREE.MeshStandardMaterial({
+      map: this._woodTex.map,
+      normalMap: this._woodTex.normalMap,
+      roughnessMap: this._woodTex.roughnessMap,
+      roughness: 0.86,
+    });
     const jetty = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.18, 1.45), jettyMat);
     jetty.position.set(4.9, 0.18, 5.0);
     jetty.castShadow = true;
@@ -312,11 +318,29 @@ export class MenuScene {
   }
 
   _buildCastle() {
-    const stoneMat = new THREE.MeshStandardMaterial({ map: this._stoneTex.map, roughness: 0.74 });
+    const stoneMat = new THREE.MeshStandardMaterial({
+      map: this._stoneTex.map,
+      normalMap: this._stoneTex.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: this._stoneTex.roughnessMap,
+      roughness: 0.86,
+    });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0xebe0cc, roughness: 0.62 });
-    const roofMat = new THREE.MeshStandardMaterial({ map: this._roofTex, roughness: 0.48 });
+    const roofMat = new THREE.MeshStandardMaterial({
+      map: this._roofTex.map,
+      normalMap: this._roofTex.normalMap,
+      normalScale: new THREE.Vector2(0.8, 0.8),
+      roughnessMap: this._roofTex.roughnessMap,
+      roughness: 0.62,
+    });
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xf2c24e, roughness: 0.24, metalness: 0.86 });
-    const woodMat = new THREE.MeshStandardMaterial({ map: this._woodTex, roughness: 0.82 });
+    const woodMat = new THREE.MeshStandardMaterial({
+      map: this._woodTex.map,
+      normalMap: this._woodTex.normalMap,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: this._woodTex.roughnessMap,
+      roughness: 0.88,
+    });
     const winMat = new THREE.MeshStandardMaterial({
       color: 0xffebb0,
       emissive: new THREE.Color(0xffb442),
@@ -693,15 +717,16 @@ export class MenuScene {
 
   dispose() {
     if (this._envRT) this._envRT.dispose();
-    if (this._stoneTex) {
-      this._stoneTex.map.dispose();
-      this._stoneTex.bumpMap.dispose();
-    }
-    if (this._meadowTex) {
-      this._meadowTex.map.dispose();
-      this._meadowTex.bumpMap.dispose();
-    }
-    if (this._roofTex) this._roofTex.dispose();
-    if (this._woodTex) this._woodTex.dispose();
+    const disposePack = (pack) => {
+      if (!pack) return;
+      if (pack.map) pack.map.dispose();
+      if (pack.normalMap) pack.normalMap.dispose();
+      if (pack.roughnessMap) pack.roughnessMap.dispose();
+      if (pack.bumpMap) pack.bumpMap.dispose();
+    };
+    disposePack(this._stoneTex);
+    disposePack(this._meadowTex);
+    disposePack(this._roofTex);
+    disposePack(this._woodTex);
   }
 }
