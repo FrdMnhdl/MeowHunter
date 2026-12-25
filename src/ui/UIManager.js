@@ -256,6 +256,11 @@ export class UIManager {
     this._authBusy = false;
     this._lastWaveMarkerSig = '';
     this._portraitHintDismissed = false;
+    this._transitionTimers = [];
+    this._transitionSeq = 0;
+    this._vignetteTimeout = null;
+    this._levelUpToastTimeout = null;
+    this._bossHudVisible = false;
 
     this.el = {
       loading: document.getElementById('loading-screen'),
@@ -306,9 +311,19 @@ export class UIManager {
       btnSetMusicToggle: document.getElementById('btn-set-music-toggle'),
       btnSetSfxToggle: document.getElementById('btn-set-sfx-toggle'),
       btnSetQuality: document.getElementById('btn-set-quality'),
+      btnSetReducedMotion: document.getElementById('btn-set-reduced-motion'),
       btnSetResetCam: document.getElementById('btn-set-reset-cam'),
       portraitHint: document.getElementById('portrait-hint'),
       btnDismissPortrait: document.getElementById('btn-dismiss-portrait'),
+
+      bossWarningVignette: document.getElementById('boss-warning-vignette'),
+      levelupBurstToast: document.getElementById('levelup-burst-toast'),
+      levelupBurstText: document.getElementById('levelup-burst-text'),
+      sceneTransition: document.getElementById('scene-transition'),
+      sceneTransBackdrop: document.getElementById('scene-trans-backdrop'),
+      sceneTransBadge: document.getElementById('scene-trans-badge'),
+      sceneTransTitle: document.getElementById('scene-trans-title'),
+      sceneTransSub: document.getElementById('scene-trans-sub'),
 
       creditsBackdrop: document.getElementById('credits-backdrop'),
       btnCloseCredits: document.getElementById('btn-close-credits'),
@@ -536,19 +551,31 @@ export class UIManager {
     }
   }
 
-  handleModeChange(mode) {
+  handleModeChange(mode, lv = 1, opts = {}) {
     const playing = mode === 'playing';
-    this.el.mainMenu.classList.toggle('hidden', playing);
-    this.el.levelSelect.classList.add('hidden');
-    this.el.hudTop.classList.toggle('hidden', !playing);
-    this.el.castleDock.classList.toggle('hidden', !playing);
-    this.el.leftNav.classList.toggle('hidden', !playing);
-    this.el.skillDock.classList.toggle('hidden', !playing);
-    this.el.synergyStrip.classList.toggle('hidden', !playing);
-    this.el.cameraHint.classList.toggle('hidden', !playing);
+    const immediateHud = opts.immediateHud !== false;
+
+    if (playing) {
+      this._closeModal(this.el.mainMenu, null, true);
+      this._closeModal(this.el.levelSelect, null, true);
+    } else {
+      this._closeModal(this.el.levelSelect, null, true);
+      this._openModal(this.el.mainMenu);
+    }
+
+    const hudEls = [this.el.hudTop, this.el.castleDock, this.el.leftNav, this.el.skillDock, this.el.synergyStrip, this.el.cameraHint];
+    for (const hEl of hudEls) {
+      if (!hEl) continue;
+      hEl.classList.remove('hud-reveal');
+      hEl.classList.toggle('hidden', !playing || !immediateHud);
+    }
     this.el.waveBanner.classList.add('hidden');
     this.el.trapBanner.classList.add('hidden');
     this.el.btnNextWave.classList.add('hidden');
+    if (this.el.bossWarningVignette) this.el.bossWarningVignette.classList.add('hidden');
+    if (this.el.levelupBurstToast) this.el.levelupBurstToast.classList.add('hidden');
+    this._bossHudVisible = false;
+    this.el.bossHud.classList.add('hidden');
 
     if (!playing) {
       this._clearGameModals();
@@ -562,6 +589,112 @@ export class UIManager {
       this._updatePortraitHint();
       this.syncHud();
     }
+  }
+
+  // Smooth staggered reveal of gameplay HUD synchronized with the cinematic camera zoom-in!
+  revealGameplayHud() {
+    if (this.game.mode !== 'playing') return;
+    const hudEls = [this.el.hudTop, this.el.castleDock, this.el.leftNav, this.el.skillDock, this.el.synergyStrip, this.el.cameraHint];
+    for (const hEl of hudEls) {
+      if (!hEl) continue;
+      if (hEl.classList.contains('hidden')) {
+        hEl.classList.remove('hidden');
+        hEl.classList.add('hud-reveal');
+      }
+    }
+    this._updatePortraitHint();
+    this.syncHud();
+  }
+
+  // Coordinated Scene / Level / Season Transition Curtain -> 3D Cinematic Camera Zoom-In!
+  launchLevelWithTransition(levelId, { bypassLock = false, isNewSeason = false } = {}) {
+    const targetLv = Math.max(1, Math.min(50, Math.floor(Number(levelId) || 1)));
+    if (!bypassLock && !this.game.storage.isLevelUnlocked(targetLv)) return;
+
+    this._transitionTimers.forEach((id) => clearTimeout(id));
+    this._transitionTimers = [];
+    const seq = ++this._transitionSeq;
+
+    const cfg = getLevelConfig(targetLv);
+    const reduced = this.game.reducedMotion;
+    const showCurtain = isNewSeason || this.game.mode === 'playing';
+
+    // Fade out active menu/modals smoothly first
+    this._closeModal(this.el.mainMenu);
+    this._closeModal(this.el.levelSelect);
+    this._clearGameModals();
+
+    if (!showCurtain) {
+      // Main Menu / Level Select -> Gameplay: sleek short fade-out + direct 3D cinematic camera zoom-in!
+      const t1 = setTimeout(() => {
+        this.game.startLevel(targetLv, bypassLock, { skipIntro: false, isNewSeason: false });
+      }, reduced ? 40 : 210);
+      this._transitionTimers.push(t1);
+      return;
+    }
+
+    // Level-to-Level OR Season-to-Season transition curtain with illustrated environment preview
+    const cur = this.el.sceneTransition;
+    this.el.sceneTransBadge.textContent = isNewSeason ? `MEMASUKI ${cfg.seasonBadge.toUpperCase()}` : `${cfg.seasonBadge} · LEVEL ${cfg.id}`;
+    this.el.sceneTransTitle.textContent = isNewSeason ? cfg.seasonName : cfg.name;
+    this.el.sceneTransSub.textContent = isNewSeason
+      ? `Wilayah baru dengan kastil, musik, dan pasukan musuh unik.`
+      : cfg.bossCategory !== 'none'
+        ? `Puncak Pertempuran: ${cfg.bossName}`
+        : `Musuh Baru: ${cfg.newEnemyName}`;
+    this.el.sceneTransBackdrop.innerHTML = getSeasonMapBackdropSvg(cfg.seasonId);
+    cur.classList.toggle('is-season', isNewSeason);
+    cur.classList.remove('is-leaving', 'hidden');
+    void cur.offsetWidth;
+
+    const afterSwapHoldMs = reduced ? 420 : isNewSeason ? 1150 : 620;
+    let swapped = false;
+    const runSwap = () => {
+      if (swapped || seq !== this._transitionSeq) return;
+      swapped = true;
+      // Rebuild 3D level cleanly behind the already-painted curtain, then hold full reveal duration!
+      this.game.startLevel(targetLv, bypassLock, {
+        skipIntro: false,
+        isNewSeason,
+        introDelaySec: afterSwapHoldMs / 1000,
+      });
+      const tLeave = setTimeout(() => {
+        if (seq !== this._transitionSeq) return;
+        cur.classList.add('is-leaving');
+        const tHide = setTimeout(() => {
+          if (seq !== this._transitionSeq) return;
+          cur.classList.remove('is-leaving', 'is-season');
+          cur.classList.add('hidden');
+        }, reduced ? 80 : 420);
+        this._transitionTimers.push(tHide);
+      }, afterSwapHoldMs);
+      this._transitionTimers.push(tLeave);
+    };
+
+    // Wait 2 painted frames before synchronous 3D environment rebuild so the curtain always paints first!
+    const tPaintFallback = setTimeout(runSwap, reduced ? 80 : 180);
+    this._transitionTimers.push(tPaintFallback);
+    requestAnimationFrame(() => {
+      if (seq !== this._transitionSeq) return;
+      requestAnimationFrame(() => {
+        if (seq !== this._transitionSeq) return;
+        const tAfterPaint = setTimeout(runSwap, reduced ? 40 : 110);
+        this._transitionTimers.push(tAfterPaint);
+      });
+    });
+  }
+
+  showLevelUpBurst(newLevel) {
+    const toast = this.el.levelupBurstToast;
+    if (!toast) return;
+    clearTimeout(this._levelUpToastTimeout);
+    this.el.levelupBurstText.textContent = `Komandan Lv. ${newLevel}`;
+    toast.classList.add('hidden');
+    void toast.offsetWidth;
+    toast.classList.remove('hidden');
+    this._levelUpToastTimeout = setTimeout(() => {
+      toast.classList.add('hidden');
+    }, this.game.reducedMotion ? 160 : 480);
   }
 
   _updatePortraitHint() {
@@ -637,13 +770,13 @@ export class UIManager {
     if (this.game.mode === 'playing') {
       this.game.returnToMenu();
     }
-    this.el.mainMenu.classList.add('hidden');
-    this.el.levelSelect.classList.remove('hidden');
+    this._closeModal(this.el.mainMenu);
     if (!this.game.storage.isLevelUnlocked(this._selectedLevelId)) {
       this._selectedLevelId = this.game.storage.getHighestUnlockedLevel();
     }
     this._selectedSeasonId = getLevelConfig(this._selectedLevelId).seasonId;
     this._renderExpeditionMap();
+    this._openModal(this.el.levelSelect);
   }
 
   _renderExpeditionMap() {
@@ -718,6 +851,7 @@ export class UIManager {
       node.className = `map-node ${tierClass} ${unlocked ? 'unlocked' : 'locked'} ${completed ? 'completed' : ''} ${selected ? 'selected' : ''}`;
       node.style.left = `${pt.x}%`;
       node.style.top = `${pt.y}%`;
+      node.style.animationDelay = `${idx * 0.035}s`;
       node.dataset.levelId = String(cfg.id);
       node.setAttribute(
         'aria-label',
@@ -824,6 +958,11 @@ export class UIManager {
     this.el.btnSetMusicToggle.textContent = `Musik: ${a.musicEnabled ? 'Aktif' : 'Mati'}`;
     this.el.btnSetSfxToggle.textContent = `Efek Suara: ${a.sfxEnabled ? 'Aktif' : 'Bisu'}`;
     this.el.btnSetQuality.textContent = `Grafis: ${qLabel}`;
+    if (this.el.btnSetReducedMotion) {
+      const rm = !!this.game.reducedMotion;
+      this.el.btnSetReducedMotion.textContent = `Gerak Minimal: ${rm ? 'Aktif' : 'Mati'}`;
+      document.body.classList.toggle('reduced-motion', rm);
+    }
 
     this.el.btnMusic.textContent = a.musicEnabled ? 'Musik' : 'Musik Off';
     this.el.btnMusic.classList.toggle('muted', !a.musicEnabled);
@@ -857,7 +996,7 @@ export class UIManager {
     this.el.btnMenuPlay.addEventListener('click', () => {
       this.game.audio.unlock();
       const targetLv = this.game.storage.getHighestUnlockedLevel();
-      this.game.startLevel(targetLv);
+      this.launchLevelWithTransition(targetLv);
     });
     this.el.btnMenuLevels.addEventListener('click', () => this.openLevelSelect());
     this.el.btnMenuSettings.addEventListener('click', () => this.openSettings());
@@ -876,9 +1015,10 @@ export class UIManager {
 
     this.el.btnLevelsBack.addEventListener('click', () => {
       this.game.audio.play('ui_click');
-      this.el.levelSelect.classList.add('hidden');
-      this.el.mainMenu.classList.remove('hidden');
-      this._refreshMainMenuMeta();
+      this._closeModal(this.el.levelSelect, () => {
+        this._refreshMainMenuMeta();
+        this._openModal(this.el.mainMenu);
+      });
     });
 
     this.el.tabAuthLogin.addEventListener('click', () => {
@@ -904,7 +1044,7 @@ export class UIManager {
     });
     this.el.btnLaunchLevel.addEventListener('click', () => {
       if (this.game.storage.isLevelUnlocked(this._selectedLevelId)) {
-        this.game.startLevel(this._selectedLevelId);
+        this.launchLevelWithTransition(this._selectedLevelId);
       }
     });
 
@@ -936,6 +1076,13 @@ export class UIManager {
       this._syncAudioControls();
       this.game.audio.play('ui_click');
     });
+    if (this.el.btnSetReducedMotion) {
+      this.el.btnSetReducedMotion.addEventListener('click', () => {
+        this.game.setReducedMotion(!this.game.reducedMotion);
+        this._syncAudioControls();
+        this.game.audio.play('ui_click');
+      });
+    }
     if (this.el.btnSetResetCam) {
       this.el.btnSetResetCam.addEventListener('click', () => {
         this.game.audio.play('ui_click');
@@ -1017,7 +1164,18 @@ export class UIManager {
     this.el.btnPause.addEventListener('click', () => this.togglePauseModal());
     this.el.btnResume.addEventListener('click', () => this.togglePauseModal());
 
+    const clearPendingTransitions = () => {
+      this._transitionSeq += 1;
+      this._transitionTimers.forEach((id) => clearTimeout(id));
+      this._transitionTimers = [];
+      if (this.el.sceneTransition) {
+        this.el.sceneTransition.classList.remove('is-leaving', 'is-season');
+        this.el.sceneTransition.classList.add('hidden');
+      }
+    };
+
     const doRestart = () => {
+      clearPendingTransitions();
       this.game.audio.play('ui_start');
       this._clearGameModals();
       this.game.restartCurrentLevel();
@@ -1027,8 +1185,12 @@ export class UIManager {
     this.el.btnRestartGameover.addEventListener('click', doRestart);
     this.el.btnReplayLevel.addEventListener('click', doRestart);
 
-    const goLevels = () => this.openLevelSelect();
+    const goLevels = () => {
+      clearPendingTransitions();
+      this.openLevelSelect();
+    };
     const goMenu = () => {
+      clearPendingTransitions();
       this.game.audio.play('ui_click');
       this.game.returnToMenu();
     };
@@ -1040,9 +1202,10 @@ export class UIManager {
     this.el.btnGameoverMenu.addEventListener('click', goMenu);
 
     this.el.btnNextLevel.addEventListener('click', () => {
-      this._clearGameModals();
-      this.game.nextStageLevel();
-      this.syncHud();
+      const curLv = this.game.state?.stageLevel || 1;
+      const nextLv = Math.min(50, curLv + 1);
+      const isNewSeason = getLevelConfig(nextLv).seasonId !== getLevelConfig(curLv).seasonId;
+      this.launchLevelWithTransition(nextLv, { isNewSeason });
     });
 
     this.el.btnNextWave.addEventListener('click', () => {
@@ -1061,8 +1224,10 @@ export class UIManager {
         else if (!this.el.creditsBackdrop.classList.contains('hidden')) this._closeModal(this.el.creditsBackdrop);
         else if (this.game.mode !== 'playing') {
           if (!this.el.levelSelect.classList.contains('hidden')) {
-            this.el.levelSelect.classList.add('hidden');
-            this.el.mainMenu.classList.remove('hidden');
+            this._closeModal(this.el.levelSelect, () => {
+              this._refreshMainMenuMeta();
+              this._openModal(this.el.mainMenu);
+            });
           }
         } else if (this.game.traps.placingType) this.game.cancelTrapPlacement();
         else if (this.activePanel) this.closePanel();
@@ -1469,7 +1634,10 @@ export class UIManager {
 
     const boss = this.game.enemySystem.activeBoss;
     if (boss && boss.active) {
-      this.el.bossHud.classList.remove('hidden');
+      if (!this._bossHudVisible) {
+        this._bossHudVisible = true;
+        this._openModal(this.el.bossHud);
+      }
       const bCat = boss.def?.bossCategory || 'middle';
       const bKind = boss.def?.bossKind || 'treant';
       const bKey = `${bCat}_${bKind}`;
@@ -1488,8 +1656,9 @@ export class UIManager {
       }
       this.el.bossHp.textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${boss.maxHp}`;
       this.el.bossBar.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
-    } else {
-      this.el.bossHud.classList.add('hidden');
+    } else if (this._bossHudVisible) {
+      this._bossHudVisible = false;
+      this._closeModal(this.el.bossHud);
     }
 
     this._renderSkillSlotsDock();
@@ -1554,6 +1723,8 @@ export class UIManager {
       this.el.waveBannerHint.textContent = '';
       this.el.waveBannerHint.classList.add('hidden');
     }
+    const isEliteStyle = !isBoss && /ELIT|SERBUAN|PUNCAK/i.test(`${sub} ${title}`);
+    banner.classList.toggle('tier-elite', isEliteStyle);
     banner.classList.toggle('boss-alert', isBoss);
     banner.classList.toggle('boss-major', isBoss && bossCategory === 'major');
     banner.classList.remove('is-leaving');
@@ -1561,7 +1732,18 @@ export class UIManager {
     void banner.offsetWidth;
     banner.classList.remove('hidden');
 
-    const visibleMs = isBoss ? 3750 : 2250;
+    // Boss warning screen-edge vignette pulse synced with boss alert banner
+    if (isBoss && this.el.bossWarningVignette && !this.game.reducedMotion) {
+      const vig = this.el.bossWarningVignette;
+      clearTimeout(this._vignetteTimeout);
+      vig.classList.toggle('is-major', bossCategory === 'major');
+      vig.classList.add('hidden');
+      void vig.offsetWidth;
+      vig.classList.remove('hidden');
+      this._vignetteTimeout = setTimeout(() => vig.classList.add('hidden'), 2950);
+    }
+
+    const visibleMs = isBoss ? 3600 : 2300;
     this._bannerTimeout = setTimeout(() => {
       banner.classList.add('is-leaving');
       this._bannerFadeTimeout = setTimeout(() => {
@@ -1648,19 +1830,25 @@ export class UIManager {
       btn.addEventListener('click', () => {
         if (this._rewardPicking) return;
         this._rewardPicking = true;
-        btn.classList.add('is-picked');
+        wrap.querySelectorAll('.reward-card').forEach((other) => {
+          if (other === btn) other.classList.add('is-picked');
+          else other.classList.add('is-unpicked');
+        });
         this.game.audio.play('ui_card');
         const cb = this._rewardCallback;
         this._rewardCallback = null;
-        this._closeModal(this.el.rewardBackdrop, () => {
-          this._rewardPicking = false;
-          if (cb) cb(item);
-        });
+        setTimeout(() => {
+          this._closeModal(this.el.rewardBackdrop, () => {
+            this._rewardPicking = false;
+            if (cb) cb(item);
+          });
+        }, this.game.reducedMotion ? 30 : 140);
       });
       wrap.appendChild(btn);
     });
 
     this._openModal(this.el.rewardBackdrop);
+    this.game.audio.play('card_reveal');
     const firstBtn = wrap.querySelector('button');
     if (firstBtn) firstBtn.focus();
   }
@@ -1696,10 +1884,10 @@ export class UIManager {
     }
     this.el.btnReplayLevel.textContent = `Ulangi Level ${st.stageLevel}`;
     this.el.victoryStats.innerHTML = `
-      <div class="stat-chip"><span>Total Musuh Kalah</span><strong>${st.enemiesKilled}</strong></div>
-      <div class="stat-chip"><span>Bos Dikalahkan</span><strong>${st.bossesDefeated}</strong></div>
-      <div class="stat-chip"><span>Total Emas Diperoleh</span><strong>${st.totalGoldEarned}</strong></div>
-      <div class="stat-chip"><span>Waktu Penyelesaian</span><strong>${formatDuration(st.runElapsedSec)}</strong></div>
+      <div class="stat-chip" style="animation-delay:0.08s"><span>Total Musuh Kalah</span><strong>${st.enemiesKilled}</strong></div>
+      <div class="stat-chip" style="animation-delay:0.16s"><span>Bos Dikalahkan</span><strong>${st.bossesDefeated}</strong></div>
+      <div class="stat-chip" style="animation-delay:0.24s"><span>Total Emas Diperoleh</span><strong>${st.totalGoldEarned}</strong></div>
+      <div class="stat-chip" style="animation-delay:0.32s"><span>Waktu Penyelesaian</span><strong>${formatDuration(st.runElapsedSec)}</strong></div>
     `;
     this._openModal(this.el.victoryBackdrop);
     (hasNext ? this.el.btnNextLevel : this.el.btnReplayLevel).focus();
@@ -1710,10 +1898,10 @@ export class UIManager {
     this._closeModal(this.el.rewardBackdrop, null, true);
     const st = this.game.state;
     this.el.gameoverStats.innerHTML = `
-      <div class="stat-chip"><span>Musim &amp; Level</span><strong>M${st.seasonId} · Lv.${st.stageLevel}</strong></div>
-      <div class="stat-chip"><span>Gelombang Tercapai</span><strong>${st.wave}/${WAVES_PER_LEVEL}</strong></div>
-      <div class="stat-chip"><span>Monster Dikalahkan</span><strong>${st.enemiesKilled}</strong></div>
-      <div class="stat-chip"><span>Waktu Bertahan</span><strong>${formatDuration(st.runElapsedSec)}</strong></div>
+      <div class="stat-chip" style="animation-delay:0.08s"><span>Musim &amp; Level</span><strong>M${st.seasonId} · Lv.${st.stageLevel}</strong></div>
+      <div class="stat-chip" style="animation-delay:0.16s"><span>Gelombang Tercapai</span><strong>${st.wave}/${WAVES_PER_LEVEL}</strong></div>
+      <div class="stat-chip" style="animation-delay:0.24s"><span>Monster Dikalahkan</span><strong>${st.enemiesKilled}</strong></div>
+      <div class="stat-chip" style="animation-delay:0.32s"><span>Waktu Bertahan</span><strong>${formatDuration(st.runElapsedSec)}</strong></div>
     `;
     this._openModal(this.el.gameoverBackdrop);
     this.el.btnRestartGameover.focus();

@@ -27,7 +27,9 @@ function boot() {
       onTrapModeChange: (def) => ui && ui.setTrapMode(def),
       onPerfUpdate: (stats) => ui && ui.updatePerf(stats),
       onCastleHit: (amt, ratio) => ui && ui.flashCastleHpBar(amt, ratio),
-      onModeChange: (mode, lv) => ui && ui.handleModeChange(mode, lv),
+      onModeChange: (mode, lv, opts) => ui && ui.handleModeChange(mode, lv, opts),
+      onHudReveal: () => ui && ui.revealGameplayHud(),
+      onLevelUpBurst: (lv) => ui && ui.showLevelUpBurst(lv),
       onAuthChange: (session, syncState) => ui && ui.handleAuthChange(session, syncState),
       onQualityChange: () => ui && ui._syncAudioControls(),
     });
@@ -44,10 +46,12 @@ function boot() {
       const qa = params.get('qa');
       const lvParam = Number(params.get('lv') || 1);
       if (qa === 'play') {
-        setTimeout(() => game.startLevel(lvParam, true), 350);
+        setTimeout(() => game.startLevel(lvParam, true, { skipIntro: true }), 350);
+      } else if (qa === 'cinematic') {
+        setTimeout(() => ui.launchLevelWithTransition(lvParam, { bypassLock: true }), 350);
       } else if (qa === 'boss') {
         setTimeout(() => {
-          game.startLevel(lvParam, true);
+          game.startLevel(lvParam, true, { skipIntro: true });
           game.state.wave = 9;
           game.state.waveState = 'intermission';
           game.state.intermissionTimer = 0.05;
@@ -55,7 +59,7 @@ function boot() {
       } else if (qa === 'bridge') {
         // Dense bridge stress-test: 3 Knights + crowd of ground enemies crossing the bridge!
         setTimeout(() => {
-          game.startLevel(lvParam, true);
+          game.startLevel(lvParam, true, { skipIntro: true });
           game.state.catCounts.knight = 3;
           game.combatSystem.syncCatRoster(game.state.catCounts, game.state.catLevels);
           for (let i = 0; i < 14; i++) {
@@ -72,13 +76,14 @@ function boot() {
         setTimeout(() => ui.openLevelSelect(), 350);
       } else if (qa === 'victory') {
         setTimeout(() => {
-          game.startLevel(lvParam, true);
+          for (let lv = 1; lv < lvParam; lv++) game.storage.markLevelCompleted(lv);
+          game.startLevel(lvParam, true, { skipIntro: true });
           game.state.wave = 10;
           game._triggerVictory();
         }, 420);
       } else if (qa === 'collapse') {
         setTimeout(() => {
-          game.startLevel(lvParam, true);
+          game.startLevel(lvParam, true, { skipIntro: true });
           game._applyCastleDamage(999999);
         }, 420);
       }

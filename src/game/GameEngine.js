@@ -22,6 +22,7 @@ import {
 import { TOTAL_LEVELS, getLevelConfig } from './data/levelConfigs.js';
 import { SpatialGrid } from './utils/SpatialGrid.js';
 import { AudioManager } from './utils/AudioManager.js';
+import { CinematicDirector } from './utils/CinematicDirector.js';
 import { StorageManager } from './utils/StorageManager.js';
 import { CloudAuthService } from './utils/CloudAuthService.js';
 import { buildEnvironment } from './world/EnvironmentBuilder.js';
@@ -80,6 +81,10 @@ export class GameEngine {
     this.timer.connect(document);
 
     this.activeSynergies = new Set();
+    this.cinematic = new CinematicDirector();
+    this.reducedMotion = !!this.storage.data.reducedMotion;
+    this._levelUpDelayTimer = 0;
+    this._pendingVictoryInfo = null;
     this.cameraShake = 0;
     // Locked top-down 3D camera direction (mathematically fixed, ZERO rotation/tilt ever!)
     this._camDir = new THREE.Vector3(0, 32.5, 22.9).normalize();
@@ -186,19 +191,48 @@ export class GameEngine {
     if (this.enemySystem) this.enemySystem.obstacles = this.env.obstacles;
   }
 
-  startLevel(levelId, bypassLock = false) {
+  startLevel(levelId, bypassLock = false, { skipIntro = false, isNewSeason = false, introDelaySec = 0 } = {}) {
     const targetLv = Math.max(1, Math.min(TOTAL_LEVELS, Math.floor(Number(levelId) || 1)));
     if (!bypassLock && !this.storage.isLevelUnlocked(targetLv)) return false;
 
+    const prevSeasonId = this.env ? this.env.seasonId : 0;
+    const nextCfg = getLevelConfig(targetLv);
+    const enteringNewSeason = isNewSeason || (this.mode === 'playing' && prevSeasonId > 0 && nextCfg.seasonId !== prevSeasonId);
+
     this.audio.unlock();
     this.audio.play('ui_start');
+    if (!skipIntro) this.audio.play('transition_whoosh');
+
     this.mode = 'playing';
     this.resetRun(targetLv, true);
-    if (this.hooks.onModeChange) this.hooks.onModeChange('playing', targetLv);
+
+    if (skipIntro) {
+      if (this.hooks.onModeChange) this.hooks.onModeChange('playing', targetLv, { immediateHud: true });
+      return true;
+    }
+
+    // Hold simulation & HUD until cinematic zoom-in camera sweep reaches the battlefield!
+    this.state.intermissionTimer = 0.65;
+    if (this.hooks.onModeChange) this.hooks.onModeChange('playing', targetLv, { immediateHud: false });
+    this.cinematic.playLevelIntro(this._camTarget, this._defaultZoom, this._camDir, {
+      reducedMotion: this.reducedMotion,
+      isNewSeason: enteringNewSeason,
+      startDelay: introDelaySec,
+      onHudReveal: () => {
+        if (this.hooks.onHudReveal) this.hooks.onHudReveal();
+      },
+      onComplete: () => {
+        this._applyLockedCamera(1);
+        if (this.hooks.onHudReveal) this.hooks.onHudReveal();
+      },
+    });
     return true;
   }
 
   returnToMenu() {
+    this.cinematic.cancel();
+    this._levelUpDelayTimer = 0;
+    this._pendingVictoryInfo = null;
     this.cancelTrapPlacement();
     this.enemySystem.clear();
     this.combatSystem.clear();
@@ -216,6 +250,11 @@ export class GameEngine {
     if (this.hooks.onModeChange) this.hooks.onModeChange('menu', this.state?.stageLevel || 1);
   }
 
+  setReducedMotion(val) {
+    this.reducedMotion = this.storage.setReducedMotion(val);
+    return this.reducedMotion;
+  }
+
   onMenuHover(key) {
     if (this.menuScene) this.menuScene.reactToButton(key);
   }
@@ -228,6 +267,7 @@ export class GameEngine {
 
   _applySavedSettings() {
     this.audio.applySettings(this.storage.data.audio);
+    this.reducedMotion = !!this.storage.data.reducedMotion;
     const rawQ = this.storage.data.quality;
     const savedMode = rawQ === 'low' || rawQ === 'medium' || rawQ === 'high' || rawQ === 'auto' ? rawQ : 'auto';
     if (this.qualityMode !== savedMode) {
@@ -481,6 +521,9 @@ export class GameEngine {
   }
 
   resetRun(stageLevel = 1, applyLevelAudio = true) {
+    this.cinematic.cancel();
+    this._levelUpDelayTimer = 0;
+    this._pendingVictoryInfo = null;
     this._ensureLevelEnvironment(stageLevel);
     this.enemySystem.clear();
     this.combatSystem.clear();
@@ -576,12 +619,17 @@ export class GameEngine {
   }
 
   nextStageLevel() {
-    const nextLv = Math.min(TOTAL_LEVELS, (this.state?.stageLevel || 1) + 1);
-    return this.startLevel(nextLv);
+    const curLv = this.state?.stageLevel || 1;
+    const nextLv = Math.min(TOTAL_LEVELS, curLv + 1);
+    const curCfg = getLevelConfig(curLv);
+    const nextCfg = getLevelConfig(nextLv);
+    const isNewSeason = nextCfg.seasonId !== curCfg.seasonId;
+    return this.startLevel(nextLv, false, { isNewSeason });
   }
 
   restartCurrentLevel() {
     this.resetRun(this.state?.stageLevel || 1, true);
+    if (this.hooks.onHudReveal) this.hooks.onHudReveal();
   }
 
   // =========================================================================
@@ -807,7 +855,8 @@ export class GameEngine {
   }
 
   addCameraShake(amount) {
-    this.cameraShake = Math.min(1.0, this.cameraShake + amount);
+    const scaled = this.reducedMotion ? amount * 0.22 : amount;
+    this.cameraShake = Math.min(1.0, this.cameraShake + scaled);
   }
 
   startNextWaveNow() {
@@ -834,19 +883,22 @@ export class GameEngine {
 
     if (plan.isBossWave) {
       this.audio.setBossMode(true, levelCfg.musicTheme, plan.bossCategory);
-      this.audio.play('boss');
+      this.audio.play('boss_warning');
     } else {
       const isIntense = plan.isEliteMilestone || plan.waveNumber >= 8;
       this.audio.setBossMode(false, levelCfg.musicTheme);
       this.audio.setIntensity(isIntense ? 'elite' : 'normal');
       this.audio.play(isIntense ? 'wave_elite' : 'wave_start');
     }
+    const waveHint = plan.isBossWave
+      ? (plan.bossCategory === 'major' ? 'Bos Utama Musim Tiba!' : 'Bos Menengah Memasuki Medan!')
+      : '';
     this.hooks.onWaveBanner(
       label,
       plan.themeName,
       plan.isBossWave,
       bossKeyShort,
-      '',
+      waveHint,
       plan.bossCategory
     );
     this.hooks.onHudUpdate(this);
@@ -914,7 +966,10 @@ export class GameEngine {
     }
 
     const hitColor = opts.color || (opts.isFire ? 0xff6e2b : opts.isLightning ? 0x70ecff : opts.isIce ? 0x8af6ff : 0xffe8a3);
-    this.vfx.burst(enemy.x, enemy.y + 0.7, enemy.z, hitColor, opts.isCrit ? 8 : 4, 4.5, 0.7, 1.4);
+    this.vfx.burst(enemy.x, enemy.y + 0.7, enemy.z, hitColor, opts.isCrit ? 9 : 4, 4.5, 0.7, 1.4);
+    if (opts.isCrit) {
+      this.audio.play('crit');
+    }
 
     if (enemy.hp <= 0) {
       this._killEnemy(enemy, false);
@@ -1035,8 +1090,14 @@ export class GameEngine {
 
   _queueRewardModal(kind) {
     this.state.pendingRewards.push(kind);
-    if (!this.modalPaused && !this.victory && !this.gameOver) {
-      this._showNextRewardModal();
+    if (!this.modalPaused && !this.victory && !this.gameOver && this._levelUpDelayTimer <= 0) {
+      if (kind === 'levelup') {
+        // Brief celebratory golden burst before pausing into staggered skill cards
+        this._levelUpDelayTimer = this.reducedMotion ? 0.12 : 0.42;
+        if (this.hooks.onLevelUpBurst) this.hooks.onLevelUpBurst(this.state.level);
+      } else {
+        this._showNextRewardModal();
+      }
     }
   }
 
@@ -1154,13 +1215,20 @@ export class GameEngine {
     const hasNextLevel = this.state.stageLevel < TOTAL_LEVELS;
     const nextCfg = hasNextLevel ? getLevelConfig(this.state.stageLevel + 1) : null;
     const enteringNewSeason = !!(levelCfg.isSeasonFinale && nextCfg && nextCfg.seasonId !== levelCfg.seasonId);
-    this.hooks.onVictory(this, {
+    const victoryPayload = {
       unlockedNew,
       hasNextLevel,
       enteringNewSeason,
       nextSeasonName: nextCfg ? nextCfg.seasonName : null,
       bossCategory: levelCfg.bossCategory,
       bossName: levelCfg.bossName,
+    };
+
+    // Natural dramatic victory slowdown + castle celebration before presenting staggered Victory modal!
+    this.cinematic.playVictorySlowMo(this.reducedMotion ? 0.25 : 0.9, () => {
+      if (this.mode === 'playing' && this.victory) {
+        this.hooks.onVictory(this, victoryPayload);
+      }
     });
   }
 
@@ -1198,7 +1266,9 @@ export class GameEngine {
 
   _tick() {
     this.timer.update();
-    const rawDt = Math.min(0.05, this.timer.getDelta());
+    const unclampedDt = this.timer.getDelta();
+    const rawDt = Math.min(0.05, unclampedDt);
+    const wallDt = Math.min(0.25, unclampedDt);
 
     this._fpsFrames++;
     this._fpsAccum += rawDt;
@@ -1248,11 +1318,34 @@ export class GameEngine {
       return;
     }
 
-    const simActive = !this.paused && !this.modalPaused && !this.gameOver && !this.victory;
-    const dt = simActive ? rawDt * this.speedMultiplier : 0;
-    this._elapsed += simActive ? dt : rawDt * 0.35;
+    const introLocked = this.cinematic.isCameraLocked;
+    const simActive = !introLocked && !this.paused && !this.modalPaused && !this.gameOver && !this.victory;
+    const slowScale = this.victory && this.cinematic.victorySlowTimer > 0 ? this.cinematic.getTimeScale() : 1.0;
+    const dt = simActive ? rawDt * this.speedMultiplier : (this.victory && this.cinematic.victorySlowTimer > 0 ? rawDt * slowScale : 0);
+    this._elapsed += simActive ? dt : rawDt * (this.victory ? slowScale * 0.6 : 0.35);
 
-    this.env.update(simActive ? dt : rawDt, this._elapsed);
+    this.env.update(simActive ? dt : rawDt * slowScale, this._elapsed);
+
+    // Handle brief celebratory level-up burst delay before revealing staggered skill cards
+    if (simActive && this._levelUpDelayTimer > 0) {
+      this._levelUpDelayTimer = Math.max(0, this._levelUpDelayTimer - wallDt);
+      if (this._levelUpDelayTimer <= 0 && this.state.pendingRewards.length > 0 && !this.modalPaused) {
+        this._showNextRewardModal();
+      }
+    }
+
+    // Keep VFX & dying enemy tumbles animating smoothly during victory slow-mo celebration!
+    if (this.victory && this.cinematic.victorySlowTimer > 0) {
+      this.vfx.update(dt);
+      this.enemySystem.update(dt, this._elapsed, {
+        onCastleHit: () => {},
+        onRangedShoot: () => {},
+        onEnemyKilled: () => {},
+        onBossSummon: () => {},
+        onLootCollect: (loot) => this._handleLootCollected(loot),
+        onBossLand: () => {},
+      });
+    }
 
     if (simActive) {
       this.state.runElapsedSec += rawDt;
@@ -1283,7 +1376,14 @@ export class GameEngine {
         this.state.spawnTimer -= dt;
         if (this.state.spawnTimer <= 0 && this.state.waveQueue.length > 0) {
           const next = this.state.waveQueue.shift();
-          this.enemySystem.spawn(next, this.state.hpScale, this.state.speedScale);
+          const spawned = this.enemySystem.spawn(next, this.state.hpScale, this.state.speedScale);
+          if (spawned && spawned.isBoss) {
+            const isMajor = spawned.def?.bossCategory === 'major';
+            this.cinematic.playBossFocus(spawned.x, spawned.z, this._camTarget, this._camZoom, this._camDir, {
+              isMajor,
+              reducedMotion: this.reducedMotion,
+            });
+          }
           this.state.spawnTimer = next.delay;
         }
         if (this.state.waveQueue.length === 0) {
@@ -1349,6 +1449,9 @@ export class GameEngine {
           }
         },
         onLootCollect: (loot) => this._handleLootCollected(loot),
+        onBossLand: (boss, isMajor) => {
+          this.addCameraShake(isMajor ? 0.62 : 0.34);
+        },
       });
 
       const trapDmgMult = 1 + (this.state.castleServices.trapMastery || 0) * 0.30;
@@ -1393,8 +1496,11 @@ export class GameEngine {
       }
     }
 
-    // Locked top-down Pan + Zoom camera update (ZERO rotation possible!) + brief shake offset
-    this._applyLockedCamera(rawDt);
+    // Cinematic camera sweep OR locked top-down Pan + Zoom camera update + brief shake offset
+    const drivenByCinematic = this.cinematic.update(wallDt, this.camera);
+    if (!drivenByCinematic) {
+      this._applyLockedCamera(rawDt);
+    }
     if (this.cameraShake > 0.005) {
       this.cameraShake = Math.max(0, this.cameraShake - rawDt * 2.6);
       const amp = this.cameraShake * 0.52;

@@ -214,13 +214,16 @@ export class EnemySystem {
     e.summonTimer = isBoss ? 7.0 : 0;
     e.bossPhase = 1;
     e.shieldTimer = 0;
+    e.entranceTimer = isBoss ? (def.bossCategory === 'major' ? 0.95 : 0.72) : 0;
+    e.entranceDur = e.entranceTimer;
 
     if (e.animRefs.chargeRing) e.animRefs.chargeRing.visible = false;
 
     e.root.visible = true;
-    e.root.scale.setScalar(visualScale);
+    e.root.scale.setScalar(isBoss && def.bossCategory !== 'major' ? visualScale * 0.25 : visualScale);
     e.root.rotation.set(0, 0, 0);
-    e.root.position.set(e.x, e.y, e.z);
+    const spawnY = isBoss ? (def.bossCategory === 'major' ? 12.5 : -1.8) : e.y;
+    e.root.position.set(e.x, spawnY, e.z);
     if (e.animRefs.bodyGroup) {
       e.animRefs.bodyGroup.scale.set(1, 1, 1);
       e.animRefs.bodyGroup.rotation.set(0, 0, 0);
@@ -230,7 +233,8 @@ export class EnemySystem {
     this.active.push(e);
     if (isBoss) {
       this.activeBoss = e;
-      this.audio.play('boss');
+      this.vfx.spawnRing(e.x, 0.18, e.z, def.accent || 0xff6b24, def.bossCategory === 'major' ? 8.8 : 6.2, e.entranceDur, 1.9);
+      this.audio.play('boss_warning');
     }
     return e;
   }
@@ -443,7 +447,7 @@ export class EnemySystem {
   }
 
   update(dt, elapsed, callbacks) {
-    const { onCastleHit, onRangedShoot, onEnemyKilled, onBossSummon, onLootCollect } = callbacks;
+    const { onCastleHit, onRangedShoot, onEnemyKilled, onBossSummon, onLootCollect, onBossLand } = callbacks;
 
     // 1. Rebuild spatial hash grid for O(1) neighbor, combat & trap queries
     this.spatialGrid.clear();
@@ -463,6 +467,32 @@ export class EnemySystem {
     for (let i = this.active.length - 1; i >= 0; i--) {
       const e = this.active[i];
       if (!e.active) continue;
+
+      // Dramatic Boss 3D Entrance Choreography (Major sky-drop slam / Middle ground-vortex surge!)
+      if (e.entranceTimer > 0) {
+        e.entranceTimer = Math.max(0, e.entranceTimer - dt);
+        const p = 1 - e.entranceTimer / Math.max(0.01, e.entranceDur);
+        const isMajor = e.def.bossCategory === 'major';
+        if (isMajor) {
+          const dropY = (1 - p * p * p) * 12.5;
+          e.root.position.set(e.x, e.y + dropY, e.z);
+          e.root.scale.setScalar(e.scale);
+        } else {
+          const rise = 1 - Math.pow(1 - p, 3);
+          e.root.position.set(e.x, e.y - (1 - rise) * 1.8, e.z);
+          e.root.scale.setScalar(e.scale * (0.25 + rise * 0.75));
+        }
+        e.root.rotation.y = Math.atan2(-e.x, 10 - e.z);
+        if (e.entranceTimer <= 0) {
+          e.root.position.set(e.x, e.y, e.z);
+          e.root.scale.setScalar(e.scale);
+          this.vfx.spawnRing(e.x, 0.22, e.z, e.def.accent || 0xff7b29, isMajor ? 11.5 : 7.5, 0.62, 2.0);
+          this.vfx.burst(e.x, e.y + 1.0, e.z, e.def.accent || 0xffbe3d, isMajor ? 34 : 20, isMajor ? 10.5 : 7.5, 1.45, 1.8);
+          this.audio.play('boss_impact');
+          if (onBossLand) onBossLand(e, isMajor);
+        }
+        continue;
+      }
 
       // Burn DoT
       if (e.burnTimer > 0) {

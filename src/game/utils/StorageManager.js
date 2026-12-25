@@ -20,6 +20,7 @@ export function createDefaultSave() {
       sfxEnabled: true,
     },
     quality: 'auto',
+    reducedMotion: false,
   };
 }
 
@@ -70,6 +71,7 @@ export function sanitizeSaveData(raw) {
   };
 
   const quality = raw.quality === 'low' || raw.quality === 'medium' || raw.quality === 'high' ? raw.quality : 'auto';
+  const reducedMotion = typeof raw.reducedMotion === 'boolean' ? raw.reducedMotion : false;
 
   return {
     version: 4,
@@ -78,6 +80,7 @@ export function sanitizeSaveData(raw) {
     unlockedLevels,
     audio,
     quality,
+    reducedMotion,
   };
 }
 
@@ -92,6 +95,7 @@ export function mergeSaveData(localRaw, cloudRaw) {
     completedLevels: combinedCompleted,
     audio: cld.audio || loc.audio,
     quality: cld.quality || loc.quality,
+    reducedMotion: typeof cld.reducedMotion === 'boolean' ? cld.reducedMotion : loc.reducedMotion,
   });
 }
 
@@ -209,5 +213,11 @@ export class StorageManager {
   setQuality(q) {
     this.data.quality = q === 'low' || q === 'medium' || q === 'high' ? q : 'auto';
     this.save(true);
+  }
+
+  setReducedMotion(val) {
+    this.data.reducedMotion = !!val;
+    this.save(true);
+    return this.data.reducedMotion;
   }
 }

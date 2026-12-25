@@ -419,6 +419,9 @@
           </div>
           <div class="setting-toggles">
             <button type="button" id="btn-set-quality" class="btn-secondary">Grafis: Tinggi</button>
+            <button type="button" id="btn-set-reduced-motion" class="btn-secondary">Gerak Minimal: Mati</button>
+          </div>
+          <div class="setting-toggles">
             <button type="button" id="btn-set-reset-cam" class="btn-secondary">Reset Kamera</button>
           </div>
         </div>
@@ -492,6 +495,25 @@
           <button type="button" id="btn-gameover-levels" class="btn-ghost-sm">Peta Level</button>
           <button type="button" id="btn-gameover-menu" class="btn-ghost-sm">Menu Utama</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Subtle Boss Warning Screen-Edge Vignette -->
+    <div id="boss-warning-vignette" class="boss-warning-vignette hidden" aria-hidden="true"></div>
+
+    <!-- Brief Celebratory Level-Up Golden Burst Banner -->
+    <div id="levelup-burst-toast" class="levelup-burst-toast hidden" role="status" aria-live="polite">
+      <span class="levelup-burst-kicker">NAIK LEVEL</span>
+      <strong id="levelup-burst-text">Komandan Lv. 2</strong>
+    </div>
+
+    <!-- Cinematic Level & Season Transition Curtain -->
+    <div id="scene-transition" class="scene-transition hidden" role="status" aria-live="polite">
+      <div class="scene-trans-backdrop" id="scene-trans-backdrop" aria-hidden="true"></div>
+      <div class="scene-trans-card">
+        <span class="scene-trans-badge" id="scene-trans-badge">MUSIM 1 · LEVEL 1</span>
+        <h2 class="scene-trans-title" id="scene-trans-title">Kerajaan Rimba</h2>
+        <p class="scene-trans-sub" id="scene-trans-sub"></p>
       </div>
     </div>
 

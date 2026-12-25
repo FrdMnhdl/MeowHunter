@@ -860,6 +860,39 @@ export class AudioManager {
     this.buffers.set('explosion', makeBuf(0.36, (t, p) => (Math.sin(2 * Math.PI * (135 * Math.pow(1 - p, 0.75) + 36) * t) * 0.78 + (Math.random() * 2 - 1) * Math.exp(-t * 16) * 0.62) * Math.pow(1 - p, 1.55) * 0.74, 0.38));
     this.buffers.set('lightning', makeBuf(0.13, (t, p) => ((Math.random() * 2 - 1) * 0.48 + Math.sin(2 * Math.PI * (1480 - 920 * p) * t) * 0.28) * Math.pow(1 - p, 1.9) * 0.42, 0.78));
     this.buffers.set('hit', makeBuf(0.06, (t, p) => Math.sin(2 * Math.PI * (175 - 80 * p) * t) * Math.pow(1 - p, 2.3) * 0.36, 0.45));
+    // Crisp high metallic chime for Critical Hits
+    this.buffers.set('crit', makeBuf(0.15, (t, p) => (Math.sin(2 * Math.PI * 1396.9 * t) * 0.46 + Math.sin(2 * Math.PI * 2093.0 * t) * 0.36 + Math.sin(2 * Math.PI * 2793.8 * t) * 0.2) * Math.pow(1 - p, 1.9) * Math.min(1, t / 0.004) * 0.52, 0.8));
+    // Crisp steel snap / arcane pulse for Trap Activations
+    this.buffers.set('trap_trigger', makeBuf(0.16, (t, p) => ((Math.random() * 2 - 1) * Math.exp(-t * 32) * 0.42 + Math.sin(2 * Math.PI * (640 - 310 * p) * t) * Math.exp(-t * 22) * 0.48) * 0.62, 0.65));
+    // Silky harp/wind swell for Scene & Season Transitions
+    this.buffers.set('transition_whoosh', makeBuf(0.56, (t, p) => {
+      const env = Math.sin(p * Math.PI);
+      const chord = Math.sin(2 * Math.PI * 392.0 * t) * 0.32 + Math.sin(2 * Math.PI * 587.33 * t) * 0.24 + Math.sin(2 * Math.PI * 783.99 * t) * 0.16;
+      const air = (Math.random() * 2 - 1) * 0.14;
+      return Math.tanh((chord + air) * env * 0.85) * 0.56;
+    }, 0.35));
+    // Delicate card flutter + chime for Staggered Skill/Reward Card Reveal
+    this.buffers.set('card_reveal', makeBuf(0.14, (t, p) => (Math.sin(2 * Math.PI * (740 + 480 * p) * t) * 0.36 + (Math.random() * 2 - 1) * Math.exp(-t * 34) * 0.22) * Math.pow(1 - p, 1.6) * 0.48, 0.72));
+    // Ominous double war-horn alert for Boss Introduction Warning
+    this.buffers.set('boss_warning', makeBuf(0.82, (t, p) => {
+      const pulses = [[0.0, 130.81, 0.32], [0.38, 123.47, 0.42]];
+      let sig = 0;
+      for (const [st, hz, dur] of pulses) {
+        if (t >= st && t <= st + dur) {
+          const lt = t - st;
+          const env = Math.min(1, lt / 0.04) * Math.pow(Math.max(0, 1 - lt / dur), 1.15);
+          sig += (Math.sin(2 * Math.PI * hz * lt) * 0.56 + Math.sin(2 * Math.PI * hz * 2 * lt) * 0.28 + Math.sin(2 * Math.PI * hz * 3 * lt) * 0.14) * env;
+        }
+      }
+      return Math.tanh(sig * 0.9) * 0.74 * (1 - p * 0.1);
+    }, 0.44));
+    // Heavy colossal ground-slam impact synced when Boss lands on battlefield!
+    this.buffers.set('boss_impact', makeBuf(0.68, (t, p) => {
+      const sub = Math.sin(2 * Math.PI * (96 * Math.exp(-t * 9.5) + 28) * t) * Math.min(1, t / 0.005) * Math.exp(-t * 4.8) * 0.95;
+      const slam = (Math.random() * 2 - 1) * Math.exp(-t * 11) * 0.65;
+      const gong = (Math.sin(2 * Math.PI * 196 * t) * 0.24 + Math.sin(2 * Math.PI * 293.66 * t) * 0.16) * Math.exp(-t * 5.5);
+      return Math.tanh((sub + slam + gong) * (1 - p * 0.15)) * 0.92;
+    }, 0.34));
     this.buffers.set('enemy_die', makeBuf(0.11, (t, p) => (Math.sin(2 * Math.PI * (260 - 150 * p) * t) * 0.5 + (Math.random() * 2 - 1) * 0.2) * Math.pow(1 - p, 2.0) * 0.34, 0.5));
     this.buffers.set('loot_drop', makeBuf(0.14, (t, p) => Math.sin(2 * Math.PI * (987 + 330 * p) * t) * Math.pow(1 - p, 2.1) * 0.22, 0.8));
     this.buffers.set('coin', makeBuf(0.17, (t, p) => (Math.sin(2 * Math.PI * 1568 * t) * 0.45 + (p > 0.22 ? Math.sin(2 * Math.PI * 2093 * t) * 0.45 : 0)) * Math.pow(1 - p, 2.0) * 0.32, 0.82));
@@ -989,28 +1022,33 @@ export class AudioManager {
     const fixedPitch =
       type === 'collapse' ||
       type === 'boss' ||
+      type === 'boss_warning' ||
+      type === 'boss_impact' ||
       type === 'victory' ||
       type === 'defeat' ||
       type === 'wave_start' ||
       type === 'wave_elite' ||
       type === 'wave_clear' ||
+      type === 'transition_whoosh' ||
       type.startsWith('ui_');
     voice.setPlaybackRate(fixedPitch ? 1.0 : 0.92 + Math.random() * 0.16);
 
     const baseScale =
       type === 'hit' || type === 'arrow' || type === 'enemy_die'
         ? 0.48
-        : type === 'ui_hover'
-          ? 0.35
-          : type === 'slash' || type === 'cannon' || type === 'cannon_impact'
-            ? 0.88
-            : type === 'magic'
-              ? 0.8
-              : type === 'wave_start' || type === 'wave_elite' || type === 'wave_clear'
+        : type === 'ui_hover' || type === 'card_reveal'
+          ? 0.38
+          : type === 'crit' || type === 'trap_trigger' || type === 'transition_whoosh'
+            ? 0.66
+            : type === 'slash' || type === 'cannon' || type === 'cannon_impact' || type === 'boss_impact'
+              ? 0.88
+              : type === 'magic' || type === 'boss_warning'
                 ? 0.82
-                : type === 'collapse' || type === 'victory'
-                  ? 0.92
-                  : 0.72;
+                : type === 'wave_start' || type === 'wave_elite' || type === 'wave_clear'
+                  ? 0.82
+                  : type === 'collapse' || type === 'victory'
+                    ? 0.92
+                    : 0.72;
     voice.setVolume(Math.min(1.0, baseScale * this.settings.sfxVolume));
     voice.play();
   }
