@@ -156,6 +156,22 @@ async function boot() {
         }, 420);
       } else if (qa === 'audio') {
         setTimeout(() => ui.openAudioShowcase(), 350);
+      } else if (qa === 'fishthrow') {
+        // Stage 15 QA: Archer Lv.3 (with flat spinning evo ring!) throwing 3D Fish directly by hand!
+        setTimeout(() => {
+          game.startLevel(lvParam, true, { skipIntro: true });
+          game.state.catLevels.archer = 3;
+          game.state.catCounts.mage = 1;
+          game.state.catCounts.cannon = 1;
+          game.combatSystem.syncCatRoster(game.state.catCounts, game.state.catLevels, game.state.seasonId);
+          game.acquireOrUpgradeSkill('fishArrow');
+          for (let i = 0; i < 6; i++) {
+            const e = game.enemySystem.spawn({ type: 'stone_golem', isElite: false }, 2.0, 0.5);
+            e.x = (i - 2.5) * 2.2;
+            e.z = 2.0 + (i % 2) * 1.4;
+          }
+          ui.syncHud();
+        }, 380);
       }
     }
   } catch (err) {

@@ -50,7 +50,12 @@ import { CHARACTER_SKILL_DATABASE } from '../src/game/config/characterSkillDatab
 import { getSkillCompatibilitySummary } from '../src/game/config/skillCompatibility.js';
 import { SKILL_BALANCE, computeCappedSkillHeal } from '../src/game/config/skillBalanceConfig.js';
 import { getCatPortraitUrl, renderCatPortraitsHtml } from '../src/game/config/characterPortraitRegistry.js';
-import { KNIGHT_ANIM_CONFIG, TREE_WIND_CONFIG } from '../src/game/config/animationConfig.js';
+import {
+  CAT_IDLE_STATES,
+  FISH_THROW_ANIM_CONFIG,
+  KNIGHT_ANIM_CONFIG,
+  TREE_WIND_CONFIG,
+} from '../src/game/config/animationConfig.js';
 import {
   AMBIENT_TRACKS,
   MUSIC_TRACKS,
@@ -473,6 +478,8 @@ const copyFiles = [
   'src/game/config/responsiveLayout.js',
   'src/game/config/audioRegistry.js',
   'src/game/utils/AudioManager.js',
+  'src/game/systems/CatAnimator.js',
+  'src/ui/CatMenuPreview.js',
   'src/styles/main.css',
   'public/audio/CREDITS_AUDIO_CC0.md',
 ];
@@ -599,5 +606,45 @@ for (const rel of copyFiles) {
   assert.equal(isMobileDevice(1280, 800), false, '1280x800 desktop must NEVER trigger mobile gate');
 }
 
+// 10. Stage 15: Direct Hand Fish Throw Anim + Unique Fish SFX + 6-State Natural Idle + Flat Ring Spin (zero ground clip)
+{
+  // Unique CC0 Fish Throw SFX keys must exist and never reuse arrow_release paths
+  const arrowPathSet = new Set(SFX_REGISTRY.arrow.paths);
+  for (const fk of ['fish_grab', 'fish_throw', 'fish_splash', 'fish_crit']) {
+    const def = SFX_REGISTRY[fk];
+    assert.ok(def && def.source === 'cc0' && def.paths.length >= 1, `Missing Stage 15 CC0 Fish SFX: ${fk}`);
+    for (const p of def.paths) {
+      assert.equal(arrowPathSet.has(p), false, `Fish SFX ${fk} must NEVER share arrow audio path ${p}`);
+    }
+  }
+
+  // 5-phase Fish Throw timing order: grab < prep < release < throwEnd < followThroughEnd < 1
+  const ft = FISH_THROW_ANIM_CONFIG;
+  assert.ok(
+    ft.durationSec > 0.35 &&
+      ft.grabAt > 0 &&
+      ft.grabAt < ft.prepEnd &&
+      ft.prepEnd < ft.releaseAt &&
+      ft.releaseAt < ft.throwEnd &&
+      ft.throwEnd < ft.followThroughEnd &&
+      ft.followThroughEnd < 1,
+    'FISH_THROW_ANIM_CONFIG 5-phase timings must be strictly ordered'
+  );
+
+  // Every cat class must define 6 distinct weighted idle micro-behaviors
+  for (const cid of ['archer', 'knight', 'mage', 'cannon']) {
+    const states = CAT_IDLE_STATES[cid];
+    assert.ok(Array.isArray(states) && states.length >= 6, `${cid} must have >= 6 natural idle states`);
+    assert.equal(new Set(states.map((s) => s.id)).size, states.length, `${cid} idle state IDs must be unique`);
+  }
+
+  // CombatSystem must NEVER spin evoRing or auraRing on .rotation.z (causes vertical ground clipping!)
+  const combatSrc = fs.readFileSync(path.join(process.cwd(), 'src/game/systems/CombatSystem.js'), 'utf8');
+  assert.equal(/evoRing\.rotation\.z/.test(combatSrc), false, 'CombatSystem must never rotate evoRing on Z axis');
+  assert.equal(/auraRing\.rotation\.z/.test(combatSrc), false, 'CombatSystem must never rotate auraRing on Z axis');
+  assert.ok(combatSrc.includes('updateCatNaturalAnimation'), 'CombatSystem must drive cats with CatAnimator');
+  assert.ok(combatSrc.includes("'fishThrow'"), 'CombatSystem must trigger direct hand fishThrow action');
+}
+
 console.log('BALANCE SIM (10 Waves):', buildReports.map((r) => `${r.name}(Lv${r.stageLevel}): DPS=${r.teamDps}, Gold=${r.totalGold}, AvgW=${r.avgWaveSec}s, Total=${r.levelMin}m, CastleHP=${r.castleHp}`).join(' | '));
-console.log('SELF-CHECK PASS: Stage 14 orchestral end-game audio (18 tracks, zero reload/8-bit), calibrated combat SFX, Cat Max Level 6 progression, bespoke Forest/Snow/Lava cat icons, mobile gate detection, and zero em dashes verified.');
+console.log('SELF-CHECK PASS: Stage 15 Full-Body Cat Menu, Direct Hand Fish Throw + unique CC0 Fish SFX, 6-state CatAnimator natural idle, flat spinning evoRing, and zero em dashes verified.');

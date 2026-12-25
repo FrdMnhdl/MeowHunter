@@ -90,6 +90,8 @@ function initSharedAssets() {
     opacity: 0.65,
     side: THREE.DoubleSide,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
   });
 
   // Cat class fur, stripes & glossy physical iris colors
@@ -303,7 +305,8 @@ export function createCatModel(catClass, seasonId = 1) {
     headGroup.add(st);
   }
 
-  // Soft 3D cream muzzle cheek puffs + pink nose + curved smiling cat mouth
+  // Soft 3D cream muzzle cheek puffs + pink nose + curved smiling cat mouth + articulated Ear Pivots
+  const earPivots = [];
   for (const side of [-1, 1]) {
     const cheek = new THREE.Mesh(g.catMuzzle, m.muzzleCream);
     cheek.position.set(side * 0.095, -0.10, -0.34);
@@ -347,19 +350,23 @@ export function createCatModel(catClass, seasonId = 1) {
       headGroup.add(wh);
     }
 
-    // Pointed cat ears (outer fur + inner pink)
+    // Pointed cat ears inside articulated earPivot (allows lively feline ear twitches!)
+    const earPivot = new THREE.Group();
+    earPivot.position.set(side * 0.27, 0.34, 0.0);
+    earPivot.rotation.z = -side * 0.26;
+    earPivot.rotation.y = Math.PI / 5;
+    earPivot.userData.baseRotZ = -side * 0.26;
+    earPivot.userData.baseRotX = 0;
+
     const ear = new THREE.Mesh(g.catEarOuter, furMat);
-    ear.position.set(side * 0.27, 0.34, 0.0);
-    ear.rotation.z = -side * 0.26;
-    ear.rotation.y = Math.PI / 5;
     ear.castShadow = true;
-    headGroup.add(ear);
+    earPivot.add(ear);
 
     const earIn = new THREE.Mesh(g.catEarInner, m.earInner);
-    earIn.position.set(side * 0.26, 0.315, -0.075);
-    earIn.rotation.z = -side * 0.26;
-    earIn.rotation.y = Math.PI / 5;
-    headGroup.add(earIn);
+    earIn.position.set(0, -0.025, -0.075);
+    earPivot.add(earIn);
+    headGroup.add(earPivot);
+    earPivots.push(earPivot);
   }
 
   // Cute 3D pink triangular nose
@@ -378,9 +385,14 @@ export function createCatModel(catClass, seasonId = 1) {
   let crystalMesh = null;
   let orbitOrb = null;
   let bowArrow = null;
+  let bowGroup = null;
+  let handFishGroup = null;
+  let castSparkMesh = null;
   let capeMesh = null;
   let shieldPivot = null;
   let swordArmPivot = null;
+  let leftArmPivot = null;
+  let rightArmPivot = null;
 
   if (catClass === 'archer') {
     // Seasonal Tunic & Shoulder Gear (Forest Ranger / Frost Parka / Flame Hunter / Lunar / Shadow)
@@ -481,7 +493,9 @@ export function createCatModel(catClass, seasonId = 1) {
     }
     rig.add(quiverGrp);
 
-    // Seasonal Bow Silhouettes (Forest Golden Recurve GLB / Snow Crystal Frost Bow / Lava Serrated Ember Bow)
+    // Seasonal Bow Silhouettes inside bowGroup (stowed cleanly when Archer throws Fish by hand!)
+    bowGroup = new THREE.Group();
+    weaponPivot.add(bowGroup);
     if (sid === 2 || sid === 3) {
       const bowMat = sid === 2 ? icePlateMat : obsidianMat;
       const bowArc = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.055, 6, 14, Math.PI), bowMat);
@@ -491,23 +505,23 @@ export function createCatModel(catClass, seasonId = 1) {
       for (const ty of [-0.42, 0.42]) {
         const limbTip = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), accentGlowMat);
         limbTip.position.set(0, 0.06 + ty, -0.22);
-        weaponPivot.add(limbTip);
+        bowGroup.add(limbTip);
       }
       const bowString = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.88, 4), accentGlowMat);
       bowString.position.set(0, 0.06, -0.18);
-      weaponPivot.add(bowArc, bowString);
+      bowGroup.add(bowArc, bowString);
     } else {
       const glbBow = AssetLibrary.instantiateStatic('weapons/bow_golden', 0.96, { fitAxis: 'max', castShadow: true, receiveShadow: false });
       if (glbBow) {
         glbBow.position.set(0.02, -0.42, -0.22);
         glbBow.rotation.y = Math.PI / 2;
-        weaponPivot.add(glbBow);
+        bowGroup.add(glbBow);
       } else {
         const bowArc = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.045, 6, 16, Math.PI), m.wood);
         bowArc.rotation.y = Math.PI / 2;
         bowArc.rotation.z = -Math.PI / 2;
         bowArc.position.set(0, 0.05, -0.18);
-        weaponPivot.add(bowArc);
+        bowGroup.add(bowArc);
       }
     }
     bowArrow = new THREE.Group();
@@ -523,7 +537,50 @@ export function createCatModel(catClass, seasonId = 1) {
       nockTip.position.set(0, 0.05, -0.74);
       bowArrow.add(nockShaft, nockTip);
     }
-    weaponPivot.add(bowArrow);
+    bowGroup.add(bowArrow);
+
+    // Articulated Archer Balance Arm (Left) & Throwing Arm + Held 3D Fish (Right) for Fish Throw & Idle!
+    leftArmPivot = new THREE.Group();
+    leftArmPivot.position.set(-0.34, 0.66, -0.06);
+    const lArm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.068, 0.28, 8), sid === 1 ? m.emeraldCloth : clothMat);
+    lArm.rotation.x = Math.PI * 0.35;
+    lArm.position.set(-0.02, -0.06, -0.1);
+    const lPaw = new THREE.Mesh(g.catPaw, furMat);
+    lPaw.scale.setScalar(0.84);
+    lPaw.position.set(-0.02, -0.1, -0.22);
+    leftArmPivot.add(lArm, lPaw);
+    rig.add(leftArmPivot);
+
+    rightArmPivot = new THREE.Group();
+    rightArmPivot.position.set(0.36, 0.68, -0.05);
+    const rArm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.068, 0.3, 8), sid === 1 ? m.emeraldCloth : clothMat);
+    rArm.rotation.x = Math.PI * 0.35;
+    rArm.position.set(0.02, -0.06, -0.11);
+    const rPaw = new THREE.Mesh(g.catPaw, furMat);
+    rPaw.scale.setScalar(0.86);
+    rPaw.position.set(0.03, -0.1, -0.24);
+    rightArmPivot.add(rArm, rPaw);
+
+    // Sculpted 3D Fish gripped directly inside Archer's right paw during Fish Throw!
+    handFishGroup = new THREE.Group();
+    handFishGroup.position.set(0.03, -0.08, -0.34);
+    const fishBodyMat = getSeasonalMat('handFishBody', () => new THREE.MeshPhysicalMaterial({ color: 0x4fd4f5, roughness: 0.18, metalness: 0.25, clearcoat: 1.0 }));
+    const fishFinMat = getSeasonalMat('handFishFin', () => new THREE.MeshStandardMaterial({ color: 0x1d7ca8, roughness: 0.42 }));
+    const fBody = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), fishBodyMat);
+    fBody.scale.set(0.68, 0.92, 1.85);
+    const fTail = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.18, 4), fishFinMat);
+    fTail.rotation.x = Math.PI / 2;
+    fTail.position.set(0, 0, 0.28);
+    const fDorsal = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.12, 4), fishFinMat);
+    fDorsal.position.set(0, 0.14, 0.02);
+    const fEyeL = new THREE.Mesh(g.catEyeGlint, m.eyeDark);
+    fEyeL.position.set(-0.07, 0.03, -0.16);
+    const fEyeR = new THREE.Mesh(g.catEyeGlint, m.eyeDark);
+    fEyeR.position.set(0.07, 0.03, -0.16);
+    handFishGroup.add(fBody, fTail, fDorsal, fEyeL, fEyeR);
+    handFishGroup.visible = false;
+    rightArmPivot.add(handFishGroup);
+    rig.add(rightArmPivot);
   } else if (catClass === 'knight') {
     // Distinct Seasonal Knight Armor & Weapons (Royal Knight / Ice Guardian / Magma Berserker / Paladin / Void Knight)
     const plateMat = sid === 2 ? icePlateMat : sid === 3 ? obsidianMat : m.steel;
@@ -764,6 +821,21 @@ export function createCatModel(catClass, seasonId = 1) {
     orbitOrb.position.set(-0.34, 0.95, -0.2);
     weaponPivot.position.set(0.42, 0.52, -0.1);
     weaponPivot.add(staff, cradle, crystalMesh, orbitOrb);
+
+    // Mage Free Spellcasting Left Arm + Subtle Arcane Hand Spark for expressive idle & cast!
+    leftArmPivot = new THREE.Group();
+    leftArmPivot.position.set(-0.36, 0.66, -0.06);
+    const mSleeve = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.3, 8), robeMat);
+    mSleeve.rotation.x = Math.PI * 0.38;
+    mSleeve.position.set(-0.02, -0.06, -0.11);
+    const mPaw = new THREE.Mesh(g.catPaw, furMat);
+    mPaw.scale.setScalar(0.82);
+    mPaw.position.set(-0.02, -0.1, -0.22);
+    castSparkMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), sid === 1 ? m.arcaneCrystal : accentGlowMat);
+    castSparkMesh.position.set(-0.02, -0.02, -0.3);
+    castSparkMesh.scale.setScalar(0.01);
+    leftArmPivot.add(mSleeve, mPaw, castSparkMesh);
+    rig.add(leftArmPivot);
   } else if (catClass === 'cannon') {
     // Distinct Seasonal Artillery Engineer & Cannon!
     const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.39, 0.54, 10), sid === 1 ? m.leather : clothMat);
@@ -798,6 +870,18 @@ export function createCatModel(catClass, seasonId = 1) {
     torchEmber.position.set(0, 0.56, -0.1);
     weaponPivot.position.set(-0.34, 0.55, -0.2);
     weaponPivot.add(torchStick, torchEmber);
+
+    // Cannon Engineer Right Arm (checks breech / balances recoil!)
+    rightArmPivot = new THREE.Group();
+    rightArmPivot.position.set(0.36, 0.64, -0.06);
+    const cArm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.068, 0.28, 8), sid === 1 ? m.leather : clothMat);
+    cArm.rotation.x = Math.PI * 0.32;
+    cArm.position.set(0.02, -0.06, -0.1);
+    const cPaw = new THREE.Mesh(g.catPaw, furMat);
+    cPaw.scale.setScalar(0.84);
+    cPaw.position.set(0.02, -0.1, -0.21);
+    rightArmPivot.add(cArm, cPaw);
+    rig.add(rightArmPivot);
 
     rig.position.set(0.64, 0, 0.18);
 
@@ -861,9 +945,9 @@ export function createCatModel(catClass, seasonId = 1) {
     root.add(cannonGroup);
   }
 
-  // Evolution Aura Ring (hidden at lv1-2, glowing at lv3+) + Knight Guardian Aura Ring (hidden until Guardian Aura / Battle Formation)
+  // Evolution Aura Ring (sits cleanly flat above ground at y=0.08, spins on Y so NEVER clips terrain!)
   const evoRing = new THREE.Mesh(g.ringAura, m.evoAura);
-  evoRing.position.set(0, 0.06, 0);
+  evoRing.position.set(0, 0.08, 0);
   evoRing.visible = false;
   root.add(evoRing);
 
@@ -878,10 +962,12 @@ export function createCatModel(catClass, seasonId = 1) {
           opacity: 0.42,
           side: THREE.DoubleSide,
           depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
         })
     );
     auraRing = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.38, 28).rotateX(-Math.PI / 2), auraMat);
-    auraRing.position.set(0, 0.08, 0);
+    auraRing.position.set(0, 0.09, 0);
     auraRing.visible = false;
     root.add(auraRing);
   }
@@ -899,9 +985,14 @@ export function createCatModel(catClass, seasonId = 1) {
   return {
     root,
     rig,
+    rigBasePos: rig.position.clone(),
     headGroup,
+    earPivots,
     tailPivot,
     weaponPivot,
+    bowGroup,
+    handFishGroup,
+    castSparkMesh,
     cannonBarrel,
     crystalMesh,
     orbitOrb,
@@ -909,6 +1000,8 @@ export function createCatModel(catClass, seasonId = 1) {
     capeMesh,
     shieldPivot,
     swordArmPivot,
+    leftArmPivot,
+    rightArmPivot,
     feet,
     evoRing,
     auraRing,

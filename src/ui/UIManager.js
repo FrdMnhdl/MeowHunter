@@ -26,6 +26,7 @@ import { buildSeasonRoadSvg, getLevelPathConfig, getSeasonPathBackdropSvg } from
 import { bindResponsiveLayout, getOrientationState } from '../game/config/responsiveLayout.js';
 import { AMBIENT_TRACKS, MUSIC_TRACKS, SFX_CATEGORIES, SFX_REGISTRY } from '../game/config/audioRegistry.js';
 import { getCardArtUrl } from './cardArt.js';
+import { CatMenuPreview } from './CatMenuPreview.js';
 
 // Crafted Bahasa Indonesia UI Controller (Stage 10):
 // - Dedicated 4-tier responsive layout (Mobile Portrait, Mobile Landscape, Tablet, Desktop)
@@ -109,6 +110,8 @@ export class UIManager {
     this._bossHudVisible = false;
     this._mobileGateAccepted = false;
     this._layoutCtrl = null;
+    this._selectedCatClass = 'archer';
+    this._catPreview = new CatMenuPreview();
 
     this.el = {
       loading: document.getElementById('loading-screen'),
@@ -1561,6 +1564,7 @@ export class UIManager {
   }
 
   closePanel(instant = false) {
+    if (this._catPreview) this._catPreview.stop();
     this.activePanel = null;
     this._closeModal(this.el.panelBackdrop, null, instant);
     this.el.leftNav.querySelectorAll('.nav-orb').forEach((btn) => btn.classList.remove('selected'));
@@ -1638,16 +1642,69 @@ export class UIManager {
     if (this.activePanel === 'cats') {
       const seasonId = st.seasonId || 1;
       const seasonRoster = getSeasonCatRoster(seasonId);
-      const grid = document.createElement('div');
-      grid.className = 'card-list';
-      for (const classId of Object.keys(seasonRoster)) {
-        const def = seasonRoster[classId];
-        const count = st.catCounts[classId];
-        const lv = Math.min(CAT_MAX_LEVEL, st.catLevels[classId] || 1);
-        const curStats = getCatLevelStats(classId, lv, seasonId);
-        const nextStats = curStats.isMax ? null : getCatLevelStats(classId, lv + 1, seasonId);
-        const recruitCost = this.game.getRecruitCost(classId);
-        const upCost = this.game.getCatUpgradeCost(classId);
+      const classIds = Object.keys(seasonRoster);
+      if (!seasonRoster[this._selectedCatClass]) this._selectedCatClass = classIds[0] || 'archer';
+      const hasFishSkill = (st.skills?.fishArrow || 0) > 0;
+
+      const WEAPON_TAG = {
+        archer: hasFishSkill ? 'Lempar Ikan Tangan' : 'Busur & Tabung Panah',
+        knight: 'Pedang Baja & Perisai',
+        mage: 'Tongkat Kristal & Jubah',
+        cannon: 'Meriam Kerajaan & Obor',
+      };
+
+      const layout = document.createElement('div');
+      layout.className = 'cat-fullbody-layout';
+
+      const heroStage = document.createElement('div');
+      heroStage.className = 'cat-hero-stage';
+      heroStage.innerHTML = `
+        <div class="cat-hero-canvas-wrap">
+          <canvas id="cat-hero-3d-canvas" class="cat-hero-3d-canvas" aria-label="Pratinjau 3D tubuh penuh karakter kucing"></canvas>
+          <span id="cat-hero-weapon-tag" class="cat-hero-weapon-tag"></span>
+        </div>
+        <div id="cat-hero-detail" class="cat-hero-detail"></div>
+      `;
+
+      const strip = document.createElement('div');
+      strip.className = 'cat-roster-strip';
+      for (const cid of classIds) {
+        const def = seasonRoster[cid];
+        const count = st.catCounts[cid] || 0;
+        const lv = Math.min(CAT_MAX_LEVEL, st.catLevels[cid] || 1);
+        const isMax = lv >= CAT_MAX_LEVEL;
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.className = `cat-fullbody-tile${cid === this._selectedCatClass ? ' is-selected' : ''}${isMax ? ' is-maxed' : ''}`;
+        tile.dataset.catClass = cid;
+        tile.innerHTML = `
+          <div class="cat-tile-art-wrap">
+            <img class="cat-tile-fullbody-img" data-thumb-for="${cid}" src="${getCatPortraitUrl(cid, seasonId)}" alt="${def.name} tubuh penuh" />
+          </div>
+          <div class="cat-tile-copy">
+            <strong>${def.name}</strong>
+            <span class="cat-tile-meta" data-meta-for="${cid}">${count}/${def.maxCount} · ${isMax ? 'MAX' : `Lv.${lv}/${CAT_MAX_LEVEL}`}</span>
+          </div>
+        `;
+        strip.appendChild(tile);
+      }
+
+      layout.appendChild(heroStage);
+      layout.appendChild(strip);
+      body.appendChild(layout);
+
+      const heroCanvas = layout.querySelector('#cat-hero-3d-canvas');
+      const heroDetail = layout.querySelector('#cat-hero-detail');
+      const heroWeaponTag = layout.querySelector('#cat-hero-weapon-tag');
+
+      const updateSelectedDetail = (cid) => {
+        const def = seasonRoster[cid];
+        const count = st.catCounts[cid] || 0;
+        const lv = Math.min(CAT_MAX_LEVEL, st.catLevels[cid] || 1);
+        const curStats = getCatLevelStats(cid, lv, seasonId);
+        const nextStats = curStats.isMax ? null : getCatLevelStats(cid, lv + 1, seasonId);
+        const recruitCost = this.game.getRecruitCost(cid);
+        const upCost = this.game.getCatUpgradeCost(cid);
         const canRecruit = count < def.maxCount && st.gold >= recruitCost;
         const canUp = !curStats.isMax && count > 0 && st.gold >= upCost;
         const progPct = Math.round((lv / CAT_MAX_LEVEL) * 100);
@@ -1668,47 +1725,71 @@ export class UIManager {
               <span>${curStats.nextMilestone?.desc || ''}</span>
             </div>`;
 
-        const card = document.createElement('article');
-        card.className = `upgrade-card cat-card ${curStats.isMax ? 'is-maxed' : ''}`;
-        card.innerHTML = `
-          <div class="card-media-row">
-            <img class="cat-portrait-thumb" src="${getCatPortraitUrl(classId, seasonId)}" width="62" height="62" alt="${def.name}" />
-            <div class="card-media-info">
-              <div class="card-top">
-                <h3>${def.name}</h3>
-                <div class="cat-lv-text ${curStats.isMax ? 'is-max' : ''}">
-                  <span>${count}/${def.maxCount} Unit</span>
-                  <span class="cat-lv-sep">·</span>
-                  <strong>${curStats.isMax ? `MAX (${CAT_MAX_LEVEL}/${CAT_MAX_LEVEL})` : `Lv. ${lv}/${CAT_MAX_LEVEL}`}</strong>
-                </div>
-              </div>
-              <span class="card-meta">${def.role} · ${curStats.currentMilestone?.title || def.passiveTag}</span>
-              <div class="cat-prog-track" aria-label="Progres level ${lv} dari ${CAT_MAX_LEVEL}">
-                <div class="cat-prog-fill ${curStats.isMax ? 'is-max' : ''}" style="width:${progPct}%"></div>
-              </div>
+        heroWeaponTag.textContent = WEAPON_TAG[cid] || def.role;
+        heroDetail.innerHTML = `
+          <div class="card-top">
+            <h3>${def.name}</h3>
+            <div class="cat-lv-text ${curStats.isMax ? 'is-max' : ''}">
+              <span>${count}/${def.maxCount} Unit</span>
+              <span class="cat-lv-sep">·</span>
+              <strong>${curStats.isMax ? `MAX (${CAT_MAX_LEVEL}/${CAT_MAX_LEVEL})` : `Lv. ${lv}/${CAT_MAX_LEVEL}`}</strong>
             </div>
+          </div>
+          <span class="card-meta">${def.role} · ${curStats.currentMilestone?.title || def.passiveTag}</span>
+          <div class="cat-prog-track" aria-label="Progres level ${lv} dari ${CAT_MAX_LEVEL}">
+            <div class="cat-prog-fill ${curStats.isMax ? 'is-max' : ''}" style="width:${progPct}%"></div>
           </div>
           <div class="cat-stat-preview">${statLine}</div>
           ${milestoneHtml}
           <div class="card-actions">
-            <button type="button" class="btn-buy" data-action="recruit" data-id="${classId}" ${canRecruit ? '' : 'disabled'}>
+            <button type="button" class="btn-buy" data-action="recruit" data-id="${cid}" ${canRecruit ? '' : 'disabled'}>
               ${count >= def.maxCount ? 'Pasukan Penuh' : `Rekrut (${recruitCost} Emas)`}
             </button>
-            <button type="button" class="btn-upgrade" data-action="upcat" data-id="${classId}" ${canUp ? '' : 'disabled'}>
+            <button type="button" class="btn-upgrade" data-action="upcat" data-id="${cid}" ${canUp ? '' : 'disabled'}>
               ${curStats.isMax ? 'MAX' : count === 0 ? 'Rekrut Dahulu' : `Naik Lv.${lv + 1} (${upCost} Emas)`}
             </button>
           </div>
         `;
-        grid.appendChild(card);
-      }
-      body.appendChild(grid);
-      applyCardEnter();
 
-      body.querySelectorAll('button[data-action]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const id = btn.dataset.id;
-          const ok = btn.dataset.action === 'recruit' ? this.game.recruitCat(id) : this.game.upgradeCat(id);
-          if (ok) this.renderPanelBody();
+        heroDetail.querySelectorAll('button[data-action]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            const ok = btn.dataset.action === 'recruit' ? this.game.recruitCat(id) : this.game.upgradeCat(id);
+            if (!ok) return;
+            this.el.panelGold.textContent = st.gold;
+            const newCount = st.catCounts[id] || 0;
+            const newLv = Math.min(CAT_MAX_LEVEL, st.catLevels[id] || 1);
+            const isNowMax = newLv >= CAT_MAX_LEVEL;
+            const metaEl = strip.querySelector(`[data-meta-for="${id}"]`);
+            if (metaEl) metaEl.textContent = `${newCount}/${seasonRoster[id].maxCount} · ${isNowMax ? 'MAX' : `Lv.${newLv}/${CAT_MAX_LEVEL}`}`;
+            const tileEl = strip.querySelector(`[data-cat-class="${id}"]`);
+            if (tileEl) tileEl.classList.toggle('is-maxed', isNowMax);
+            this._catPreview.selectCat(id, seasonId, { level: newLv, hasFishSkill, instant: false });
+            updateSelectedDetail(id);
+          });
+        });
+      };
+
+      // Mount single shared WebGLRenderer first, then snapshot cached 3D full-body tiles!
+      const selLv = Math.min(CAT_MAX_LEVEL, st.catLevels[this._selectedCatClass] || 1);
+      this._catPreview.mount(heroCanvas, this._selectedCatClass, seasonId, { level: selLv, hasFishSkill });
+      for (const cid of classIds) {
+        const snap = this._catPreview.renderFullBodyThumb(cid, seasonId);
+        const imgEl = strip.querySelector(`[data-thumb-for="${cid}"]`);
+        if (snap && imgEl) imgEl.src = snap;
+      }
+      updateSelectedDetail(this._selectedCatClass);
+
+      strip.querySelectorAll('.cat-fullbody-tile').forEach((tile) => {
+        tile.addEventListener('click', () => {
+          const cid = tile.dataset.catClass;
+          if (!cid) return;
+          this.game.audio.play('ui_click');
+          this._selectedCatClass = cid;
+          strip.querySelectorAll('.cat-fullbody-tile').forEach((t) => t.classList.toggle('is-selected', t.dataset.catClass === cid));
+          const lv = Math.min(CAT_MAX_LEVEL, st.catLevels[cid] || 1);
+          this._catPreview.selectCat(cid, seasonId, { level: lv, hasFishSkill, instant: false });
+          updateSelectedDetail(cid);
         });
       });
       return;
