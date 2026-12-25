@@ -39,6 +39,39 @@
       </div>
     </div>
 
+    <!-- Stage 14 Mobile Mandatory Landscape + Fullscreen Gate (Mobile Only) -->
+    <div id="mobile-gate-overlay" class="mobile-gate-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="mobile-gate-title">
+      <div class="mobile-gate-card">
+        <div id="mobile-gate-portrait" class="mobile-gate-panel">
+          <div class="rotate-device-anim" aria-hidden="true">
+            <svg viewBox="0 0 88 88" width="76" height="76" fill="none">
+              <rect x="28" y="14" width="32" height="54" rx="6" stroke="#f3c964" stroke-width="3" fill="rgba(243,201,100,0.12)"/>
+              <line x1="39" y1="60" x2="49" y2="60" stroke="#f3c964" stroke-width="2.5" stroke-linecap="round"/>
+              <path d="M68 30C74 37 75 48 69 56" stroke="#8de8ff" stroke-width="2.6" stroke-linecap="round"/>
+              <polygon points="68,61 65,52 74,55" fill="#8de8ff"/>
+              <path d="M20 56C14 49 13 38 19 30" stroke="#8de8ff" stroke-width="2.6" stroke-linecap="round"/>
+              <polygon points="20,25 23,34 14,31" fill="#8de8ff"/>
+            </svg>
+          </div>
+          <h2 id="mobile-gate-title">PUTAR PERANGKATMU</h2>
+          <p class="mobile-gate-desc">MeowHunter dirancang untuk dimainkan dalam mode landscape.</p>
+          <p class="mobile-gate-sub">Putar ponsel ke posisi mendatar untuk melanjutkan permainan.</p>
+        </div>
+
+        <div id="mobile-gate-landscape" class="mobile-gate-panel hidden">
+          <div class="emblem-crest" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="42" height="42" fill="none">
+              <path d="M10 54V24H16V30H22V24H25V15L32 7L39 15V24H42V30H48V24H54V54H39V41C39 37 36 34 32 34C28 34 25 37 25 41V54H10Z" fill="#f0c252" stroke="#1e1714" stroke-width="2.6" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <h2>SIAP BERMAIN LANDSCAPE</h2>
+          <p class="mobile-gate-desc" id="mobile-gate-land-desc">Aktifkan layar penuh agar medan perang dan kontrol tampil maksimal.</p>
+          <p class="mobile-gate-fallback hidden" id="mobile-gate-fallback-note"></p>
+          <button type="button" id="btn-mobile-start-game" class="btn-primary mobile-gate-btn">MULAI PERMAINAN</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Auth Gate Overlay -->
     <section id="auth-overlay" class="auth-overlay hidden" aria-label="Masuk atau Daftar Akun MeowHunter">
       <div class="auth-top-brand">
@@ -492,7 +525,7 @@
           <section class="audio-section">
             <div class="audio-section-head">
               <h3>Soundtrack Kerajaan & Pertempuran</h3>
-              <span class="audio-section-note">17 trek CC0 1.0</span>
+              <span class="audio-section-note">18 trek CC0 1.0</span>
             </div>
             <div id="audio-music-grid" class="audio-music-grid"></div>
           </section>

@@ -90,9 +90,9 @@ export class AudioManager {
     this.currentAmbience = 'forest';
     this._intensity = 'normal'; // 'normal' | 'elite' | 'boss'
 
-    // Voice-managed SFX pools (14 non-spatial + 10 spatial THREE.PositionalAudio)
+    // Voice-managed SFX pools (18 non-spatial + 14 spatial THREE.PositionalAudio)
     this.pool = [];
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 18; i++) {
       const a = new THREE.Audio(this.listener);
       a._priority = 0;
       a._startedAt = 0;
@@ -135,12 +135,13 @@ export class AudioManager {
       }
       return;
     }
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 14; i++) {
       const p = new THREE.PositionalAudio(this.listener);
       p.setDistanceModel('linear');
-      p.setRefDistance(14);
-      p.setMaxDistance(64);
-      p.setRolloffFactor(0.85);
+      // Calibrated for ~42u top-down camera distance: stereo panning stays clear without volume collapse!
+      p.setRefDistance(42);
+      p.setMaxDistance(132);
+      p.setRolloffFactor(0.45);
       p._priority = 0;
       p._startedAt = 0;
       scene.add(p);
@@ -164,7 +165,7 @@ export class AudioManager {
     if (!this.settings.musicEnabled) return 0;
     const def = MUSIC_TRACKS[trackKey];
     const trackScale = def?.volume ?? 0.88;
-    return Math.max(0, Math.min(0.68, this.settings.musicVolume * 0.62 * trackScale));
+    return Math.max(0, Math.min(0.54, this.settings.musicVolume * 0.50 * trackScale));
   }
 
   _effectiveAmbienceVol(ambKey = this.currentAmbience) {
@@ -679,9 +680,10 @@ export class AudioManager {
     if (!voice) return;
 
     if (useSpatial) {
-      voice.setRefDistance(def.refDistance || 14);
-      voice.setMaxDistance(def.maxDistance || 62);
-      voice.setRolloffFactor(0.85);
+      // Calibrate spatial attenuation to top-down ~42u camera distance so combat SFX stay punchy!
+      voice.setRefDistance(Math.max(38, def.refDistance || 42));
+      voice.setMaxDistance(Math.max(120, def.maxDistance || 132));
+      voice.setRolloffFactor(0.45);
       voice.position.set(opts.position.x || 0, opts.position.y || 1.0, opts.position.z || 0);
       voice.updateMatrixWorld();
     }
@@ -975,11 +977,6 @@ export class AudioManager {
       }
       return Math.tanh((rumble * 0.7 + crash * 0.65) * masterEnv) * 0.85;
     }, 0.26));
-    this.preservedBuffers.set('defeat', makeBuf(0.95, (t, p) => {
-      const f = p < 0.35 ? 293.66 : p < 0.68 ? 261.63 : 220.0;
-      const env = Math.min(1, t / 0.05) * Math.pow(1 - p, 1.25);
-      return (Math.sin(2 * Math.PI * f * t) * 0.6 + Math.sin(2 * Math.PI * f * 2 * t) * 0.22) * env * 0.42;
-    }, 0.45));
   }
 
   dispose() {

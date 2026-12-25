@@ -33,7 +33,13 @@ import {
   sanitizeSaveData,
 } from '../src/game/utils/StorageManager.js';
 import { CloudAuthService, SESSION_STORAGE_KEY } from '../src/game/utils/CloudAuthService.js';
-import { getSeasonCatRoster } from '../src/game/config/catRoster.js';
+import {
+  CAT_MAX_LEVEL,
+  CAT_PROGRESSION,
+  getCatLevelStats,
+  getSeasonCatRoster,
+} from '../src/game/config/catRoster.js';
+import { isMobileDevice } from '../src/game/config/responsiveLayout.js';
 import { BOSS_DATABASE, getBossPortraitSvg } from '../src/game/config/bossDatabase.js';
 import { getLevelPathConfig } from '../src/game/config/levelPathConfig.js';
 import { isSkillEligibleForState } from '../src/game/config/skillDropSystem.js';
@@ -485,7 +491,7 @@ for (const rel of copyFiles) {
   };
 
   const musicKeys = Object.keys(MUSIC_TRACKS);
-  assert.equal(musicKeys.length, 17, 'Must have 17 curated CC0 music tracks');
+  assert.equal(musicKeys.length, 18, 'Must have 18 curated CC0 music tracks (including Boss Victory)');
   for (const [k, def] of Object.entries(MUSIC_TRACKS)) {
     checkAssetFile(def.path, `music:${k}`);
     assert.equal(def.license, 'CC0 1.0', `Music ${k} must be verified CC0 1.0`);
@@ -497,6 +503,19 @@ for (const rel of copyFiles) {
     checkAssetFile(def.path, `ambient:${k}`);
     assert.equal(def.license, 'CC0 1.0', `Ambience ${k} must be verified CC0 1.0`);
   }
+
+  // Stage 14: Verify annoying gun-bolt reload SFX & 8-bit defeat synth stinger are removed!
+  assert.equal(SFX_REGISTRY.cannon_reload, undefined, 'Annoying cannon_reload SFX must be removed');
+  assert.equal(SFX_REGISTRY.defeat, undefined, '8-bit synth defeat stinger must be removed (use orchestral defeat_theme)');
+  assert.equal(
+    fs.existsSync(path.join(process.cwd(), 'public/audio/sfx/cannon/reload.ogg')),
+    false,
+    'public/audio/sfx/cannon/reload.ogg must be deleted'
+  );
+  assert.ok(SFX_REGISTRY.boss_victory_stinger, 'Must have orchestral boss_victory_stinger');
+  assert.ok(SFX_REGISTRY.arrow.refDistance >= 38, 'Arrow spatial refDistance must be calibrated for 42u top-down camera');
+  assert.ok(SFX_REGISTRY.cannon.refDistance >= 42, 'Cannon spatial refDistance must be calibrated for 42u top-down camera');
+  assert.ok(SFX_REGISTRY.magic.refDistance >= 38, 'Magic spatial refDistance must be calibrated for 42u top-down camera');
 
   let cc0SfxFileCount = 0;
   for (const [k, def] of Object.entries(SFX_REGISTRY)) {
@@ -515,7 +534,7 @@ for (const rel of copyFiles) {
     assert.equal(SFX_REGISTRY[keepKey]?.source, 'preserved', `Signature SFX ${keepKey} must remain preserved`);
   }
 
-  // Distinct game-state & seasonal soundtrack routing
+  // Distinct game-state & seasonal soundtrack routing (18 unique orchestral/folk tracks)
   const routed = [
     resolveMusicTrackForState('MAIN_MENU', 1),
     resolveMusicTrackForState('LEVEL_SELECTION', 1),
@@ -533,9 +552,10 @@ for (const rel of copyFiles) {
     resolveMusicTrackForState('MAJOR_BOSS', 3),
     resolveMusicTrackForState('MAJOR_BOSS', 4),
     resolveMusicTrackForState('VICTORY', 1),
+    resolveMusicTrackForState('BOSS_VICTORY', 1),
     resolveMusicTrackForState('DEFEAT', 1),
   ];
-  assert.equal(new Set(routed).size, 17, 'All 17 game-state/seasonal/boss routes must map to distinct CC0 tracks');
+  assert.equal(new Set(routed).size, 18, 'All 18 game-state/seasonal/boss/victory routes must map to distinct CC0 tracks');
 
   // 5-bus volume persistence check
   const san5 = sanitizeSaveData({
@@ -545,5 +565,39 @@ for (const rel of copyFiles) {
   assert.equal(san5.audio.uiVolume, 0.65, 'StorageManager must persist uiVolume');
 }
 
+// 9. Stage 14: Cat Max Level (Lv. 6), Progression Milestones, Seasonal Cat Icons & Mobile Gate detection
+{
+  assert.equal(CAT_MAX_LEVEL, 6, 'Cats must have centralized Max Level = 6');
+  for (const cid of ['archer', 'knight', 'mage', 'cannon']) {
+    assert.equal(CAT_PROGRESSION[cid].length, CAT_MAX_LEVEL, `${cid} must declare all 6 level milestones`);
+    const s1 = getCatLevelStats(cid, 1, 1);
+    const s6 = getCatLevelStats(cid, CAT_MAX_LEVEL, 1);
+    assert.equal(s1.isMax, false);
+    assert.ok(s1.nextMilestone && s1.nextMilestone.level === 2);
+    assert.equal(s6.isMax, true);
+    assert.equal(s6.nextMilestone, null, `${cid} at MAX level must not offer next upgrade`);
+    assert.ok(s6.damage > s1.damage, `${cid} damage must grow to max level`);
+
+    // Forest, Snow, and Lava portraits must have genuinely distinct SVG geometry (not recolors!)
+    const pForest = getCatPortraitUrl(cid, 1);
+    const pSnow = getCatPortraitUrl(cid, 2);
+    const pLava = getCatPortraitUrl(cid, 3);
+    assert.equal(new Set([pForest, pSnow, pLava]).size, 3, `${cid} must have distinct Forest/Snow/Lava portraits`);
+  }
+  // Every seasonal cat art key in cardArt.js must resolve to its bespoke cat portrait (never fallback arrow_multi!)
+  const fallbackArt = getCardArtUrl('arrow_multi');
+  for (let sid = 1; sid <= 5; sid++) {
+    const roster = getSeasonCatRoster(sid);
+    for (const def of Object.values(roster)) {
+      const resolvedArt = getCardArtUrl(def.art);
+      assert.notEqual(resolvedArt, fallbackArt, `Season ${sid} ${def.name} art (${def.art}) must not fall back to arrow_multi`);
+    }
+  }
+  // Mobile gate detection must flag phones (portrait & landscape) while NEVER flagging desktop!
+  assert.equal(isMobileDevice(390, 844), true, '390x844 phone portrait must be detected as mobile');
+  assert.equal(isMobileDevice(844, 390), true, '844x390 phone landscape must be detected as mobile');
+  assert.equal(isMobileDevice(1280, 800), false, '1280x800 desktop must NEVER trigger mobile gate');
+}
+
 console.log('BALANCE SIM (10 Waves):', buildReports.map((r) => `${r.name}(Lv${r.stageLevel}): DPS=${r.teamDps}, Gold=${r.totalGold}, AvgW=${r.avgWaveSec}s, Total=${r.levelMin}m, CastleHP=${r.castleHp}`).join(' | '));
-console.log('SELF-CHECK PASS: 5 Seasons (50 Levels x 10 Waves), 10 unique bosses, Stage 13 CC0 audio (17 tracks + 5 ambiences + 70+ SFX + preserved Knight/Cannon + 5-bus save), and zero em dashes verified.');
+console.log('SELF-CHECK PASS: Stage 14 orchestral end-game audio (18 tracks, zero reload/8-bit), calibrated combat SFX, Cat Max Level 6 progression, bespoke Forest/Snow/Lava cat icons, mobile gate detection, and zero em dashes verified.');

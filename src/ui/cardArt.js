@@ -3,6 +3,7 @@
 // and wide panoramic biome map backdrops for the 5-Season Expedition Map.
 
 import { getSkillIconUrl, hasStage10SkillIcon } from '../game/config/skillIconRegistry.js';
+import { getCatPortraitUrl } from '../game/config/characterPortraitRegistry.js';
 
 const cache = new Map();
 
@@ -638,7 +639,34 @@ const ALIASES = {
   season_5_shadow: 'level_5',
 };
 
+const SEASONAL_CAT_ART_MAP = {
+  cat_archer: ['archer', 1],
+  cat_knight: ['knight', 1],
+  cat_mage: ['mage', 1],
+  cat_cannon: ['cannon', 1],
+  cat_archer_snow: ['archer', 2],
+  cat_knight_snow: ['knight', 2],
+  cat_mage_snow: ['mage', 2],
+  cat_cannon_snow: ['cannon', 2],
+  cat_archer_lava: ['archer', 3],
+  cat_knight_lava: ['knight', 3],
+  cat_mage_lava: ['mage', 3],
+  cat_cannon_lava: ['cannon', 3],
+  cat_archer_moon: ['archer', 4],
+  cat_knight_moon: ['knight', 4],
+  cat_mage_moon: ['mage', 4],
+  cat_cannon_moon: ['cannon', 4],
+  cat_archer_shadow: ['archer', 5],
+  cat_knight_shadow: ['knight', 5],
+  cat_mage_shadow: ['mage', 5],
+  cat_cannon_shadow: ['cannon', 5],
+};
+
 export function getCardArtUrl(artKey) {
+  if (SEASONAL_CAT_ART_MAP[artKey]) {
+    const [cid, sid] = SEASONAL_CAT_ART_MAP[artKey];
+    return getCatPortraitUrl(cid, sid);
+  }
   const resolved = ALIASES[artKey] || artKey;
   if (hasStage10SkillIcon(resolved)) {
     return getSkillIconUrl(resolved);

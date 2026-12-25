@@ -21,8 +21,9 @@ All external music tracks, environmental ambiences, and foley sound effects in `
 | Season 5: Shadow | `shadow/shadow_theme.ogg` | Some Must Fall | The Oracle | 2022 | CC0 1.0 | https://opengameart.org/content/some-must-fall |
 | Elite Encounter | `boss/elite_battle.ogg` | Battle Theme A | cynicmusic | 2013 | CC0 1.0 | https://opengameart.org/content/battle-theme-a |
 | Alt Dark Boss (S4/S5) | `boss/dark_boss.ogg` | Battle RPG Theme | CleytonKauffman | 2015 | CC0 1.0 | https://opengameart.org/content/boss-battle-theme |
-| Victory Fanfare | `victory/victory_fanfare.ogg` | Victory | celestialghost8 | 2017 | CC0 1.0 | https://opengameart.org/content/victory |
-| Victory Theme | `victory/victory_theme.ogg` | Victory Theme for RPG | cynicmusic | 2018 | CC0 1.0 | https://opengameart.org/content/victory-theme-for-rpg |
+| Victory Fanfare | `victory/victory_fanfare.ogg` | Medieval: Victory Theme (Opening Cadence) | RandomMind | 2021 | CC0 1.0 | https://opengameart.org/content/medieval-victory-theme |
+| Victory Theme | `victory/victory_theme.ogg` | Medieval: Victory Theme | RandomMind | 2021 | CC0 1.0 | https://opengameart.org/content/medieval-victory-theme |
+| Boss / Season Victory | `victory/boss_victory_theme.ogg` & `boss_victory_stinger.ogg` | Rise Of The Early Dawn | Umplix | 2022 | CC0 1.0 | https://opengameart.org/content/rise-of-the-early-dawn |
 | Defeat Theme | `defeat/defeat_theme.ogg` | Medieval: Defeat Theme | RandomMind | 2021 | CC0 1.0 | https://opengameart.org/content/medieval-defeat-theme |
 
 ## Environmental Ambiences (`public/audio/ambient/`)
@@ -50,6 +51,8 @@ All external music tracks, environmental ambiences, and foley sound effects in `
 - **Magic Spell SFX** by JaggedStone (CC0 1.0): https://opengameart.org/content/magic-spell-sfx
 - **Ice Spells** by bart (CC0 1.0): https://opengameart.org/content/ice-spells
 - **Fantasy Sound Effects (Tinysized SFX)** by Vehicle (CC0 1.0): https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx
+- **Battle Sound Effects (Bow & Swishes)** by Ogrebane (CC0 1.0): https://opengameart.org/content/battle-sound-effects
+- **100 CC0 SFX #2 (Impacts & Metal Strikes)** by rubberduck (CC0 1.0): https://opengameart.org/content/100-cc0-sfx-2
 
 ## Preserved Custom SFX (Evaluated & Kept in Engine)
 

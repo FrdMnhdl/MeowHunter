@@ -3,12 +3,27 @@
 
 import { LEVEL_CONFIGS, getLevelConfig } from './levelConfigs.js';
 import { ENEMY_TYPES } from './enemies.js';
-import { BASE_CAT_SLOTS, getSeasonCatRoster, getSeasonalCatDef } from '../config/catRoster.js';
+import {
+  BASE_CAT_SLOTS,
+  CAT_MAX_LEVEL,
+  CAT_PROGRESSION,
+  getCatLevelStats,
+  getSeasonCatRoster,
+  getSeasonalCatDef,
+} from '../config/catRoster.js';
 import { MAX_SKILL_LEVEL, SKILL_DATABASE } from '../config/skillDatabase.js';
 import { SKILL_SYNERGIES, getSynergyHintsForSkill } from '../config/skillSynergyDatabase.js';
 import { generateWeightedSkillChoices } from '../config/skillDropSystem.js';
 
-export { ENEMY_TYPES, getSeasonCatRoster, getSeasonalCatDef, getSynergyHintsForSkill };
+export {
+  CAT_MAX_LEVEL,
+  CAT_PROGRESSION,
+  ENEMY_TYPES,
+  getCatLevelStats,
+  getSeasonCatRoster,
+  getSeasonalCatDef,
+  getSynergyHintsForSkill,
+};
 
 export const WAVES_PER_LEVEL = 10;
 export const MAX_SKILL_SLOTS = 6;

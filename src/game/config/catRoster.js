@@ -1,6 +1,43 @@
-// Modular Seasonal Cat Roster Configuration
+// Modular Seasonal Cat Roster & Centralized Level Progression Configuration
 // Each season gives the 4 cat classes distinct names, visual geometry styles, palettes,
-// art variants, and subtle thematic gameplay identities (not just recolors!).
+// bespoke portraits, and every class has a clear Max Level (Lv. 6) with real gameplay milestones.
+
+export const CAT_MAX_LEVEL = 6;
+
+export const CAT_PROGRESSION = {
+  archer: [
+    { level: 1, title: 'Busur Dasar', desc: 'Menembak 1 panah presisi dari atas menara.' },
+    { level: 2, title: 'Tembakan Cepat', desc: 'Kerusakan +24%, laju tembak lebih cepat, jangkauan +0.9m.' },
+    { level: 3, title: '3 Panah Sebaran', desc: 'Membuka tembakan 3 panah kipas sekaligus.' },
+    { level: 4, title: 'Panah Tembus', desc: 'Membuka +1 tembus musuh bawaan pada setiap panah.' },
+    { level: 5, title: '4 Panah Rentetan', desc: 'Meningkatkan tembakan menjadi 4 panah kipas penuh.' },
+    { level: 6, title: 'Pemanah Elit', desc: 'Membuka +10% peluang kritikal bawaan dan kerusakan puncak.' },
+  ],
+  knight: [
+    { level: 1, title: 'Garda Gerbang', desc: 'Menghadang musuh darat dengan tebasan baja area dekat.' },
+    { level: 2, title: 'Tebasan Lebar', desc: 'Kerusakan +24% dan radius tebasan meluas.' },
+    { level: 3, title: 'Ayunan Berat', desc: 'Membuka tebasan berat tiap serangan ke-4 (+35% dmg, retak zirah 20%).' },
+    { level: 4, title: 'Perisai Tangguh', desc: 'Dorong mundur lebih kuat dan jangkauan patroli meluas.' },
+    { level: 5, title: 'Pusaran Baja', desc: 'Radius tebasan meluas penuh dan tempo serang lebih cepat.' },
+    { level: 6, title: 'Juara Kerajaan', desc: 'Tebasan berat tiap serangan ke-3 dan +12% peluang kritikal bawaan.' },
+  ],
+  mage: [
+    { level: 1, title: 'Komet Rune', desc: 'Melontarkan 1 komet pelacak yang menembus 80% zirah.' },
+    { level: 2, title: '2 Komet Kembar', desc: 'Membuka 2 komet sihir pelacak dalam setiap mantra.' },
+    { level: 3, title: 'Resonansi Sihir', desc: 'Membuka ledakan percikan sihir area 1.6m saat mengenai target.' },
+    { level: 4, title: '3 Komet Arkan', desc: 'Membuka 3 komet sihir pelacak sekaligus.' },
+    { level: 5, title: 'Tembus Zirah Total', desc: 'Sihir mengabaikan 95% zirah musuh dengan jangkauan luas.' },
+    { level: 6, title: 'Badai Arkan', desc: 'Percikan sihir meluas ke 2.2m dengan kerusakan puncak.' },
+  ],
+  cannon: [
+    { level: 1, title: 'Mortir Kerajaan', desc: 'Melontarkan peluru ledakan area 3.3m ke kerumunan musuh.' },
+    { level: 2, title: 'Ledakan Meluas', desc: 'Kerusakan +24% dan radius ledakan bertambah +0.35m.' },
+    { level: 3, title: 'Peluru Penghancur', desc: 'Membuka retak zirah 20% selama 3 detik di area ledakan.' },
+    { level: 4, title: 'Gelombang Kejut', desc: 'Membuka efek dorong mundur musuh darat saat meledak.' },
+    { level: 5, title: 'Mortir Pengepungan', desc: 'Membuka +25% bonus kerusakan terhadap musuh berzirah.' },
+    { level: 6, title: 'Artileri Kerajaan', desc: 'Bonus anti-zirah naik ke +35% dan radius ledakan puncak.' },
+  ],
+};
 
 export const BASE_CAT_SLOTS = {
   archer: {
@@ -256,7 +293,7 @@ export const SEASONAL_CAT_ROSTERS = {
       name: 'Pemanah Rembulan',
       role: 'Penembak Cahaya Perak',
       damageType: 'Fisik / Astral',
-      art: 'cat_archer',
+      art: 'cat_archer_moon',
       visualStyle: 'lunar_ranger',
       passiveTag: 'Panah Sabit',
       desc: 'Pemanah bertudung sabit perak dengan busur cahaya bulan yang akurat menembus kabut malam.',
@@ -270,7 +307,7 @@ export const SEASONAL_CAT_ROSTERS = {
       name: 'Penjaga Perak',
       role: 'Pelindung Suci Bulan',
       damageType: 'Tebasan Perak',
-      art: 'cat_knight',
+      art: 'cat_knight_moon',
       visualStyle: 'silver_paladin',
       passiveTag: 'Perisai Sabit',
       desc: 'Kesatria berhelm sayap bulan perak yang menebas barisan monster malam dengan kilatan astral.',
@@ -284,7 +321,7 @@ export const SEASONAL_CAT_ROSTERS = {
       name: 'Peramal Bintang',
       role: 'Ahli Kosmik',
       damageType: 'Sihir Astral',
-      art: 'cat_mage',
+      art: 'cat_mage_moon',
       visualStyle: 'astral_oracle',
       passiveTag: 'Bintang Sabit',
       desc: 'Mengenakan halo gerhana perak dan tongkat cincin bulan yang meluncurkan komet bintang pelacak.',
@@ -298,7 +335,7 @@ export const SEASONAL_CAT_ROSTERS = {
       name: 'Artileri Astral',
       role: 'Mortir Cahaya Bintang',
       damageType: 'Ledakan Astral',
-      art: 'cat_cannon',
+      art: 'cat_cannon_moon',
       visualStyle: 'astral_cannon',
       passiveTag: 'Peluru Meteorit',
       desc: 'Meriam perak-indigo berukir rasi bintang yang memicu gelombang ledakan energi bulan.',
@@ -316,7 +353,7 @@ export const SEASONAL_CAT_ROSTERS = {
       name: 'Pemburu Bayangan',
       role: 'Penembak Gerhana',
       damageType: 'Fisik / Hampa',
-      art: 'cat_archer',
+      art: 'cat_archer_shadow',
       visualStyle: 'shadow_hunter',
       passiveTag: 'Panah Hampa',
       desc: 'Pemanah bertudung kelam dengan busur kecubung yang memburu target cepat di kegelapan.',
@@ -330,7 +367,7 @@ export const SEASONAL_CAT_ROSTERS = {
       name: 'Kesatria Hampa',
       role: 'Penakluk Bayangan',
       damageType: 'Tebasan Rune',
-      art: 'cat_knight',
+      art: 'cat_knight_shadow',
       visualStyle: 'void_knight',
       passiveTag: 'Pedang Ametis',
       desc: 'Kesatria berzirah gelap bertanduk rune yang menahan gempuran legiun bayangan dengan tebasan ungu.',
@@ -344,7 +381,7 @@ export const SEASONAL_CAT_ROSTERS = {
       name: 'Penyihir Gerhana',
       role: 'Penguasa Celah Hampa',
       damageType: 'Sihir Hampa',
-      art: 'cat_mage',
+      art: 'cat_mage_shadow',
       visualStyle: 'eclipse_warlock',
       passiveTag: 'Pusaran Hampa',
       desc: 'Bermahkota tanduk gerhana dengan tongkat pusaran energi ungu yang merobek zirah tertebal sekalipun.',
@@ -358,7 +395,7 @@ export const SEASONAL_CAT_ROSTERS = {
       name: 'Meriam Kegelapan',
       role: 'Artileri Rune Hampa',
       damageType: 'Ledakan Hampa',
-      art: 'cat_cannon',
+      art: 'cat_cannon_shadow',
       visualStyle: 'void_cannon',
       passiveTag: 'Peluru Vortex',
       desc: 'Meriam obsidian beralur rune magenta yang meledakkan gerombolan musuh dengan daya kejut kuat.',
@@ -392,5 +429,29 @@ export function getSeasonCatRoster(seasonId) {
     knight: getSeasonalCatDef(sid, 'knight'),
     mage: getSeasonalCatDef(sid, 'mage'),
     cannon: getSeasonalCatDef(sid, 'cannon'),
+  };
+}
+
+export function getCatLevelStats(classId, level = 1, seasonId = 1) {
+  const def = getSeasonalCatDef(seasonId, classId);
+  if (!def) return null;
+  const lv = Math.max(1, Math.min(CAT_MAX_LEVEL, Math.floor(Number(level) || 1)));
+  const damage = Math.round(def.baseDamage * (1 + (lv - 1) * 0.24) * (def.damageBonus || 1));
+  const cooldown = Math.max(def.minCooldown, def.baseCooldown * Math.pow(0.95, lv - 1));
+  const range = +(def.baseRange + (lv - 1) * 0.9).toFixed(1);
+  const milestones = CAT_PROGRESSION[classId] || [];
+  const currentMilestone = milestones[lv - 1] || milestones[0] || null;
+  const nextMilestone = lv < CAT_MAX_LEVEL ? milestones[lv] || null : null;
+  return {
+    level: lv,
+    maxLevel: CAT_MAX_LEVEL,
+    isMax: lv >= CAT_MAX_LEVEL,
+    damage,
+    cooldown: +cooldown.toFixed(2),
+    attacksPerSec: +(1 / cooldown).toFixed(2),
+    range,
+    milestones,
+    currentMilestone,
+    nextMilestone,
   };
 }

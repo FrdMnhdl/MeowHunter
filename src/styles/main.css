@@ -809,7 +809,7 @@ button:disabled {
   z-index: 3;
 }
 
-/* Organic Map Waypoint Nodes along the winding road */
+/* Organic Map Waypoint Nodes along the winding road (strictly anchored - ZERO shift on hover/click!) */
 .map-node {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -821,12 +821,14 @@ button:disabled {
   align-items: center;
   gap: 4px;
   color: var(--ink);
-  transition: transform 0.15s ease;
+  cursor: pointer;
 }
 
 .map-node.unlocked:hover {
-  transform: translate(-50%, -56%) scale(1.06);
   z-index: 6;
+}
+.map-node.unlocked:hover .map-node-disc {
+  transform: scale(1.06);
 }
 
 .map-node.selected {
@@ -848,6 +850,7 @@ button:disabled {
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
 }
 
 .map-node.unlocked .map-node-disc {
@@ -962,16 +965,18 @@ button:disabled {
   white-space: nowrap;
 }
 
-/* Single Compact Bottom Expedition Command Strip */
+/* Single Compact Bottom Expedition Command Strip (locked height prevents vertical map shift!) */
 .expedition-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  min-height: 74px;
   padding: 12px 20px max(12px, env(safe-area-inset-bottom));
   background: var(--oak);
   border-top: 2px solid var(--gold-deep);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
   z-index: 4;
 }
 
@@ -979,7 +984,8 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 12px;
-  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1;
 }
 
 .exp-badge {
@@ -990,6 +996,8 @@ button:disabled {
   font-size: 11.5px;
   font-weight: 800;
   color: #e8ffef;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .exp-badge.is-middle {
@@ -1006,17 +1014,25 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+  flex: 1;
 }
 
 .exp-selected-copy strong {
   font-family: 'Cinzel', Georgia, serif;
   font-size: 16px;
   color: var(--gold-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .exp-selected-copy span {
   font-size: 12.5px;
   color: var(--ink-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .btn-launch-level {
@@ -3233,14 +3249,14 @@ button:disabled {
   to { opacity: 0; transform: scale(0.985); }
 }
 
-/* Staggered map waypoint nodes inside Level Selection (snappy reveal!) */
+/* Staggered map waypoint nodes inside Level Selection (opacity-only so node coordinates NEVER shift!) */
 .map-node {
-  animation: node-pop-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: node-pop-in 0.16s ease-out both;
 }
 
 @keyframes node-pop-in {
-  from { opacity: 0; transform: translate(-50%, -44%) scale(0.84); }
-  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 /* Staggered Gameplay HUD Reveal synchronized with Cinematic Camera Zoom-In */
@@ -4743,4 +4759,169 @@ body.reduced-motion *::after {
   .audio-music-grid,
   .audio-sfx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .audio-ambient-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* =========================================================================
+   STAGE 14: MOBILE LANDSCAPE + FULLSCREEN GATE & CAT PROGRESSION CLARITY
+   ========================================================================= */
+.mobile-gate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(18px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  background: radial-gradient(circle at 50% 35%, rgba(34, 25, 19, 0.96) 0%, rgba(12, 9, 8, 0.99) 100%);
+  backdrop-filter: blur(8px);
+}
+.mobile-gate-card {
+  width: min(440px, 92vw);
+  padding: 24px 22px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #211a16 0%, #15110f 100%);
+  border: 1.5px solid rgba(243, 201, 100, 0.44);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+  text-align: center;
+}
+.mobile-gate-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.mobile-gate-panel h2 {
+  margin: 0;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: clamp(19px, 4.5vw, 24px);
+  letter-spacing: 0.06em;
+  color: var(--gold-bright);
+}
+.mobile-gate-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: #f2e8d9;
+}
+.mobile-gate-sub {
+  margin: 0;
+  font-size: 12px;
+  color: #a99b8b;
+}
+.mobile-gate-fallback {
+  margin: 2px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(242, 198, 91, 0.1);
+  border: 1px solid rgba(242, 198, 91, 0.3);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #f5da90;
+}
+.mobile-gate-btn {
+  margin-top: 6px;
+  min-width: 220px;
+  min-height: 46px;
+  font-size: 14.5px;
+  letter-spacing: 0.06em;
+}
+.rotate-device-anim {
+  display: grid;
+  place-items: center;
+  animation: rotate-phone-hint 2.2s ease-in-out infinite;
+}
+@keyframes rotate-phone-hint {
+  0%, 15% { transform: rotate(0deg); }
+  50%, 65% { transform: rotate(-90deg); }
+  90%, 100% { transform: rotate(0deg); }
+}
+
+/* Hide gameplay HUD controls cleanly while portrait-locked on mobile */
+body.mobile-portrait-locked #hud-top,
+body.mobile-portrait-locked #left-nav,
+body.mobile-portrait-locked #skill-slots-dock,
+body.mobile-portrait-locked #castle-hp-dock,
+body.mobile-portrait-locked #btn-next-wave {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* Cat Army Upgrade Progression Clarity (Zero Nested Pill Clutter!) */
+.cat-card.is-maxed {
+  border-color: rgba(242, 198, 91, 0.55);
+}
+.cat-portrait-thumb {
+  width: 60px;
+  height: 60px;
+  border-radius: 12px;
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.cat-lv-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: #b5a798;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.cat-lv-text strong {
+  color: #f7eedf;
+}
+.cat-lv-text.is-max strong {
+  color: var(--gold-bright);
+}
+.cat-lv-sep {
+  opacity: 0.4;
+}
+.cat-prog-track {
+  width: 100%;
+  height: 5px;
+  margin-top: 5px;
+  border-radius: 99px;
+  background: rgba(255, 240, 215, 0.1);
+  overflow: hidden;
+}
+.cat-prog-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #56c97a, #f2c65b);
+  transition: width 0.22s ease;
+}
+.cat-prog-fill.is-max {
+  background: linear-gradient(90deg, #f2c65b, #fff0a8);
+}
+.cat-stat-preview {
+  font-size: 12px;
+  color: #b8aa99;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+.cat-stat-preview strong {
+  color: #7ee3a8;
+}
+.cat-milestone-line {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 242, 216, 0.08);
+  font-size: 12px;
+  line-height: 1.4;
+  color: #cbbba8;
+}
+.cat-milestone-line strong {
+  color: #faf2e3;
+  font-size: 12.5px;
+}
+.cat-ms-kicker {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--gold-bright);
+}
+.cat-milestone-line.is-max .cat-ms-kicker {
+  color: #7ee3a8;
 }

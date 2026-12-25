@@ -8,6 +8,7 @@ import {
   ABILITIES,
   CASTLE_SERVICES,
   CAT_CLASSES,
+  CAT_MAX_LEVEL,
   MAX_SKILL_PICKS_PER_LEVEL,
   MAX_SKILL_SLOTS,
   RELICS,
@@ -71,6 +72,7 @@ export class GameEngine {
     this.speedMultiplier = 1;
     this.paused = false;
     this.modalPaused = false;
+    this.orientationPaused = false;
     this.gameOver = false;
     this.victory = false;
     this.collapsing = false;
@@ -250,6 +252,7 @@ export class GameEngine {
     this.vfx.clear();
     this.paused = false;
     this.modalPaused = false;
+    this.orientationPaused = false;
     this.gameOver = false;
     this.victory = false;
     this.collapsing = false;
@@ -550,6 +553,7 @@ export class GameEngine {
 
     this.paused = false;
     this.modalPaused = false;
+    this.orientationPaused = false;
     this.gameOver = false;
     this.victory = false;
     this.collapsing = false;
@@ -742,6 +746,7 @@ export class GameEngine {
 
   upgradeCat(classId) {
     if (this.state.catCounts[classId] <= 0) return false;
+    if (this.state.catLevels[classId] >= CAT_MAX_LEVEL) return false;
     const cost = this.getCatUpgradeCost(classId);
     if (this.state.gold < cost) return false;
     this.state.gold -= cost;
@@ -965,7 +970,7 @@ export class GameEngine {
       effectiveArmor *= 1 - enemy.armorShredAmt;
     }
     if (opts.isMagic || opts.isLightning) {
-      effectiveArmor *= (sk.manaOverload || 0) >= 5 ? 0 : 0.2;
+      effectiveArmor *= (sk.manaOverload || 0) >= 5 ? 0 : opts.magePenetrate ? 0.05 : 0.2;
     } else if (sk.piercing >= 6) {
       effectiveArmor *= 0.35;
     } else if (sk.piercing >= 5) {
@@ -976,11 +981,12 @@ export class GameEngine {
 
     let dmg = Math.max(1, Math.round(rawDamage * (1 - effectiveArmor)));
 
-    // Heavy Shell siege bonus against armored enemies!
-    if (opts.isHeavyShell && enemy.armor >= 0.12) {
+    // Heavy Shell siege bonus OR Cannon Level 5-6 innate Mortir Pengepungan bonus vs armored foes!
+    if ((opts.isHeavyShell || (opts.cannonLevel || 1) >= 5) && enemy.armor >= 0.12) {
       const hsLv = sk.heavyShell || 0;
-      const siegeBonus = [0, 0.28, 0.40, 0.48, 0.55, 0.64, 0.72][hsLv] || 0;
-      dmg = Math.round(dmg * (1 + siegeBonus));
+      const hsBonus = opts.isHeavyShell ? [0, 0.28, 0.40, 0.48, 0.55, 0.64, 0.72][hsLv] || 0 : 0;
+      const lvSiege = (opts.cannonLevel || 1) >= 6 ? 0.35 : (opts.cannonLevel || 1) >= 5 ? 0.25 : 0;
+      dmg = Math.round(dmg * (1 + Math.max(hsBonus, lvSiege)));
     }
 
     // Season 5 Exclusive: Umbral Mark bonus execute damage against low-HP enemies!
@@ -1360,7 +1366,7 @@ export class GameEngine {
         this.state.castleMaxHp += 350;
         this.healCastle(450);
       } else if (picked.bonusId === 'archer_mastery') {
-        this.state.catLevels.archer += 1;
+        this.state.catLevels.archer = Math.min(CAT_MAX_LEVEL, this.state.catLevels.archer + 1);
         this.state.globalSpeedMult += 0.12;
         this.refreshCatVisuals();
       }
@@ -1460,9 +1466,10 @@ export class GameEngine {
     // STRICT PROGRESSION RULE: Level N+1 unlocks ONLY here when Wave 30 Final Boss is defeated!
     const unlockedNew = this.storage.markLevelCompleted(this.state.stageLevel);
     const levelCfg = getLevelConfig(this.state.stageLevel);
+    const isBossVictory = levelCfg.bossCategory === 'major' || levelCfg.isSeasonFinale;
     this.audio.setIntensity('normal');
-    this.audio.setGameState('VICTORY', { seasonId: this.state.seasonId });
-    this.audio.play('victory');
+    this.audio.setGameState(isBossVictory ? 'BOSS_VICTORY' : 'VICTORY', { seasonId: this.state.seasonId });
+    this.audio.play(isBossVictory ? 'boss_victory_stinger' : 'victory');
     if (unlockedNew) {
       setTimeout(() => this.audio.play('ui_unlock'), 700);
     }
@@ -1493,8 +1500,15 @@ export class GameEngine {
   togglePause() {
     if (this.gameOver || this.victory) return this.paused;
     this.paused = !this.paused;
-    this.audio.setPausedFilter(this.paused);
+    this.audio.setPausedFilter(this.paused || this.orientationPaused);
     return this.paused;
+  }
+
+  setOrientationPaused(flag) {
+    const next = Boolean(flag);
+    if (this.orientationPaused === next) return;
+    this.orientationPaused = next;
+    this.audio.setPausedFilter(this.paused || this.orientationPaused);
   }
 
   toggleSpeed() {
@@ -1578,7 +1592,7 @@ export class GameEngine {
     }
 
     const introLocked = this.cinematic.isCameraLocked;
-    const simActive = !introLocked && !this.paused && !this.modalPaused && !this.gameOver && !this.victory;
+    const simActive = !introLocked && !this.paused && !this.modalPaused && !this.orientationPaused && !this.gameOver && !this.victory;
     const slowScale = this.victory && this.cinematic.victorySlowTimer > 0 ? this.cinematic.getTimeScale() : 1.0;
     const dt = simActive ? rawDt * this.speedMultiplier : (this.victory && this.cinematic.victorySlowTimer > 0 ? rawDt * slowScale : 0);
     this._elapsed += simActive ? dt : rawDt * (this.victory ? slowScale * 0.6 : 0.35);
@@ -1762,7 +1776,6 @@ export class GameEngine {
       if (this.collapseTimer >= 2.35) {
         this.collapsing = false;
         this.audio.setGameState('DEFEAT', { seasonId: this.state.seasonId });
-        this.audio.play('defeat');
         this.hooks.onGameOver(this);
       }
     }

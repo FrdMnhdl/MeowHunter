@@ -2,12 +2,14 @@ import {
   ABILITIES,
   CASTLE_SERVICES,
   CAT_CLASSES,
+  CAT_MAX_LEVEL,
   ENEMY_TYPES,
   MAX_SKILL_SLOTS,
   SKILLS,
   SYNERGIES,
   TRAPS,
   WAVES_PER_LEVEL,
+  getCatLevelStats,
   getSeasonCatRoster,
 } from '../game/data/gameData.js';
 import {
@@ -18,10 +20,10 @@ import {
   getSeasonLevels,
 } from '../game/data/levelConfigs.js';
 import { getBossMeta, getBossPortraitSvg } from '../game/config/bossDatabase.js';
-import { renderCatPortraitsHtml } from '../game/config/characterPortraitRegistry.js';
+import { getCatPortraitUrl, renderCatPortraitsHtml } from '../game/config/characterPortraitRegistry.js';
 import { getSkillCompatibilitySummary } from '../game/config/skillCompatibility.js';
 import { buildSeasonRoadSvg, getLevelPathConfig, getSeasonPathBackdropSvg } from '../game/config/levelPathConfig.js';
-import { bindResponsiveLayout } from '../game/config/responsiveLayout.js';
+import { bindResponsiveLayout, getOrientationState } from '../game/config/responsiveLayout.js';
 import { AMBIENT_TRACKS, MUSIC_TRACKS, SFX_CATEGORIES, SFX_REGISTRY } from '../game/config/audioRegistry.js';
 import { getCardArtUrl } from './cardArt.js';
 
@@ -105,11 +107,18 @@ export class UIManager {
     this._levelUpToastTimeout = null;
     this._synToastTimeout = null;
     this._bossHudVisible = false;
-    this._layoutCtrl = bindResponsiveLayout();
+    this._mobileGateAccepted = false;
+    this._layoutCtrl = null;
 
     this.el = {
       loading: document.getElementById('loading-screen'),
       loadingBar: document.getElementById('loading-bar'),
+      mobileGateOverlay: document.getElementById('mobile-gate-overlay'),
+      mobileGatePortrait: document.getElementById('mobile-gate-portrait'),
+      mobileGateLandscape: document.getElementById('mobile-gate-landscape'),
+      mobileGateLandDesc: document.getElementById('mobile-gate-land-desc'),
+      mobileGateFallback: document.getElementById('mobile-gate-fallback-note'),
+      btnMobileStartGame: document.getElementById('btn-mobile-start-game'),
       authOverlay: document.getElementById('auth-overlay'),
       tabAuthLogin: document.getElementById('tab-auth-login'),
       tabAuthRegister: document.getElementById('tab-auth-register'),
@@ -293,6 +302,111 @@ export class UIManager {
 
     this._bindEvents();
     this._syncAudioControls();
+    this._layoutCtrl = bindResponsiveLayout((_mode, state) => this._syncMobileGate(state));
+    this._syncMobileGate(getOrientationState());
+  }
+
+  _syncMobileGate(state = getOrientationState()) {
+    const overlay = this.el.mobileGateOverlay;
+    if (!overlay) return;
+    if (!state.isMobile) {
+      overlay.classList.add('hidden');
+      document.body.classList.remove('mobile-portrait-locked');
+      this.game.setOrientationPaused(false);
+      return;
+    }
+
+    if (state.isPortrait) {
+      // Mandatory landscape: pause gameplay & show rotate overlay whenever phone is portrait
+      this.game.setOrientationPaused(true);
+      document.body.classList.add('mobile-portrait-locked');
+      this.el.mobileGatePortrait.classList.remove('hidden');
+      this.el.mobileGateLandscape.classList.add('hidden');
+      overlay.classList.remove('hidden');
+      return;
+    }
+
+    // Mobile landscape detected
+    document.body.classList.remove('mobile-portrait-locked');
+    if (!this._mobileGateAccepted) {
+      this.game.setOrientationPaused(true);
+      this.el.mobileGatePortrait.classList.add('hidden');
+      this.el.mobileGateLandscape.classList.remove('hidden');
+      if (this.el.mobileGateFallback) {
+        if (!state.supportsFullscreen && !state.supportsOrientationLock) {
+          this.el.mobileGateFallback.textContent =
+            'Layar penuh otomatis tidak didukung peramban ini. Anda dapat mengaktifkan layar penuh manual dari menu peramban.';
+          this.el.mobileGateFallback.classList.remove('hidden');
+        } else {
+          this.el.mobileGateFallback.classList.add('hidden');
+        }
+      }
+      overlay.classList.remove('hidden');
+    } else {
+      overlay.classList.add('hidden');
+      // Wait 2 painted frames for viewport stability before refreshing renderer & resuming simulation
+      requestAnimationFrame(() => {
+        window.dispatchEvent(new Event('resize'));
+        requestAnimationFrame(() => {
+          const cur = getOrientationState();
+          if (!cur.isPortrait) {
+            this.game.setOrientationPaused(false);
+          }
+        });
+      });
+    }
+  }
+
+  async _handleMobileStartClick() {
+    this.game.audio.unlock();
+    this.game.audio.play('ui_start');
+    const btn = this.el.btnMobileStartGame;
+    if (btn) btn.disabled = true;
+
+    const withTimeout = (p, ms = 420) =>
+      Promise.race([
+        Promise.resolve(p).then(() => true).catch(() => false),
+        new Promise((resolve) => setTimeout(() => resolve(false), ms)),
+      ]);
+
+    const docEl = document.documentElement;
+    let fsOk = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    try {
+      if (!fsOk && docEl) {
+        if (typeof docEl.requestFullscreen === 'function') {
+          fsOk = await withTimeout(docEl.requestFullscreen(), 450);
+        } else if (typeof docEl.webkitRequestFullscreen === 'function') {
+          docEl.webkitRequestFullscreen();
+          fsOk = true;
+        }
+      }
+      if (screen.orientation && typeof screen.orientation.lock === 'function') {
+        await withTimeout(screen.orientation.lock('landscape'), 350);
+      }
+    } catch {
+      fsOk = false;
+    }
+
+    if (!fsOk && this.el.mobileGateFallback) {
+      this.el.mobileGateFallback.textContent =
+        'Layar penuh otomatis tidak tersedia di peramban ini. Lanjutkan dalam mode landscape atau aktifkan layar penuh dari menu peramban.';
+      this.el.mobileGateFallback.classList.remove('hidden');
+    }
+
+    // Stabilize viewport before releasing gameplay gate (never hang if Fullscreen API is unavailable!)
+    requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('resize'));
+      requestAnimationFrame(() => {
+        if (btn) btn.disabled = false;
+        const cur = getOrientationState();
+        if (cur.isPortrait) {
+          this._syncMobileGate(cur);
+          return;
+        }
+        this._mobileGateAccepted = true;
+        this._syncMobileGate(cur);
+      });
+    });
   }
 
   showReady() {
@@ -769,17 +883,29 @@ export class UIManager {
         <span class="map-node-tag">${tagText}</span>
       `;
 
-      // Allow inspecting locked nodes in the footer too, while only unlocked nodes can be launched!
+      // Select node in-place without rebuilding DOM or shifting map layout/scroll!
       node.addEventListener('click', () => {
         this.game.audio.unlock();
         this.game.audio.play('ui_click');
-        this._selectedLevelId = cfg.id;
-        this._renderExpeditionMap();
+        this._selectExpeditionLevel(cfg.id);
       });
       layer.appendChild(node);
     });
 
-    // 5. Compact Bottom Expedition Command Strip
+    this._updateExpeditionFooter();
+  }
+
+  _selectExpeditionLevel(levelId) {
+    this._selectedLevelId = levelId;
+    const nodes = this.el.levelCardsGrid.querySelectorAll('.map-node');
+    nodes.forEach((n) => {
+      n.classList.toggle('selected', Number(n.dataset.levelId) === levelId);
+    });
+    this._updateExpeditionFooter();
+  }
+
+  _updateExpeditionFooter() {
+    // 5. Compact Bottom Expedition Command Strip (fixed height to prevent map viewport shift!)
     const activeCfg = getLevelConfig(this._selectedLevelId);
     const canLaunch = this.game.storage.isLevelUnlocked(activeCfg.id);
     const isReplay = this.game.storage.isLevelCompleted(activeCfg.id);
@@ -793,12 +919,12 @@ export class UIManager {
 
     this.el.expSelectedTitle.textContent = activeCfg.name;
     if (!canLaunch) {
-      this.el.levelSelectedInfo.textContent = `Terkunci. Selesaikan Level ${activeCfg.id - 1} terlebih dahulu untuk membuka wilayah ini.`;
+      this.el.levelSelectedInfo.textContent = `Terkunci · Selesaikan Level ${activeCfg.id - 1} terlebih dahulu.`;
     } else if (activeCfg.bossCategory !== 'none') {
       const role = ENEMY_TYPES[activeCfg.bossId]?.role || 'Bos Musim';
-      this.el.levelSelectedInfo.textContent = `Hadapi ${activeCfg.bossName} (${role}) di puncak Gelombang ${WAVES_PER_LEVEL}!`;
+      this.el.levelSelectedInfo.textContent = `Hadapi ${activeCfg.bossName} (${role}) di Gelombang ${WAVES_PER_LEVEL}`;
     } else {
-      this.el.levelSelectedInfo.textContent = `Musuh Baru: ${activeCfg.newEnemyName} (${activeCfg.newEnemyRole}) · ${activeCfg.cumulativeRoster.length} jenis musuh aktif`;
+      this.el.levelSelectedInfo.textContent = `Musuh Baru: ${activeCfg.newEnemyName} (${activeCfg.newEnemyRole}) · ${activeCfg.cumulativeRoster.length} jenis musuh`;
     }
 
     this.el.btnLaunchLevel.disabled = !canLaunch;
@@ -1082,6 +1208,9 @@ export class UIManager {
   }
 
   _bindEvents() {
+    if (this.el.btnMobileStartGame) {
+      this.el.btnMobileStartGame.addEventListener('click', () => this._handleMobileStartClick());
+    }
     this.el.mainMenu.querySelectorAll('button[data-hover]').forEach((btn) => {
       btn.addEventListener('pointerenter', () => {
         this.game.onMenuHover(btn.dataset.hover || 'idle');
@@ -1507,41 +1636,66 @@ export class UIManager {
     };
 
     if (this.activePanel === 'cats') {
-      const seasonRoster = getSeasonCatRoster(st.seasonId || 1);
+      const seasonId = st.seasonId || 1;
+      const seasonRoster = getSeasonCatRoster(seasonId);
       const grid = document.createElement('div');
       grid.className = 'card-list';
       for (const classId of Object.keys(seasonRoster)) {
         const def = seasonRoster[classId];
         const count = st.catCounts[classId];
-        const lv = st.catLevels[classId];
+        const lv = Math.min(CAT_MAX_LEVEL, st.catLevels[classId] || 1);
+        const curStats = getCatLevelStats(classId, lv, seasonId);
+        const nextStats = curStats.isMax ? null : getCatLevelStats(classId, lv + 1, seasonId);
         const recruitCost = this.game.getRecruitCost(classId);
         const upCost = this.game.getCatUpgradeCost(classId);
         const canRecruit = count < def.maxCount && st.gold >= recruitCost;
-        const canUp = count > 0 && st.gold >= upCost;
+        const canUp = !curStats.isMax && count > 0 && st.gold >= upCost;
+        const progPct = Math.round((lv / CAT_MAX_LEVEL) * 100);
+
+        const statLine = nextStats
+          ? `DMG ${curStats.damage} → <strong>${nextStats.damage}</strong> · Laju ${curStats.attacksPerSec}/d → <strong>${nextStats.attacksPerSec}/d</strong> · Jarak ${curStats.range}m → <strong>${nextStats.range}m</strong>`
+          : `DMG <strong>${curStats.damage}</strong> · Laju <strong>${curStats.attacksPerSec}/d</strong> · Jarak <strong>${curStats.range}m</strong>`;
+
+        const milestoneHtml = curStats.isMax
+          ? `<div class="cat-milestone-line is-max">
+              <span class="cat-ms-kicker">KEMAMPUAN PUNCAK AKTIF</span>
+              <strong>${curStats.currentMilestone?.title || 'Maksimal'}</strong>
+              <span>${curStats.currentMilestone?.desc || ''}</span>
+            </div>`
+          : `<div class="cat-milestone-line">
+              <span class="cat-ms-kicker">BERIKUTNYA · LV. ${lv} → ${lv + 1}</span>
+              <strong>${curStats.nextMilestone?.title || ''}</strong>
+              <span>${curStats.nextMilestone?.desc || ''}</span>
+            </div>`;
 
         const card = document.createElement('article');
-        card.className = 'upgrade-card cat-card';
+        card.className = `upgrade-card cat-card ${curStats.isMax ? 'is-maxed' : ''}`;
         card.innerHTML = `
           <div class="card-media-row">
-            <img class="card-thumb" src="${getCardArtUrl(def.art)}" width="82" height="58" alt="${def.name}" />
+            <img class="cat-portrait-thumb" src="${getCatPortraitUrl(classId, seasonId)}" width="62" height="62" alt="${def.name}" />
             <div class="card-media-info">
               <div class="card-top">
                 <h3>${def.name}</h3>
-                <div class="cat-badges">
-                  <span class="pill-count">${count}/${def.maxCount}</span>
-                  <span class="pill-lv">Lv. ${lv}</span>
+                <div class="cat-lv-text ${curStats.isMax ? 'is-max' : ''}">
+                  <span>${count}/${def.maxCount} Unit</span>
+                  <span class="cat-lv-sep">·</span>
+                  <strong>${curStats.isMax ? `MAX (${CAT_MAX_LEVEL}/${CAT_MAX_LEVEL})` : `Lv. ${lv}/${CAT_MAX_LEVEL}`}</strong>
                 </div>
               </div>
-              <span class="card-meta">${def.role} · ${def.passiveTag}</span>
+              <span class="card-meta">${def.role} · ${curStats.currentMilestone?.title || def.passiveTag}</span>
+              <div class="cat-prog-track" aria-label="Progres level ${lv} dari ${CAT_MAX_LEVEL}">
+                <div class="cat-prog-fill ${curStats.isMax ? 'is-max' : ''}" style="width:${progPct}%"></div>
+              </div>
             </div>
           </div>
-          <p class="card-desc">${def.desc}</p>
+          <div class="cat-stat-preview">${statLine}</div>
+          ${milestoneHtml}
           <div class="card-actions">
             <button type="button" class="btn-buy" data-action="recruit" data-id="${classId}" ${canRecruit ? '' : 'disabled'}>
               ${count >= def.maxCount ? 'Pasukan Penuh' : `Rekrut (${recruitCost} Emas)`}
             </button>
             <button type="button" class="btn-upgrade" data-action="upcat" data-id="${classId}" ${canUp ? '' : 'disabled'}>
-              ${count === 0 ? 'Rekrut Dahulu' : `Lv.${lv + 1} (${upCost} Emas)`}
+              ${curStats.isMax ? 'MAX' : count === 0 ? 'Rekrut Dahulu' : `Naik Lv.${lv + 1} (${upCost} Emas)`}
             </button>
           </div>
         `;

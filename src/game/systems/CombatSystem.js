@@ -1092,14 +1092,17 @@ export class CombatSystem {
             const whirlLv = sk.whirlwindSlash || 0;
             const doWhirl = whirlLv > 0 && this._knightStrikeCounter % (whirlLv >= 4 ? 2 : 3) === 0;
             const doBash = !doWhirl && bashLv > 0 && this._knightStrikeCounter % (bashLv >= 3 ? 2 : 3) === 0;
-            const doHeavy = !doWhirl && !doBash && heavyLv > 0;
+            // Knight Level 3 unlocks innate Heavy Swing every 4th hit (every 3rd at Lv.6 MAX!)
+            const innateHeavy = lv >= 3 && this._knightStrikeCounter % (lv >= 6 ? 3 : 4) === 0;
+            const doHeavy = !doWhirl && !doBash && (heavyLv > 0 || innateHeavy);
             const swingKind = doWhirl ? 'whirlwind' : doBash ? 'shieldBash' : doHeavy ? 'heavyCleave' : 'basic';
             const animCfg = KNIGHT_ANIM_CONFIG[swingKind] || KNIGHT_ANIM_CONFIG.basic;
 
             const whirlCritBonus = doWhirl && syn.has('whirlwind_crit') ? 0.18 : doWhirl && whirlLv >= 5 ? 0.10 : 0;
-            const isCrit = Math.random() < Math.min(0.75, critChance + whirlCritBonus);
+            const lvCritBonus = lv >= 6 ? 0.12 : 0;
+            const isCrit = Math.random() < Math.min(0.75, critChance + whirlCritBonus + lvCritBonus);
             const finalDmg = Math.round(baseDmg * (isCrit ? critMult : 1));
-            const heavySlow = doHeavy ? 1.14 : 1.0;
+            const heavySlow = doHeavy && heavyLv > 0 ? 1.14 : 1.0;
             cat.cooldown = Math.max(cat.def.minCooldown || 0.44, cat.def.baseCooldown * Math.pow(0.95, lv - 1) * heavySlow);
 
             cat.swing = {
@@ -1160,7 +1163,7 @@ export class CombatSystem {
         const baseAngle = Math.atan2(dx, dz);
         const spd = (fishLv > 0 ? 23.5 : 26) * projSpeedBonus;
         const pierceTable = [0, 1, 2, 2, 3, 4, 4];
-        const pierceCount = (pierceTable[sk.piercing] || 0) + (syn.has('pierce_speed') ? 1 : 0) + (fishLv >= 5 ? 1 : 0);
+        const pierceCount = (pierceTable[sk.piercing] || 0) + (lv >= 4 ? 1 : 0) + (syn.has('pierce_speed') ? 1 : 0) + (fishLv >= 5 ? 1 : 0);
         const ricochetTable = [0, 1, 2, 2, 3, 3, 4];
         const ricochetCount = ricochetTable[sk.ricochet] || 0;
 
@@ -1169,7 +1172,7 @@ export class CombatSystem {
         const multiAdd = sk.multishot >= 6 ? 0.12 : sk.multishot >= 4 ? 0.08 : 0;
         const homingAdd = sk.homing >= 6 ? 0.20 : sk.homing >= 5 ? 0.15 : sk.homing >= 3 ? 0.10 : 0;
         const pierceAdd = sk.piercing >= 4 ? 0.08 : 0;
-        const arrowCrit = isCrit || (fishLv >= 4 && Math.random() < 0.08);
+        const arrowCrit = isCrit || (fishLv >= 4 && Math.random() < 0.08) || (lv >= 6 && Math.random() < 0.10);
         const arrowDmg = Math.max(1, Math.round(finalDmg * (1 + fireAdd + fishAdd + multiAdd + homingAdd + pierceAdd) * spreadNorm));
 
         const hasFire = sk.fireArrows > 0 || (sk.inferno || 0) > 0 || cat.def.innateElement === 'fire';
@@ -1276,8 +1279,9 @@ export class CombatSystem {
             isFire: hasFire,
             isLightning: hasLight,
             isIce: hasIce,
-            isExplosive: sk.explosiveArrows > 0 || sk.fireArrows >= 3 || manaLv >= 2,
-            splashRadius: (sk.explosiveArrows > 0 ? 2.1 + sk.explosiveArrows * 0.25 : 1.55) * (manaLv >= 2 ? 1.25 : 1.0),
+            magePenetrate: lv >= 5,
+            isExplosive: lv >= 3 || sk.explosiveArrows > 0 || sk.fireArrows >= 3 || manaLv >= 2,
+            splashRadius: Math.max(lv >= 6 ? 2.2 : lv >= 3 ? 1.6 : 0, (sk.explosiveArrows > 0 ? 2.1 + sk.explosiveArrows * 0.25 : 1.55) * (manaLv >= 2 ? 1.25 : 1.0)),
             target,
           });
         }
@@ -1395,13 +1399,14 @@ export class CombatSystem {
           damage: Math.round(finalDmg * anvilDmg * cannonDmgMult),
           isCrit,
           isExplosive: true,
+          cannonLevel: lv,
           isHeavyShell: hsLv > 0,
           cannonBounceLeft: bounceCount,
           isMagic: eaLv >= 6,
           isFire: inheritFire,
           isIce: inheritIce,
           isLightning: inheritLight,
-          splashRadius: (3.3 + lv * 0.2 + sk.explosiveArrows * 0.2) * anvilRad * swRadMult * hsRadMult,
+          splashRadius: (3.3 + (lv - 1) * 0.35 + sk.explosiveArrows * 0.2) * anvilRad * swRadMult * hsRadMult,
           life: flightTime + 0.25,
         });
         this.vfx.burst(cat.x, cat.y + 0.95, cat.z - 1.1, cat.def.projectileTint || 0xffa642, 10, 6.5, 1.05, 1.65, 5);
@@ -1596,6 +1601,8 @@ export class CombatSystem {
         isPoison: p.isPoison,
         isFrostbite: p.isFrostbite,
         isHeavyShell: p.isHeavyShell,
+        cannonLevel: p.cannonLevel || 1,
+        magePenetrate: p.magePenetrate || false,
         isMagic: p.isMagic,
         isArcaneInfused: p.isArcaneInfused,
         isExplosive: p.isExplosive,
@@ -1786,11 +1793,12 @@ export class CombatSystem {
       const wasChilled = e.slowTimer > 0;
       const wasManaPrimed = e.manaPrimedTimer > 0;
 
-      // Cannon Armor Breaker shreds armor for ALL units!
-      if (isCannon && abLv > 0) {
+      // Cannon Armor Breaker (or Cannon Lv 3+ innate Peluru Penghancur!) shreds enemy armor!
+      if (isCannon && (abLv > 0 || (p.cannonLevel || 1) >= 3)) {
         const shredTable = [0, 0.30, 0.40, 0.50, 0.60, 0.70, 0.85];
-        e.armorShredTimer = Math.max(e.armorShredTimer, 4.5 + abLv * 0.3);
-        e.armorShredAmt = Math.max(e.armorShredAmt, shredTable[abLv] || 0.3);
+        const innateShred = (p.cannonLevel || 1) >= 3 ? 0.20 : 0;
+        e.armorShredTimer = Math.max(e.armorShredTimer, abLv > 0 ? 4.5 + abLv * 0.3 : 3.0);
+        e.armorShredAmt = Math.max(e.armorShredAmt, Math.max(innateShred, shredTable[abLv] || 0));
       }
 
       onDamageEnemy(e, splashDmg, {
@@ -1799,15 +1807,19 @@ export class CombatSystem {
         isLightning: p.isLightning,
         isExplosive: true,
         isMagic: p.isMagic,
+        magePenetrate: p.magePenetrate || false,
+        cannonLevel: p.cannonLevel || 1,
         fromClass: p.fromClass,
       });
 
-      // Cannon Shockwave Shell knockback, slow & stun (respects stun immunity!)
-      if (isCannon && swLv > 0 && !e.flying) {
-        e.slowTimer = Math.max(e.slowTimer, 1.8 + swLv * 0.15);
-        e.slowMult = Math.min(e.slowMult, Math.max(SKILL_BALANCE.caps.minGroundSlowMult, 0.75 - swLv * 0.03));
+      // Cannon Shockwave Shell (or Cannon Lv 4+ innate Gelombang Kejut!) knocks back ground foes!
+      if (isCannon && (swLv > 0 || (p.cannonLevel || 1) >= 4) && !e.flying) {
+        if (swLv > 0) {
+          e.slowTimer = Math.max(e.slowTimer, 1.8 + swLv * 0.15);
+          e.slowMult = Math.min(e.slowMult, Math.max(SKILL_BALANCE.caps.minGroundSlowMult, 0.75 - swLv * 0.03));
+        }
         if (!e.isBoss) {
-          e.z -= 0.52 + swLv * 0.07;
+          e.z -= swLv > 0 ? 0.52 + swLv * 0.07 : 0.42;
           if (swLv >= 4 && (e.stunImmuneTimer || 0) <= 0) {
             e.stunTimer = Math.max(e.stunTimer, swLv >= 6 ? 0.65 : 0.45);
           }
@@ -2054,9 +2066,10 @@ export class CombatSystem {
       if (!e.active || e.flying) continue;
       hitAny = true;
 
-      // Heavy Cleave Lv 2+ or Molten Core melts enemy armor!
-      if ((doHeavy && heavyLv >= 2) || (sk.moltenCore || 0) > 0) {
-        const shred = Math.max(doHeavy && heavyLv >= 4 ? 0.40 : doHeavy && heavyLv >= 2 ? 0.25 : 0, [0, 0.20, 0.28, 0.32, 0.36, 0.42, 0.48][sk.moltenCore || 0] || 0);
+      // Heavy Cleave (skill Lv 2+ or innate Knight Lv 3+) or Molten Core melts enemy armor!
+      if ((doHeavy && (heavyLv >= 2 || lv >= 3)) || (sk.moltenCore || 0) > 0) {
+        const heavyShred = heavyLv >= 4 ? 0.40 : heavyLv >= 2 ? 0.25 : lv >= 3 ? 0.20 : 0;
+        const shred = Math.max(heavyShred, [0, 0.20, 0.28, 0.32, 0.36, 0.42, 0.48][sk.moltenCore || 0] || 0);
         e.armorShredTimer = Math.max(e.armorShredTimer, 3.8);
         e.armorShredAmt = Math.max(e.armorShredAmt, shred);
       }
@@ -2083,7 +2096,8 @@ export class CombatSystem {
         }
       }
       if (!e.isBoss && e.z < 6.1) {
-        e.z -= doBash ? 0.85 : doHeavy && heavyLv >= 3 ? 0.72 : doWhirl ? 0.62 : 0.42;
+        const lvPush = lv >= 4 ? 0.25 : 0;
+        e.z -= (doBash ? 0.85 : doHeavy && heavyLv >= 3 ? 0.72 : doWhirl ? 0.62 : 0.42) + lvPush;
       }
     }
 
