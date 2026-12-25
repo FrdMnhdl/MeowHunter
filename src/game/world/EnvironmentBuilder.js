@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getLevelConfig } from '../data/levelConfigs.js';
+import { AssetLibrary } from '../utils/AssetLibrary.js';
 import {
   createBattlefieldTextures,
   createCastleStoneTexture,
@@ -22,15 +23,12 @@ import {
   createSculptedRockGeometries,
 } from './StylizedGeometry.js';
 
-// Stage 6 Stylized 3D Fantasy Environment & Storybook Cat Castle Builder:
-// - Full Sobel PBR textures (albedo + normalMap + roughnessMap) with adaptive resolution
-// - Sculpted meadow terrain, riverbank stone curbs, cobblestone approach, waterfall bends
-// - Upgraded stylized water/ice/lava/moon/void shader with Voronoi caustics & bridge-pier eddies
-// - Multi-species instanced trees (broadleaf oaks + scalloped pines + biome flora), 3 sculpted rock variants
-// - GPU vertex-shader wind-swaying 5-blade grass tufts (zero per-frame CPU matrix updates!)
-// - Environmental storytelling props (lantern posts, fallen logs, mossy stumps, stone ruins, butterflies)
-// - Detailed storybook Cat Castle (arched portcullis, sculpted 3D Cat Guardian relief, drawbridge chains & piers,
-//   leaded-glass framed windows, corner quoins, fluttering pennants) preserving all gameplay coordinates & collapse!
+// Stage 8 Commercial-Grade Stylized 3D Fantasy Environment & Cat Castle Builder:
+// - Real CC0 Poly Haven PBR textures (albedo + normalGL + roughness) for grass, snow, volcanic rock, cobblestone, castle brick, and oak planks
+// - Real CC0 Poly Haven 1K HDRI IBL calibrated against single-sun directional shadows (crisp warm-key vs cool-shadow contrast)
+// - Curved ribbon Royal Cobblestone Road with dirt-to-grass feathered transition & beveled border curbstones
+// - Sculpted CC0 Quaternius & KayKit GLB architecture integrated into the Cat Castle (spires, decorated pillars, royal banners, wall torches, treasury)
+// - InstancedMesh CC0 Quaternius multi-branch trees, mountain ridges, mossy boulders, bushes, flowers, stumps, logs, lilypads, fences & village landmarks
 
 export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1) {
   const cfg = getLevelConfig(levelId);
@@ -61,91 +59,114 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
     return rngState / 4294967296;
   };
 
-  // 1. Level-specific Sky backdrop + Atmospheric depth fog + Single-Sun Coherent PMREM IBL
+  // 1. Level-specific Sky backdrop + Atmospheric depth fog + Real Poly Haven 1K HDRI IBL (or PMREM fallback)
   scene.background = new THREE.Color(envCfg.skyBg);
-  scene.fog = new THREE.FogExp2(envCfg.fogColor, envCfg.fogDensity);
+  scene.fog = new THREE.FogExp2(envCfg.fogColor, Math.max(0.0085, (envCfg.fogDensity || 0.0075) * 1.15));
 
-  const sunDirVec = new THREE.Vector3(22, 34, 18).normalize();
-  const envScene = new THREE.Scene();
-  const skyDome = new THREE.Mesh(
-    new THREE.SphereGeometry(40, 24, 16),
-    new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      uniforms: {
-        topColor: { value: new THREE.Color(envCfg.skyTop) },
-        horizonColor: { value: new THREE.Color(envCfg.skyHorizon) },
-        groundColor: { value: new THREE.Color(envCfg.skyGround) },
-        sunColor: { value: new THREE.Color(envCfg.sunColor) },
-        sunDir: { value: sunDirVec.clone() },
-      },
-      vertexShader: `
-        varying vec3 vPos;
-        void main() {
-          vPos = normalize(position);
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 topColor;
-        uniform vec3 horizonColor;
-        uniform vec3 groundColor;
-        uniform vec3 sunColor;
-        uniform vec3 sunDir;
-        varying vec3 vPos;
-        void main() {
-          float y = vPos.y;
-          vec3 col = y > 0.0
-            ? mix(horizonColor, topColor, pow(y, 0.52))
-            : mix(horizonColor, groundColor, pow(-y, 0.42));
-          float sunAmt = max(dot(vPos, sunDir), 0.0);
-          col += sunColor * (pow(sunAmt, 48.0) * 1.65 + pow(sunAmt, 8.0) * 0.28);
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `,
-    })
-  );
-  envScene.add(skyDome);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envRT = pmrem.fromScene(envScene, 0.035);
-  scene.environment = envRT.texture;
-  scene.environmentIntensity = Math.min(0.92, (envCfg.envIntensity || 0.65) + 0.14);
-  skyDome.geometry.dispose();
-  skyDome.material.dispose();
-  pmrem.dispose();
+  const sunDirVec = new THREE.Vector3(24, 32, 17).normalize();
+  let envRT = null;
+  if (AssetLibrary.hdri && style !== 'shadowclaw_keep' && style !== 'volcano_bastion') {
+    scene.environment = AssetLibrary.hdri;
+    // Calibrated IBL fill: rich reflections on gold/steel/water without washing out shadow depth!
+    scene.environmentIntensity = style === 'frost_citadel' ? 0.52 : style === 'moonveil_sanctuary' ? 0.34 : 0.44;
+    if (scene.environmentRotation) scene.environmentRotation.set(0, 0.72, 0);
+  } else {
+    const envScene = new THREE.Scene();
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(40, 24, 16),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        uniforms: {
+          topColor: { value: new THREE.Color(envCfg.skyTop) },
+          horizonColor: { value: new THREE.Color(envCfg.skyHorizon) },
+          groundColor: { value: new THREE.Color(envCfg.skyGround) },
+          sunColor: { value: new THREE.Color(envCfg.sunColor) },
+          sunDir: { value: sunDirVec.clone() },
+        },
+        vertexShader: `
+          varying vec3 vPos;
+          void main() {
+            vPos = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 topColor;
+          uniform vec3 horizonColor;
+          uniform vec3 groundColor;
+          uniform vec3 sunColor;
+          uniform vec3 sunDir;
+          varying vec3 vPos;
+          void main() {
+            float y = vPos.y;
+            vec3 col = y > 0.0
+              ? mix(horizonColor, topColor, pow(y, 0.52))
+              : mix(horizonColor, groundColor, pow(-y, 0.42));
+            float sunAmt = max(dot(vPos, sunDir), 0.0);
+            col += sunColor * (pow(sunAmt, 36.0) * 0.65 + pow(sunAmt, 8.0) * 0.16);
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `,
+      })
+    );
+    envScene.add(skyDome);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    envRT = pmrem.fromScene(envScene, 0.04);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = Math.min(0.68, (envCfg.envIntensity || 0.55));
+    skyDome.geometry.dispose();
+    skyDome.material.dispose();
+    pmrem.dispose();
+  }
 
-  // 2. Calibrated 3-Point Stylized Fantasy Lighting (single-sun key + bounce hemisphere + crisp rim)
-  const hemi = new THREE.HemisphereLight(envCfg.hemiSky, envCfg.hemiGround, envCfg.hemiIntensity * 1.05);
+  // 2. Calibrated 3-Point Stylized Fantasy Lighting (strong sunlit key vs cool shadowed bounce!)
+  const hemi = new THREE.HemisphereLight(envCfg.hemiSky, envCfg.hemiGround, envCfg.hemiIntensity * 0.78);
   envRoot.add(hemi);
 
-  const sunLight = new THREE.DirectionalLight(envCfg.sunColor, envCfg.sunIntensity);
-  sunLight.position.set(22, 34, 18);
+  const sunLight = new THREE.DirectionalLight(envCfg.sunColor, envCfg.sunIntensity * 1.18);
+  sunLight.position.set(24, 32, 17);
   sunLight.target.position.set(0, 0, 2);
   sunLight.castShadow = quality !== 'low';
   const shadowRes = quality === 'high' ? 2048 : 1024;
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
-  sunLight.shadow.camera.left = -26;
-  sunLight.shadow.camera.right = 26;
-  sunLight.shadow.camera.top = 24;
-  sunLight.shadow.camera.bottom = -24;
-  sunLight.shadow.camera.near = 12;
-  sunLight.shadow.camera.far = 76;
-  sunLight.shadow.bias = -0.0002;
-  sunLight.shadow.normalBias = 0.038;
-  sunLight.shadow.radius = 2.6;
-  sunLight.shadow.intensity = 0.78;
+  sunLight.shadow.camera.left = -28;
+  sunLight.shadow.camera.right = 28;
+  sunLight.shadow.camera.top = 26;
+  sunLight.shadow.camera.bottom = -26;
+  sunLight.shadow.camera.near = 10;
+  sunLight.shadow.camera.far = 82;
+  sunLight.shadow.bias = -0.00024;
+  sunLight.shadow.normalBias = 0.042;
+  sunLight.shadow.radius = 2.5;
+  sunLight.shadow.intensity = 0.86;
   envRoot.add(sunLight);
   envRoot.add(sunLight.target);
 
-  const rimLight = new THREE.DirectionalLight(envCfg.rimColor, envCfg.rimIntensity * 1.08);
-  rimLight.position.set(-20, 16, -26);
+  const rimLight = new THREE.DirectionalLight(envCfg.rimColor, envCfg.rimIntensity * 0.92);
+  rimLight.position.set(-22, 15, -26);
   envRoot.add(rimLight);
 
-  // 3. Sculpted Stylized Battlefield Terrain (84x84 grid + Painterly Albedo/Normal/Roughness PBR maps)
-  const { map: groundMap, normalMap: groundNormal, roughnessMap: groundRough } = createBattlefieldTextures(
-    maxAniso,
-    envCfg.terrainPalette,
-    texResGround
-  );
+  // Shared road spline function (used for terrain dirt-blending, royal road ribbon, curbstones & vegetation clearance!)
+  const roadCenterXAt = (z) => {
+    const t = Math.max(0, Math.min(1, (6.4 - z) / 31.0));
+    return Math.sin(t * Math.PI * 1.35) * 3.62 * Math.sin(t * Math.PI);
+  };
+
+  // 3. Sculpted Stylized Battlefield Terrain (84x84 grid + Real CC0 Poly Haven PBR Maps + Vertex Color Blending!)
+  const groundPbrKey =
+    style === 'frost_citadel'
+      ? 'snow'
+      : style === 'volcano_bastion'
+        ? 'volcanic'
+        : 'grass';
+  const polyGround = AssetLibrary.getPbrTextures(groundPbrKey, 14, 14);
+  const fallbackGround = polyGround
+    ? null
+    : createBattlefieldTextures(maxAniso, envCfg.terrainPalette, texResGround);
+  const groundMap = polyGround ? polyGround.map : fallbackGround.map;
+  const groundNormal = polyGround ? polyGround.normalMap : fallbackGround.normalMap;
+  const groundRough = polyGround ? polyGround.roughnessMap : fallbackGround.roughnessMap;
+
   const groundGeo = new THREE.PlaneGeometry(116, 116, 84, 84);
   groundGeo.rotateX(-Math.PI / 2);
 
@@ -164,27 +185,66 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
       const terraceWave = Math.sin(x * 0.19) * Math.cos(z * 0.17) * 0.85 + Math.sin(x * 0.08 - z * 0.09) * 0.65;
       y += Math.min(7.2, edgeDist * 0.25 * ridgeBoost) + terraceWave * Math.min(1, edgeDist / 5);
     } else if (moatDist >= 3.2 && z < 6.0 && Math.abs(x) > 5.5) {
-      // Very subtle meadow contour undulations outside the central road so flat grass feels alive
-      y += (Math.sin(x * 0.28 + z * 0.22) * 0.12 + Math.cos(x * 0.16 - z * 0.31) * 0.08);
+      // Subtle organic meadow undulations outside the central road
+      y += Math.sin(x * 0.28 + z * 0.22) * 0.14 + Math.cos(x * 0.16 - z * 0.31) * 0.09;
     }
     return y;
   };
 
+  // Biome-calibrated vertex color blending over Poly Haven PBR maps (vibrant fantasy meadow warmth, dirt roadbed shoulder, mossy shade!)
+  const terrainTintCfg = {
+    kingdom: { base: new THREE.Color(0x7ac758), warm: new THREE.Color(0xa8db68), shade: new THREE.Color(0x3f7344), dirt: new THREE.Color(0xb89668) },
+    frost_citadel: { base: new THREE.Color(0xe6f2fc), warm: new THREE.Color(0xf4f9ff), shade: new THREE.Color(0xa6c4de), dirt: new THREE.Color(0xb8c8d8) },
+    volcano_bastion: { base: new THREE.Color(0x705852), warm: new THREE.Color(0x8c6352), shade: new THREE.Color(0x3b2c2a), dirt: new THREE.Color(0x543c36) },
+    moonveil_sanctuary: { base: new THREE.Color(0x4a8a96), warm: new THREE.Color(0x66aba8), shade: new THREE.Color(0x284b63), dirt: new THREE.Color(0x647896) },
+    shadowclaw_keep: { base: new THREE.Color(0x62507a), warm: new THREE.Color(0x7a6294), shade: new THREE.Color(0x362a48), dirt: new THREE.Color(0x564866) },
+  }[style];
+
   const posAttr = groundGeo.attributes.position;
+  const colArr = new Float32Array(posAttr.count * 3);
+  const vCol = new THREE.Color();
   for (let i = 0; i < posAttr.count; i++) {
     const x = posAttr.getX(i);
     const z = posAttr.getZ(i);
-    posAttr.setY(i, terrainHeightAt(x, z));
+    const y = terrainHeightAt(x, z);
+    posAttr.setY(i, y);
+
+    if (polyGround) {
+      const macroNoise = 0.5 + 0.5 * (Math.sin(x * 0.11 + z * 0.09) * 0.6 + Math.cos(x * 0.21 - z * 0.17) * 0.4);
+      vCol.copy(terrainTintCfg.base).lerp(terrainTintCfg.warm, macroNoise * 0.45);
+      // Darker mossy shade on outer hills & riverbank slopes
+      const moatCenterZ = 9.4 + Math.sin(x * 0.14) * 0.7;
+      const bankShade = Math.max(0, 1 - Math.abs(z - moatCenterZ) / 4.2);
+      const ridgeShade = Math.min(1, Math.max(0, (Math.max(Math.abs(x) - 16, Math.abs(z + 2) - 18)) / 10));
+      vCol.lerp(terrainTintCfg.shade, Math.min(0.62, bankShade * 0.38 + ridgeShade * 0.52));
+      // Warm worn dirt roadbed shoulder framing the curved cobblestone road
+      if (z < 7.2 && z > -25.5) {
+        const rd = Math.abs(x - roadCenterXAt(z));
+        const dirtFactor = Math.max(0, 1 - Math.max(0, rd - 1.7) / 2.2);
+        vCol.lerp(terrainTintCfg.dirt, dirtFactor * 0.75);
+      }
+      // Subtle courtyard shadow halo around Castle plinth
+      if (z > 10.5 && Math.abs(x) < 16) {
+        vCol.lerp(terrainTintCfg.shade, 0.22);
+      }
+    } else {
+      vCol.setRGB(1, 1, 1);
+    }
+    colArr[i * 3] = vCol.r;
+    colArr[i * 3 + 1] = vCol.g;
+    colArr[i * 3 + 2] = vCol.b;
   }
+  groundGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
   groundGeo.computeVertexNormals();
 
   const groundMat = new THREE.MeshStandardMaterial({
     map: groundMap,
     normalMap: groundNormal,
-    normalScale: new THREE.Vector2(0.72, 0.72),
+    normalScale: new THREE.Vector2(style === 'frost_citadel' ? 0.55 : 0.95, style === 'frost_citadel' ? 0.55 : 0.95),
     roughnessMap: groundRough,
-    roughness: style === 'frost_citadel' ? 0.74 : 0.94,
-    metalness: style === 'frost_citadel' ? 0.08 : 0.0,
+    roughness: style === 'frost_citadel' ? 0.72 : 0.95,
+    metalness: style === 'frost_citadel' ? 0.05 : 0.0,
+    vertexColors: true,
   });
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.receiveShadow = true;
@@ -369,10 +429,10 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
   moatWater.renderOrder = 2;
   envRoot.add(moatWater);
 
-  // 5. Full Sobel PBR Materials for Cat Castle & Stonework
-  const stoneTex = createCastleStoneTexture(maxAniso, texResDetail);
+  // 5. Real CC0 Poly Haven PBR Materials for Cat Castle Stonework & Oak Timber (with procedural fallback)
+  const stoneTex = AssetLibrary.getPbrTextures('castle_stone', 2.6, 1.8) || createCastleStoneTexture(maxAniso, texResDetail);
   const roofTex = createRoofTileTexture(maxAniso, texResDetail);
-  const woodTex = createWoodTexture(maxAniso, texResDetail);
+  const woodTex = AssetLibrary.getPbrTextures('wood_plank', 2.0, 2.0) || createWoodTexture(maxAniso, texResDetail);
   const rockMaps = createRockDetailMaps(maxAniso);
 
   const castlePalette = {
@@ -519,63 +579,127 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
   });
   envRoot.add(curbInst);
 
-  // 5C. Physical 3D Beveled Cobblestone Royal Road (InstancedMesh — razor-sharp hand-laid stone path!)
-  const roadCenterXAt = (z) => {
-    const t = Math.max(0, Math.min(1, (6.4 - z) / 31.0));
-    return Math.sin(t * Math.PI * 1.35) * 3.62 * Math.sin(t * Math.PI);
-  };
+  // 5C. Continuous Poly Haven PBR Cobblestone Royal Highway with Feathered Dirt Edges + Sculpted 3D Curbstones
   const cobbleBaseHex =
     style === 'frost_citadel'
-      ? 0xbcd0e0
+      ? 0xb8cede
       : style === 'volcano_bastion'
-        ? 0x5c4b47
+        ? 0x695652
         : style === 'moonveil_sanctuary'
-          ? 0x7b8fb0
+          ? 0x7e96ba
           : style === 'shadowclaw_keep'
-            ? 0x574c6b
-            : 0xc2b093;
+            ? 0x675a7d
+            : 0xc2b090;
+
+  // Build curved ribbon mesh along roadCenterXAt(z) with real Poly Haven cobblestone_floor_001 PBR + smooth feathered sides!
+  const polyCobble = AssetLibrary.getPbrTextures('cobble', 1.4, 9.5);
+  if (polyCobble) {
+    const segLen = 48;
+    const segWid = 8;
+    const rVerts = [];
+    const rUvs = [];
+    const rIndices = [];
+    for (let i = 0; i <= segLen; i++) {
+      const v = i / segLen;
+      const z = 6.75 - v * 31.0;
+      const cx = roadCenterXAt(z);
+      const flare = z > 4.2 ? 1.0 + ((z - 4.2) / 2.55) * 0.42 : 1.0;
+      const halfW = 2.65 * flare;
+      for (let j = 0; j <= segWid; j++) {
+        const u = j / segWid;
+        const x = cx + (u - 0.5) * 2 * halfW;
+        const y = terrainHeightAt(x, z) + 0.035;
+        rVerts.push(x, y, z);
+        rUvs.push(u, v);
+      }
+    }
+    for (let i = 0; i < segLen; i++) {
+      for (let j = 0; j < segWid; j++) {
+        const a = i * (segWid + 1) + j;
+        const b = a + 1;
+        const c = a + (segWid + 1);
+        const d = c + 1;
+        // Counter-clockwise winding facing +Y so road ribbon renders cleanly upward!
+        rIndices.push(a, b, c, b, d, c);
+      }
+    }
+    const roadRibbonGeo = new THREE.BufferGeometry();
+    roadRibbonGeo.setAttribute('position', new THREE.Float32BufferAttribute(rVerts, 3));
+    roadRibbonGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rUvs, 2));
+    roadRibbonGeo.setIndex(rIndices);
+    roadRibbonGeo.computeVertexNormals();
+
+    const roadRibbonMat = new THREE.MeshStandardMaterial({
+      map: polyCobble.map,
+      normalMap: polyCobble.normalMap,
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: polyCobble.roughnessMap,
+      color: cobbleBaseHex,
+      roughness: style === 'frost_citadel' ? 0.62 : 0.88,
+      metalness: 0.03,
+      transparent: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    roadRibbonMat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vRoadRawUv;')
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvRoadRawUv = uv;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vRoadRawUv;')
+        .replace(
+          '#include <dithering_fragment>',
+          `float edgeDist = abs(vRoadRawUv.x - 0.5) * 2.0;
+          float organicEdge = edgeDist + sin(vRoadRawUv.y * 54.0) * 0.07 + cos(vRoadRawUv.y * 23.0) * 0.05;
+          float sideFade = 1.0 - smoothstep(0.68, 0.99, organicEdge);
+          float endFade = smoothstep(0.0, 0.04, vRoadRawUv.y) * smoothstep(1.0, 0.90, vRoadRawUv.y);
+          gl_FragColor.a *= sideFade * endFade;
+          #include <dithering_fragment>`
+        );
+    };
+    const roadRibbon = new THREE.Mesh(roadRibbonGeo, roadRibbonMat);
+    roadRibbon.receiveShadow = true;
+    roadRibbon.renderOrder = 1;
+    envRoot.add(roadRibbon);
+  }
+
+  // Sculpted 3D Border Curbstones & Weathered Cobble Accent Slabs framing road shoulders & bridge plaza!
   const cobbleGeoHex = createCobbleSlabGeometry(6);
   const cobbleMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    normalMap: rockMaps.normalMap,
-    normalScale: new THREE.Vector2(0.75, 0.75),
-    roughnessMap: rockMaps.roughnessMap,
-    roughness: style === 'frost_citadel' ? 0.58 : 0.84,
-    metalness: style === 'volcano_bastion' ? 0.14 : 0.04,
+    normalMap: polyCobble ? polyCobble.normalMap : rockMaps.normalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: polyCobble ? polyCobble.roughnessMap : rockMaps.roughnessMap,
+    roughness: style === 'frost_citadel' ? 0.6 : 0.88,
+    metalness: style === 'volcano_bastion' ? 0.12 : 0.04,
   });
   const cobbleSpots = [];
-  // Structured hand-laid rows curving gracefully along the royal road (z: 5.5 -> -23.5)
-  for (let row = 0; row < 34; row++) {
-    const z = 5.45 - row * 0.86;
+  for (let row = 0; row < 32; row++) {
+    const z = 5.4 - row * 0.88;
     const cx = roadCenterXAt(z);
-    const cols = row < 3 ? 5 : 4;
-    const halfSpan = row < 3 ? 2.25 : 1.72;
-    for (let c = 0; c < cols; c++) {
-      const frac = cols === 1 ? 0 : c / (cols - 1) - 0.5;
-      const stagger = (row % 2 === 0 ? 0.18 : -0.18);
-      const sx = cx + frac * halfSpan * 2 + stagger + (rand() - 0.5) * 0.22;
-      const sz = z + (rand() - 0.5) * 0.24;
-      const scaleX = 0.82 + rand() * 0.44;
-      const scaleZ = 0.72 + rand() * 0.4;
-      cobbleSpots.push({ x: sx, z: sz, sx: scaleX, sz: scaleZ, sy: 0.85 + rand() * 0.35, rot: (rand() - 0.5) * 0.55 });
+    const halfSpan = row < 3 ? 2.55 : 2.15;
+    // Irregular weathered curb boulders lining both sides of the royal cobblestone road
+    for (const side of [-1, 1]) {
+      if ((row + (side > 0 ? 1 : 0)) % 3 === 0) continue;
+      const ex = cx + side * (halfSpan + 0.15 + (rand() - 0.3) * 0.36);
+      const ez = z + (rand() - 0.5) * 0.36;
+      cobbleSpots.push({ x: ex, z: ez, sx: 0.56 + rand() * 0.42, sz: 0.44 + rand() * 0.3, sy: 0.95 + rand() * 0.4, rot: (rand() - 0.5) * 0.9 });
     }
-    // Smaller weathered shoulder stones fading road edges naturally into meadow grass
-    if (row % 2 === 0) {
-      for (const side of [-1, 1]) {
-        const ex = cx + side * (halfSpan + 0.62 + rand() * 0.45);
-        const ez = z + (rand() - 0.5) * 0.5;
-        cobbleSpots.push({ x: ex, z: ez, sx: 0.45 + rand() * 0.3, sz: 0.42 + rand() * 0.28, sy: 0.7, rot: rand() * Math.PI });
-      }
+    // Only fill central slabs if Poly Haven road ribbon failed to load
+    if (!polyCobble) {
+      const fx = cx + (rand() - 0.5) * 2.2;
+      cobbleSpots.push({ x: fx, z: z + (rand() - 0.5) * 0.25, sx: 0.72 + rand() * 0.36, sz: 0.58 + rand() * 0.3, sy: 0.65, rot: (rand() - 0.5) * 0.5 });
     }
   }
-  // Royal fanned cobblestone apron directly in front of the drawbridge mouth
-  for (let a = 0; a < 28; a++) {
-    const ang = -Math.PI * 0.92 + (a / 27) * Math.PI * 0.84;
-    const ring = a % 2 === 0 ? 2.25 + rand() * 0.45 : 3.15 + rand() * 0.5;
+  // Fanned bridge-mouth stone plaza border
+  for (let a = 0; a < 18; a++) {
+    const ang = -Math.PI * 0.92 + (a / 17) * Math.PI * 0.84;
+    const ring = 2.95 + (a % 2) * 0.45;
     const sx = Math.cos(ang) * ring * 1.15;
-    const sz = 6.75 + Math.sin(ang) * ring * 0.65;
-    if (sz > 6.72) continue;
-    cobbleSpots.push({ x: sx, z: sz, sx: 0.78 + rand() * 0.36, sz: 0.68 + rand() * 0.34, sy: 0.9, rot: -ang });
+    const sz = 6.72 + Math.sin(ang) * ring * 0.65;
+    if (sz > 6.7) continue;
+    cobbleSpots.push({ x: sx, z: sz, sx: 0.74 + rand() * 0.32, sz: 0.56 + rand() * 0.26, sy: 0.85, rot: -ang });
   }
 
   const cobbleInst = new THREE.InstancedMesh(cobbleGeoHex, cobbleMat, cobbleSpots.length);
@@ -590,7 +714,6 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
     dummy.scale.set(st.sx, st.sy, st.sz);
     dummy.updateMatrix();
     cobbleInst.setMatrixAt(i, dummy.matrix);
-    // Subtle sandstone/limestone/slate stone-to-stone hue & lightness variation
     cobbleTmpCol.setHSL(
       cobbleHsl.h + (rand() - 0.5) * 0.04,
       Math.max(0.04, cobbleHsl.s + (rand() - 0.5) * 0.08),
@@ -748,12 +871,25 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
       beam.position.set(0, 1.43, tz);
       wallChunk.add(beam);
     }
-    // Heraldic royal crimson banner draped down outer curtain wall masonry face
-    const wallBanner = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.18, 0.08), bannerMat);
-    wallBanner.position.set(0, 0.62, -1.24);
-    const wallBannerTrim = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.1, 0.1), goldMat);
-    wallBannerTrim.position.set(0, 1.18, -1.24);
-    wallChunk.add(wallBanner, wallBannerTrim);
+    // Sculpted KayKit Heraldic Banner draped down outer curtain wall masonry face
+    const seasonBannerKey =
+      style === 'frost_citadel' || style === 'moonveil_sanctuary'
+        ? 'castle/banner_blue'
+        : style === 'volcano_bastion' || style === 'shadowclaw_keep'
+          ? 'castle/banner_yellow'
+          : 'castle/banner_red';
+    const glbWallBanner = AssetLibrary.instantiateStatic(seasonBannerKey, 1.48, { castShadow: false, receiveShadow: true });
+    if (glbWallBanner) {
+      glbWallBanner.position.set(0, -0.08, -1.28);
+      glbWallBanner.rotation.y = Math.PI;
+      wallChunk.add(glbWallBanner);
+    } else {
+      const wallBanner = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.18, 0.08), bannerMat);
+      wallBanner.position.set(0, 0.62, -1.24);
+      const wallBannerTrim = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.1, 0.1), goldMat);
+      wallBannerTrim.position.set(0, 1.18, -1.24);
+      wallChunk.add(wallBanner, wallBannerTrim);
+    }
 
     // Tapered stone buttresses + under-battlement corbels along front face
     for (const bx of [-1.8, 0, 1.8]) {
@@ -820,12 +956,31 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
   gateFrame.receiveShadow = true;
   gateChunk.add(gateFrame);
 
-  // Corner stone quoins framing gatehouse pilasters
-  for (const sx of [-2.42, 2.42]) {
-    for (let q = 0; q < 4; q++) {
-      const quoin = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.48, 0.34), darkStoneMat);
-      quoin.position.set(sx, 0.45 + q * 0.68, -1.36);
-      gateChunk.add(quoin);
+  // Corner sculpted stone pillars framing gatehouse pilasters (KayKit CC0!)
+  const pillarTint = style === 'kingdom' ? undefined : castlePalette.stone;
+  for (const sx of [-2.48, 2.48]) {
+    const gPillar = AssetLibrary.instantiateStatic('castle/pillar_decorated', 3.02, {
+      tintColor: pillarTint,
+      tintStrength: 0.55,
+      castShadow: true,
+      receiveShadow: true,
+    });
+    if (gPillar) {
+      gPillar.position.set(sx, 0, -1.36);
+      gPillar.scale.multiply(new THREE.Vector3(0.55, 1.0, 0.55));
+      gateChunk.add(gPillar);
+    } else {
+      for (let q = 0; q < 4; q++) {
+        const quoin = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.48, 0.34), darkStoneMat);
+        quoin.position.set(sx, 0.45 + q * 0.68, -1.36);
+        gateChunk.add(quoin);
+      }
+    }
+    const sconce = AssetLibrary.instantiateStatic('castle/torch_mounted', 0.92, { castShadow: false });
+    if (sconce) {
+      sconce.position.set(sx * 0.72, 1.65, -1.52);
+      sconce.rotation.y = Math.PI;
+      gateChunk.add(sconce);
     }
   }
 
@@ -1146,9 +1301,19 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
     tChunk.add(rim);
 
     if (t.roofH > 0) {
-      const collar = new THREE.Mesh(new THREE.TorusGeometry(t.r * 1.14, 0.08, 6, 18).rotateX(Math.PI / 2), goldMat);
+      // Rear Corner Spire Turrets: unified Poly Haven brick masonry + sculpted royal slate spire roof + golden finial & pennant!
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(t.r * 1.14, 0.09, 6, 18).rotateX(Math.PI / 2), goldMat);
       collar.position.set(0, bodyH + 0.22, 0);
       tChunk.add(collar);
+
+      // 4 carved stone buttress pilasters around each rear turret for deep architectural silhouette!
+      for (let b = 0; b < 4; b++) {
+        const ang = (b / 4) * Math.PI * 2 + Math.PI / 4;
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.32, bodyH * 0.92, 0.36), darkStoneMat);
+        rib.position.set(Math.cos(ang) * (t.r * 1.02), bodyH * 0.46, Math.sin(ang) * (t.r * 1.02));
+        rib.rotation.y = -ang;
+        tChunk.add(rib);
+      }
 
       let tipY = bodyH + 0.24 + t.roofH;
       if (style === 'moonveil_sanctuary') {
@@ -1169,26 +1334,25 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
         tChunk.add(brazierCap, emberBowl);
         tipY = bodyH + 1.2;
       } else {
-        const spireHeight = style === 'frost_citadel' || style === 'shadowclaw_keep' ? t.roofH * 1.38 : t.roofH;
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(t.r * 1.22, spireHeight, style === 'shadowclaw_keep' ? 6 : 18), roofMat);
+        const spireHeight = style === 'frost_citadel' || style === 'shadowclaw_keep' ? t.roofH * 1.38 : t.roofH * 1.12;
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(t.r * 1.24, spireHeight, style === 'shadowclaw_keep' ? 6 : 18), roofMat);
         cap.position.set(0, bodyH + 0.24 + spireHeight * 0.5, 0);
         cap.castShadow = true;
         tChunk.add(cap);
         tipY = bodyH + 0.24 + spireHeight + 0.14;
         const tip = new THREE.Mesh(
-          style === 'frost_citadel' ? new THREE.OctahedronGeometry(0.28, 0) : new THREE.SphereGeometry(0.22, 10, 8),
+          style === 'frost_citadel' ? new THREE.OctahedronGeometry(0.28, 0) : new THREE.SphereGeometry(0.24, 10, 8),
           style === 'frost_citadel' ? windowGlowMat : goldMat
         );
         tip.position.set(0, tipY, 0);
         tChunk.add(tip);
       }
 
-      // Fluttering Royal Pennant atop Rear Turret Spires
       if (style !== 'volcano_bastion') {
-        const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.35, 6), goldMat);
-        flagPole.position.set(0, tipY + 0.65, 0);
+        const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.35, 6), goldMat);
+        flagPole.position.set(0, tipY + 0.62, 0);
         const pennant = new THREE.Mesh(pennantGeo.clone(), bannerMat);
-        pennant.position.set(0.58, tipY + 1.05, 0);
+        pennant.position.set(0.58, tipY + 1.02, 0);
         tChunk.add(flagPole, pennant);
         animatedBanners.push({
           mesh: pennant,
@@ -1197,7 +1361,6 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
           horizontal: true,
         });
       }
-
       addFramedWindow(tChunk, 0, bodyH * 0.62, -(t.r + 0.03), 0.58, 0.88);
     } else {
       const floorDisc = new THREE.Mesh(
@@ -1248,16 +1411,40 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
     }
   }
 
-  // Lush castle terrace shrubbery planters in clear courtyard corners
-  const shrubGeo = new THREE.IcosahedronGeometry(0.58, 1);
+  // Sculpted GLB Courtyard Foliage, Royal Treasury Chest & Supply Barrels (zero primitive blobs!)
+  const courtyardGlbs = new THREE.Group();
+  castleGroup.add(courtyardGlbs);
+  const courtBushKey = style === 'frost_citadel' ? 'env/bush_snow_1' : 'env/bush_2';
   for (const [sx, sz] of [[-11.2, 0.4], [11.2, 0.4], [-4.8, 4.9], [4.8, 4.9]]) {
     const planter = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.52, 0.34, 8), darkStoneMat);
     planter.position.set(sx, 1.18, sz);
-    const shrub = new THREE.Mesh(shrubGeo, bushMat);
-    shrub.position.set(sx, 1.52, sz);
-    shrub.scale.set(1.12, 0.78, 1.12);
-    shrub.castShadow = true;
-    castleGroup.add(planter, shrub);
+    castleGroup.add(planter);
+    const glbShrub = AssetLibrary.instantiateStatic(courtBushKey, 1.12, { castShadow: true, receiveShadow: true });
+    if (glbShrub) {
+      glbShrub.position.set(sx, 1.24, sz);
+      glbShrub.rotation.y = sx * 0.7;
+      courtyardGlbs.add(glbShrub);
+    } else {
+      const shrub = new THREE.Mesh(new THREE.IcosahedronGeometry(0.58, 1), bushMat);
+      shrub.position.set(sx, 1.52, sz);
+      shrub.scale.set(1.12, 0.78, 1.12);
+      shrub.castShadow = true;
+      castleGroup.add(shrub);
+    }
+  }
+  const royalChest = AssetLibrary.instantiateStatic('castle/chest_gold', 0.92, { castShadow: true, receiveShadow: true });
+  if (royalChest) {
+    royalChest.position.set(4.5, 1.06, -0.35);
+    royalChest.rotation.y = -0.55;
+    courtyardGlbs.add(royalChest);
+  }
+  for (const [bx, bz, key] of [[-4.4, -0.35, 'props/barrel'], [-3.65, -0.55, 'props/crate'], [3.75, -0.7, 'props/barrel']]) {
+    const prop = AssetLibrary.instantiateStatic(key, 0.86, { castShadow: true, receiveShadow: true });
+    if (prop) {
+      prop.position.set(bx, 1.06, bz);
+      prop.rotation.y = bx * 0.9;
+      courtyardGlbs.add(prop);
+    }
   }
 
   // Upgraded Storybook Drawbridge (raised timber planks, stone piers in moat, iron winch chains & stone bollards)
@@ -1324,25 +1511,32 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
     castleGroup.add(chain);
   }
 
-  // Twin Biome Torch Braziers flanking outer drawbridge entry
+  // Twin Sculpted Medieval Torch Braziers flanking outer drawbridge entry (KayKit torch_lit + real warm flame light)
   const flameMat = new THREE.MeshStandardMaterial({
     color: envCfg.torchFlame,
     emissive: new THREE.Color(envCfg.torchColor),
     emissiveIntensity: 1.4,
     roughness: 0.3,
   });
-  for (const tx of [-2.52, 2.52]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.55, 8), ironMat);
-    post.position.set(tx, 0.78, -8.22);
-    post.castShadow = true;
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.18, 0.26, 8), darkStoneMat);
-    bowl.position.set(tx, 1.52, -8.22);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.52, 7), flameMat);
-    flame.position.set(tx, 1.82, -8.22);
-    castleGroup.add(post, bowl, flame);
+  for (const tx of [-2.58, 2.58]) {
+    const torchGlb = AssetLibrary.instantiateStatic('castle/torch_lit', 1.85, { castShadow: true, receiveShadow: true });
+    if (torchGlb) {
+      torchGlb.position.set(tx, 0.12, -8.22);
+      courtyardGlbs.add(torchGlb);
+    } else {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.55, 8), ironMat);
+      post.position.set(tx, 0.78, -8.22);
+      post.castShadow = true;
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.18, 0.26, 8), darkStoneMat);
+      bowl.position.set(tx, 1.52, -8.22);
+      castleGroup.add(post, bowl);
+    }
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.48, 7), flameMat);
+    flame.position.set(tx, 1.98, -8.22);
+    castleGroup.add(flame);
 
-    const light = new THREE.PointLight(envCfg.torchColor, 11, 9.5, 2);
-    light.position.set(tx, 2.2, -8.22);
+    const light = new THREE.PointLight(envCfg.torchColor, 12.5, 10.5, 2);
+    light.position.set(tx, 2.3, -8.22);
     castleGroup.add(light);
     animatedTorches.push({ light, flame, phase: tx * 1.7 });
   }
@@ -1358,14 +1552,19 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
     rubblePieces.push({ mesh: rm, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0 });
   }
 
-  // Batch static sub-meshes inside each collapse chunk & castle base so draw calls drop by ~4x!
+  // Batch static procedural sub-meshes inside each collapse chunk & castle base (skipping GLB subtrees to keep their textures/materials intact!)
   const animatedSet = new Set([
     ...animatedBanners.map((b) => b.mesh),
     ...animatedOrnaments.map((o) => o.mesh),
     ...animatedTorches.map((t) => t.flame),
     ...rubblePieces.map((r) => r.mesh),
+    courtyardGlbs,
   ]);
+  // Mark every GLB mesh inside collapse chunks so batchGroupByMaterial leaves shared GLB geometries untouched!
   for (const ch of collapseChunks) {
+    ch.group.traverse((obj) => {
+      if (obj.isMesh && obj.geometry?.userData?.sharedAsset) animatedSet.add(obj);
+    });
     batchGroupByMaterial(ch.group, animatedSet);
   }
   const staticCastleGroup = new THREE.Group();
@@ -1415,145 +1614,182 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
     };
   };
 
-  // A. Composed Multi-Species Groves (Hero Framing Trees inside viewport margins + lush outer forest!)
-  const treePositionsA = []; // Species A: Broadleaf Storybook Oaks (grand & medium)
-  const treePositionsB = []; // Species B: Layered Scalloped Pines (or biome monoliths/shrooms)
+  // A. Composed Multi-Species Groves using REAL CC0 Quaternius Multi-Branch GLB Trees (InstancedMesh!)
+  // Every tree has sculpted branching trunks, layered canopies, natural color warmth variation, and GPU wind sway!
   const heroGroves = [
-    // Curated framing groves clearly visible on left & right battlefield flanks (outside enemy/bridge lanes!)
-    { x: -18.2, z: -15.6, s: 1.42, sp: 'A' },
-    { x: -19.6, z: -11.4, s: 0.96, sp: 'B' },
-    { x: -17.6, z: -3.2, s: 1.32, sp: 'A' },
-    { x: -19.4, z: 3.4, s: 1.12, sp: 'B' },
-    { x: -16.8, z: 4.8, s: 0.84, sp: 'A' },
-    { x: 18.4, z: -15.2, s: 1.38, sp: 'B' },
-    { x: 19.8, z: -9.8, s: 1.24, sp: 'A' },
-    { x: 17.8, z: -2.4, s: 1.35, sp: 'A' },
-    { x: 19.2, z: 3.6, s: 1.08, sp: 'B' },
-    { x: 16.9, z: 5.0, s: 0.86, sp: 'A' },
-    { x: -11.2, z: -19.8, s: 1.28, sp: 'A' },
-    { x: 11.6, z: -19.5, s: 1.34, sp: 'B' },
+    // Curated framing groves clearly visible on left & right battlefield flanks (outside combat/bridge lanes!)
+    { x: -18.0, z: -15.4, h: 6.4, sp: 0 },
+    { x: -19.8, z: -10.8, h: 5.2, sp: 3 },
+    { x: -17.4, z: -3.2, h: 6.1, sp: 1 },
+    { x: -19.2, z: 3.4, h: 5.5, sp: 4 },
+    { x: -16.6, z: 5.0, h: 4.3, sp: 2 },
+    { x: 18.2, z: -15.0, h: 6.2, sp: 3 },
+    { x: 19.6, z: -9.6, h: 5.8, sp: 0 },
+    { x: 17.6, z: -2.2, h: 6.3, sp: 2 },
+    { x: 19.0, z: 3.6, h: 5.4, sp: 4 },
+    { x: 16.8, z: 5.2, h: 4.4, sp: 1 },
+    { x: -11.4, z: -19.4, h: 6.0, sp: 1 },
+    { x: 11.8, z: -19.2, h: 6.2, sp: 3 },
+    { x: -14.8, z: -18.6, h: 4.8, sp: 5 },
+    { x: 15.2, z: -18.2, h: 5.0, sp: 6 },
   ];
-  for (const hg of heroGroves) {
-    const entry = { x: hg.x, y: terrainHeightAt(hg.x, hg.z) - 0.14, z: hg.z, s: hg.s, rot: rand() * Math.PI * 2 };
-    if ((propStyle === 'pine' || propStyle === 'frost_spruce') && hg.sp === 'A') treePositionsA.push(entry);
-    else treePositionsB.push(entry);
+
+  // Pick biome-appropriate CC0 Quaternius tree species roster
+  const treeRosterByStyle = {
+    kingdom: [
+      'env/tree_oak_1',
+      'env/tree_oak_2',
+      'env/tree_oak_3',
+      'env/tree_pine_1',
+      'env/tree_pine_2',
+      'env/tree_birch_1',
+      'env/tree_willow_1',
+    ],
+    frost_citadel: ['env/tree_snow_pine_1', 'env/tree_snow_pine_2', 'env/tree_snow_oak_1'],
+    volcano_bastion: ['env/tree_dead_1', 'env/tree_dead_2'],
+    moonveil_sanctuary: ['env/tree_willow_1', 'env/tree_birch_1', 'env/tree_pine_2'],
+    shadowclaw_keep: ['env/tree_dead_1', 'env/tree_dead_2', 'env/tree_autumn_1'],
+  }[style];
+
+  const heroTreeBuckets = new Map();
+  const outerTreeBuckets = new Map();
+  const addTreePlacement = (map, key, tf) => {
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(tf);
+  };
+  const aoDiscTransforms = [];
+
+  // Subtle sunlit-to-cool-shade per-instance multipliers around 0xffffff (never crushes GLB palette!)
+  const treeTintPool =
+    style === 'kingdom'
+      ? [0xffffff, 0xf8ffd8, 0xe8f5cf, 0xfff5d4, 0xdcebd0, 0xf4ecd0]
+      : style === 'frost_citadel'
+        ? [0xffffff, 0xe8f5ff, 0xd6ecff, 0xf2f9ff]
+        : style === 'volcano_bastion'
+          ? [0x9e827a, 0x7a625c, 0xb58874]
+          : style === 'moonveil_sanctuary'
+            ? [0x78d8e6, 0x90c8f5, 0x6ce8cf, 0x9fa8f0]
+            : [0x826ca8, 0x6b528c, 0x9c72b8];
+
+  for (let i = 0; i < heroGroves.length; i++) {
+    const hg = heroGroves[i];
+    const key = treeRosterByStyle[hg.sp % treeRosterByStyle.length];
+    const ty = terrainHeightAt(hg.x, hg.z) - 0.14;
+    addTreePlacement(heroTreeBuckets, key, {
+      x: hg.x,
+      y: ty,
+      z: hg.z,
+      rotY: rand() * Math.PI * 2,
+      scale: hg.h,
+      tint: treeTintPool[i % treeTintPool.length],
+    });
+    aoDiscTransforms.push({ x: hg.x, y: ty + 0.17, z: hg.z, sx: hg.h * 0.85, sz: hg.h * 0.85 });
   }
-  for (let i = 0; i < 82; i++) {
+
+  for (let i = 0; i < 60; i++) {
     const side = i % 4;
     let x, z;
     if (side === 0) {
-      x = -20.8 - rand() * 17;
-      z = -28 + rand() * 52;
+      x = -20.6 - rand() * 16;
+      z = -26 + rand() * 48;
     } else if (side === 1) {
-      x = 20.8 + rand() * 17;
-      z = -28 + rand() * 52;
+      x = 20.6 + rand() * 16;
+      z = -26 + rand() * 48;
     } else if (side === 2) {
-      x = -34 + rand() * 68;
-      z = -23.5 - rand() * 13;
-    } else {
       x = -32 + rand() * 64;
-      z = 21.8 + rand() * 10;
+      z = -22.8 - rand() * 11;
+    } else {
+      x = -30 + rand() * 60;
+      z = 21.8 + rand() * 9;
     }
     if (Math.abs(z - 9.4) < 3.6 && Math.abs(Math.abs(x) - 24) < 3.5) continue;
-    const s = 0.78 + rand() * 0.84;
-    const entry = { x, y: terrainHeightAt(x, z) - 0.12, z, s, rot: rand() * Math.PI * 2 };
-    if ((propStyle === 'pine' || propStyle === 'frost_spruce') && i % 2 === 0) {
-      treePositionsA.push(entry);
-    } else {
-      treePositionsB.push(entry);
+    if (Math.abs(x - roadCenterXAt(z)) < 4.5 && z > -24.5 && z < 8) continue;
+    const key = treeRosterByStyle[i % treeRosterByStyle.length];
+    const h = 4.2 + rand() * 3.3;
+    addTreePlacement(outerTreeBuckets, key, {
+      x,
+      y: terrainHeightAt(x, z) - 0.14,
+      z,
+      rotY: rand() * Math.PI * 2,
+      scale: h,
+      tint: treeTintPool[(i + 2) % treeTintPool.length],
+    });
+  }
+
+  let builtGlbTrees = false;
+  const baseTreeOpts = {
+    windUniforms,
+    swayStrength: style === 'volcano_bastion' ? 0.02 : 0.085,
+    receiveShadow: true,
+    tintColor: style === 'moonveil_sanctuary' ? 0x4ca8b8 : style === 'shadowclaw_keep' ? 0x5c427a : style === 'volcano_bastion' ? 0x523934 : undefined,
+    tintStrength: style === 'kingdom' || style === 'frost_citadel' ? 0 : 0.55,
+  };
+  for (const [key, list] of heroTreeBuckets.entries()) {
+    const instGrp = AssetLibrary.createInstancedGroup(key, list, { ...baseTreeOpts, castShadow: true });
+    if (instGrp) {
+      envRoot.add(instGrp);
+      builtGlbTrees = true;
+    }
+  }
+  // Outer forest backdrop skips shadow-map pass (cuts ~240k shadow triangles with zero visible loss!)
+  for (const [key, list] of outerTreeBuckets.entries()) {
+    const instGrp = AssetLibrary.createInstancedGroup(key, list, { ...baseTreeOpts, castShadow: false });
+    if (instGrp) {
+      envRoot.add(instGrp);
+      builtGlbTrees = true;
     }
   }
 
-  const trunkGeo =
-    propStyle === 'volcano_spire' || propStyle === 'shadow_monolith'
-      ? new THREE.ConeGeometry(0.95, 5.4, 6)
-      : createGnarledTrunkGeometry();
-  if (propStyle === 'volcano_spire' || propStyle === 'shadow_monolith') {
-    trunkGeo.translate(0, 2.5, 0);
-  }
-  const trunkMat = new THREE.MeshStandardMaterial({
-    color: envCfg.treeTrunk,
-    normalMap: rockMaps.normalMap,
-    normalScale: new THREE.Vector2(0.7, 0.7),
-    roughness: 0.9,
-    vertexColors: propStyle !== 'volcano_spire' && propStyle !== 'shadow_monolith',
-    flatShading: propStyle === 'volcano_spire' || propStyle === 'shadow_monolith',
-  });
-
-  const oakCrownGeo = createOakCrownGeometry();
-  const pineCrownGeo =
-    propStyle === 'moon_shroom'
-      ? new THREE.SphereGeometry(1.85, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56)
-      : propStyle === 'volcano_spire' || propStyle === 'shadow_monolith'
-        ? new THREE.OctahedronGeometry(0.86, 0)
-        : createLayeredPineGeometry();
-  if (propStyle === 'moon_shroom') pineCrownGeo.translate(0, 2.55, 0);
-  if (propStyle === 'volcano_spire' || propStyle === 'shadow_monolith') pineCrownGeo.translate(0, 5.1, 0);
-
-  const foliageMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    vertexColors: propStyle !== 'moon_shroom' && propStyle !== 'volcano_spire' && propStyle !== 'shadow_monolith',
-    emissive: propStyle === 'moon_shroom' ? new THREE.Color(0x3ad6cc) : propStyle === 'volcano_spire' ? new THREE.Color(0xff521a) : propStyle === 'shadow_monolith' ? new THREE.Color(0x8838cc) : new THREE.Color(0x000000),
-    emissiveIntensity: propStyle === 'moon_shroom' ? 0.52 : propStyle === 'volcano_spire' || propStyle === 'shadow_monolith' ? 0.68 : 0,
-    roughness: propStyle === 'frost_spruce' ? 0.64 : 0.82,
-    flatShading: propStyle === 'volcano_spire' || propStyle === 'shadow_monolith',
-  });
-  if (propStyle === 'pine' || propStyle === 'frost_spruce') {
-    applyGpuWind(foliageMat, 0.042, 1.35, 1.4);
-  }
-
-  const allTrees = [...treePositionsA, ...treePositionsB];
-  const trunksInst = new THREE.InstancedMesh(trunkGeo, trunkMat, allTrees.length);
-  trunksInst.castShadow = true;
-  trunksInst.receiveShadow = true;
-  allTrees.forEach((tp, i) => {
-    dummy.position.set(tp.x, tp.y, tp.z);
-    dummy.rotation.set(0, tp.rot, 0);
-    dummy.scale.setScalar(tp.s);
-    dummy.updateMatrix();
-    trunksInst.setMatrixAt(i, dummy.matrix);
-  });
-  envRoot.add(trunksInst);
-
-  if (treePositionsA.length > 0) {
-    const oakInst = new THREE.InstancedMesh(oakCrownGeo, foliageMat, treePositionsA.length);
-    oakInst.castShadow = true;
-    oakInst.receiveShadow = true;
-    treePositionsA.forEach((tp, i) => {
+  // Fallback procedural trees ONLY if GLB preload was unavailable (e.g., offline)
+  if (!builtGlbTrees) {
+    const allTrees = [...heroTreeBuckets.values(), ...outerTreeBuckets.values()].flat();
+    const trunkGeo = createGnarledTrunkGeometry();
+    const trunkMat = new THREE.MeshStandardMaterial({ color: envCfg.treeTrunk, roughness: 0.9, vertexColors: true });
+    const crownGeo = createOakCrownGeometry();
+    const foliageMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.82 });
+    const trunksInst = new THREE.InstancedMesh(trunkGeo, trunkMat, allTrees.length);
+    const crownsInst = new THREE.InstancedMesh(crownGeo, foliageMat, allTrees.length);
+    allTrees.forEach((tp, i) => {
       dummy.position.set(tp.x, tp.y, tp.z);
-      dummy.rotation.set(0, tp.rot, 0);
-      dummy.scale.set(tp.s * (0.94 + rand() * 0.14), tp.s * (0.92 + rand() * 0.16), tp.s * (0.94 + rand() * 0.14));
+      dummy.rotation.set(0, tp.rotY, 0);
+      dummy.scale.setScalar(tp.scale / 5.0);
       dummy.updateMatrix();
-      oakInst.setMatrixAt(i, dummy.matrix);
-      if (propStyle === 'frost_spruce') {
-        colorTmp.setHSL(0.55 + (rand() - 0.5) * 0.04, 0.34, 0.68 + rand() * 0.16);
-      } else {
-        // Warm autumn-gold to lush emerald variation across storybook oaks!
-        const hueShift = i % 7 === 0 ? -0.18 : (rand() - 0.5) * 0.06;
-        colorTmp.setHSL(ch + hueShift, cs + 0.08, cl + 0.05 + rand() * 0.11);
-      }
-      oakInst.setColorAt(i, colorTmp);
+      trunksInst.setMatrixAt(i, dummy.matrix);
+      crownsInst.setMatrixAt(i, dummy.matrix);
+      colorTmp.setHSL(ch, cs, cl + rand() * 0.1);
+      crownsInst.setColorAt(i, colorTmp);
     });
-    envRoot.add(oakInst);
+    envRoot.add(trunksInst, crownsInst);
   }
 
-  if (treePositionsB.length > 0) {
-    const pineInst = new THREE.InstancedMesh(pineCrownGeo, foliageMat, treePositionsB.length);
-    pineInst.castShadow = true;
-    pineInst.receiveShadow = true;
-    treePositionsB.forEach((tp, i) => {
-      dummy.position.set(tp.x, tp.y, tp.z);
-      dummy.rotation.set(0, tp.rot, 0);
-      dummy.scale.setScalar(tp.s);
-      dummy.updateMatrix();
-      pineInst.setMatrixAt(i, dummy.matrix);
-      colorTmp.setHSL(ch + (rand() - 0.5) * 0.05, cs, cl + rand() * 0.1);
-      pineInst.setColorAt(i, colorTmp);
-    });
-    envRoot.add(pineInst);
-  }
+  // A2. Distant Valley Framing Mountain Peaks (Quaternius MountainLarge_Single GLB around far horizon!)
+  const mountainSpots = [
+    { x: -34, z: -34, h: 14.5, rotY: 0.4 },
+    { x: -17, z: -37, h: 16.0, rotY: 1.8 },
+    { x: 3, z: -39, h: 17.5, rotY: 2.9 },
+    { x: 21, z: -36, h: 15.2, rotY: 0.9 },
+    { x: 36, z: -32, h: 13.8, rotY: 4.2 },
+    { x: -39, z: -12, h: 12.6, rotY: 2.1 },
+    { x: 39, z: -10, h: 13.0, rotY: 5.1 },
+  ].map((m) => ({
+    x: m.x,
+    y: terrainHeightAt(m.x, m.z) - 0.8,
+    z: m.z,
+    rotY: m.rotY,
+    scale: m.h,
+    scaleX: m.h * 1.35,
+    scaleZ: m.h * 1.25,
+  }));
+  const mtnInst = AssetLibrary.createInstancedGroup('props/mountain_single', mountainSpots, {
+    castShadow: false,
+    receiveShadow: true,
+    disableWind: true,
+    tintColor: style === 'frost_citadel' ? 0xd9ecfa : style === 'volcano_bastion' ? 0x453230 : style === 'shadowclaw_keep' ? 0x4b3863 : style === 'moonveil_sanctuary' ? 0x4a6988 : undefined,
+    tintStrength: style === 'kingdom' ? 0 : 0.62,
+  });
+  if (mtnInst) envRoot.add(mtnInst);
 
-  // B. Three Genuinely Distinct Sculpted Rock Formations (tactical arena + decorative hill outcrops!)
+  // B. Real Sculpted CC0 Quaternius Boulders & Rock Outcrops (tactical obstacles + hillside crags!)
   const rockSpots = [
     { x: -11.5, z: -8.5, r: 1.55, v: 0 },
     { x: 12.2, z: -7.0, r: 1.45, v: 2 },
@@ -1564,84 +1800,141 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
     { x: 0.4, z: -6.2, r: 1.1, v: 2 },
   ];
   const decoRocks = [
-    { x: -19.2, z: -16.5, r: 1.8, v: 1 },
-    { x: 19.6, z: -14.2, r: 1.75, v: 0 },
-    { x: -18.5, z: 6.2, r: 1.25, v: 2 },
-    { x: 18.8, z: 6.0, r: 1.3, v: 0 },
-    { x: -21.0, z: -2.0, r: 1.65, v: 1 },
-    { x: 21.5, z: -3.2, r: 1.6, v: 2 },
+    { x: -19.2, z: -16.5, r: 1.9, v: 1 },
+    { x: 19.6, z: -14.2, r: 1.85, v: 0 },
+    { x: -18.5, z: 6.2, r: 1.35, v: 2 },
+    { x: 18.8, z: 6.0, r: 1.4, v: 0 },
+    { x: -21.0, z: -2.0, r: 1.75, v: 1 },
+    { x: 21.5, z: -3.2, r: 1.7, v: 2 },
+    { x: -9.2, z: -20.5, r: 1.6, v: 0 },
+    { x: 9.8, z: -20.2, r: 1.55, v: 1 },
   ];
-  const rockGeos = createSculptedRockGeometries(envCfg.rockColor, castlePalette.rockTop);
-  const rockMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    vertexColors: true,
-    normalMap: rockMaps.normalMap,
-    normalScale: new THREE.Vector2(0.85, 0.85),
-    roughnessMap: rockMaps.roughnessMap,
-    roughness: style === 'frost_citadel' ? 0.42 : 0.9,
-    metalness: style === 'frost_citadel' ? 0.16 : 0.05,
-    flatShading: true,
-  });
 
-  for (let i = 0; i < rockSpots.length; i++) {
-    const rk = rockSpots[i];
+  const rockKeysByStyle =
+    style === 'frost_citadel'
+      ? ['env/rock_snow_1', 'env/rock_snow_2', 'env/rock_snow_1']
+      : style === 'volcano_bastion' || style === 'shadowclaw_keep'
+        ? ['env/rock_1', 'env/rock_2', 'env/rock_1']
+        : ['env/rock_moss_1', 'env/rock_moss_2', 'env/rock_moss_3'];
+
+  const rockBuckets = new Map();
+  const pushRock = (rk, isTactical, idx) => {
     const ry = terrainHeightAt(rk.x, rk.z);
-    const mesh = new THREE.Mesh(rockGeos[rk.v], rockMat);
-    mesh.position.set(rk.x, ry + rk.r * 0.34, rk.z);
-    mesh.rotation.set(0.05 * i, i * 1.4, 0.04);
-    mesh.scale.setScalar(rk.r);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    envRoot.add(mesh);
-    // Grounded contact AO shadow ring under every battlefield boulder
-    const rkAo = new THREE.Mesh(new THREE.PlaneGeometry(rk.r * 3.1, rk.r * 2.8).rotateX(-Math.PI / 2), aoSkirtMat);
-    rkAo.position.set(rk.x, ry + 0.03, rk.z);
-    envRoot.add(rkAo);
-    obstacles.push({ x: rk.x, z: rk.z, radius: rk.r + 0.55 });
-  }
-  for (let i = 0; i < decoRocks.length; i++) {
-    const rk = decoRocks[i];
-    const mesh = new THREE.Mesh(rockGeos[rk.v], rockMat);
-    mesh.position.set(rk.x, terrainHeightAt(rk.x, rk.z) + rk.r * 0.32, rk.z);
-    mesh.rotation.set(0, i * 2.1, 0);
-    mesh.scale.setScalar(rk.r);
-    mesh.castShadow = quality === 'high';
-    mesh.receiveShadow = true;
-    envRoot.add(mesh);
+    const key = rockKeysByStyle[rk.v % rockKeysByStyle.length];
+    if (!rockBuckets.has(key)) rockBuckets.set(key, []);
+    const h = rk.r * 1.02;
+    rockBuckets.get(key).push({
+      x: rk.x,
+      y: ry - 0.12,
+      z: rk.z,
+      rotY: idx * 1.47,
+      scale: h,
+      scaleX: h * (1.58 + (idx % 3) * 0.16),
+      scaleZ: h * (1.42 + ((idx + 1) % 3) * 0.16),
+      tint: idx % 2 === 0 ? 0xf5f2e6 : 0xe2dfd2,
+    });
+    if (isTactical) {
+      aoDiscTransforms.push({ x: rk.x, y: ry + 0.04, z: rk.z, sx: rk.r * 3.1, sz: rk.r * 2.8 });
+      obstacles.push({ x: rk.x, z: rk.z, radius: rk.r + 0.55 });
+    }
+  };
+  rockSpots.forEach((rk, i) => pushRock(rk, true, i));
+  decoRocks.forEach((rk, i) => pushRock(rk, false, i + 20));
+
+  // Single InstancedMesh for ALL hero tree & tactical boulder ground contact AO shadows (1 draw call instead of 21!)
+  if (aoDiscTransforms.length > 0) {
+    const aoDiscGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const aoDiscInst = new THREE.InstancedMesh(aoDiscGeo, aoSkirtMat, aoDiscTransforms.length);
+    aoDiscTransforms.forEach((ad, i) => {
+      dummy.position.set(ad.x, ad.y, ad.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(ad.sx, 1, ad.sz);
+      dummy.updateMatrix();
+      aoDiscInst.setMatrixAt(i, dummy.matrix);
+    });
+    envRoot.add(aoDiscInst);
   }
 
-  // B2. Composed Leafy Shrub Clusters & 3D Fairy/Biome Mushroom Rings nested around groves & boulders!
-  const bushGeo = createBushClusterGeometry();
-  const bushInstMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    vertexColors: true,
-    roughness: 0.84,
-    emissive: style === 'moonveil_sanctuary' ? new THREE.Color(0x289e92) : style === 'volcano_bastion' ? new THREE.Color(0x52160c) : new THREE.Color(0x000000),
-    emissiveIntensity: style === 'moonveil_sanctuary' ? 0.32 : style === 'volcano_bastion' ? 0.25 : 0,
-  });
-  applyGpuWind(bushInstMat, 0.055, 1.8, 0.15);
+  let builtGlbRocks = false;
+  for (const [key, list] of rockBuckets.entries()) {
+    const grp = AssetLibrary.createInstancedGroup(key, list, {
+      castShadow: true,
+      receiveShadow: true,
+      disableWind: true,
+      tintColor: style === 'volcano_bastion' ? 0x3b2c2c : style === 'shadowclaw_keep' ? 0x44355e : style === 'moonveil_sanctuary' ? 0x5c7596 : undefined,
+      tintStrength: style === 'kingdom' || style === 'frost_citadel' ? 0 : 0.62,
+    });
+    if (grp) {
+      envRoot.add(grp);
+      builtGlbRocks = true;
+    }
+  }
+  if (!builtGlbRocks) {
+    const rockGeos = createSculptedRockGeometries(envCfg.rockColor, castlePalette.rockTop);
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9, flatShading: true });
+    [...rockSpots, ...decoRocks].forEach((rk, i) => {
+      const mesh = new THREE.Mesh(rockGeos[rk.v], rockMat);
+      mesh.position.set(rk.x, terrainHeightAt(rk.x, rk.z) + rk.r * 0.34, rk.z);
+      mesh.scale.setScalar(rk.r);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      envRoot.add(mesh);
+    });
+  }
 
+  // B2. Real CC0 Quaternius Bushes, Ground Plants, Wildflowers, Floating Lilypads & 3D Mushroom Rings!
   const bushAnchors = [
-    ...heroGroves.map((h) => ({ x: h.x + (h.x < 0 ? 1.45 : -1.45), z: h.z + 0.85, s: 0.88 + rand() * 0.45 })),
-    ...rockSpots.map((rk) => ({ x: rk.x + (rk.x < 0 ? -rk.r * 0.85 : rk.r * 0.85), z: rk.z - rk.r * 0.45, s: 0.65 + rand() * 0.32 })),
-    { x: -14.2, z: -11.6, s: 0.95 }, { x: -16.6, z: -14.1, s: 1.05 },
-    { x: 14.3, z: -10.8, s: 0.88 }, { x: 16.9, z: -13.4, s: 0.96 },
-    { x: -12.6, z: 5.8, s: 0.85 }, { x: 12.8, z: 5.7, s: 0.85 },
-    { x: -6.8, z: 5.9, s: 0.72 }, { x: 6.9, z: 5.8, s: 0.72 },
+    ...heroGroves.map((h) => ({ x: h.x + (h.x < 0 ? 1.55 : -1.55), z: h.z + 0.95, s: 1.15 + rand() * 0.55 })),
+    ...rockSpots.map((rk) => ({ x: rk.x + (rk.x < 0 ? -rk.r * 0.92 : rk.r * 0.92), z: rk.z - rk.r * 0.45, s: 0.88 + rand() * 0.42 })),
+    { x: -14.2, z: -11.6, s: 1.25 }, { x: -16.6, z: -14.1, s: 1.35 },
+    { x: 14.3, z: -10.8, s: 1.18 }, { x: 16.9, z: -13.4, s: 1.28 },
+    { x: -12.6, z: 5.8, s: 1.12 }, { x: 12.8, z: 5.7, s: 1.12 },
+    { x: -6.8, z: 5.9, s: 0.95 }, { x: 6.9, z: 5.8, s: 0.95 },
   ];
-  const bushInst = new THREE.InstancedMesh(bushGeo, bushInstMat, bushAnchors.length);
-  bushInst.castShadow = quality === 'high';
-  bushInst.receiveShadow = true;
+  const bushKeyA = style === 'frost_citadel' ? 'env/bush_snow_1' : 'env/bush_1';
+  const bushKeyB = style === 'frost_citadel' ? 'env/bush_snow_1' : 'env/bush_2';
+  const bushTfA = [];
+  const bushTfB = [];
   bushAnchors.forEach((ba, i) => {
-    dummy.position.set(ba.x, terrainHeightAt(ba.x, ba.z) - 0.04, ba.z);
-    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-    dummy.scale.set(ba.s, ba.s * (0.85 + rand() * 0.25), ba.s);
-    dummy.updateMatrix();
-    bushInst.setMatrixAt(i, dummy.matrix);
-    colorTmp.setHSL(ch + (rand() - 0.5) * 0.05, cs + 0.06, cl + 0.06 + rand() * 0.08);
-    bushInst.setColorAt(i, colorTmp);
+    const tf = {
+      x: ba.x,
+      y: terrainHeightAt(ba.x, ba.z) - 0.05,
+      z: ba.z,
+      rotY: rand() * Math.PI * 2,
+      scale: ba.s,
+      tint: treeTintPool[i % treeTintPool.length],
+    };
+    if (i % 2 === 0) bushTfA.push(tf);
+    else bushTfB.push(tf);
   });
-  envRoot.add(bushInst);
+  const bushInstMeshes = [];
+  for (const [key, list] of [[bushKeyA, bushTfA], [bushKeyB, bushTfB]]) {
+    const grp = AssetLibrary.createInstancedGroup(key, list, {
+      windUniforms,
+      swayStrength: 0.07,
+      castShadow: quality === 'high',
+      receiveShadow: true,
+      tintColor: style === 'volcano_bastion' ? 0x6e3628 : style === 'moonveil_sanctuary' ? 0x4ab5ad : style === 'shadowclaw_keep' ? 0x633b85 : undefined,
+      tintStrength: style === 'kingdom' || style === 'frost_citadel' ? 0 : 0.6,
+    });
+    if (grp) {
+      envRoot.add(grp);
+      grp.traverse((c) => { if (c.isInstancedMesh) bushInstMeshes.push({ mesh: c, max: list.length }); });
+    }
+  }
+  let bushInst = null;
+  if (bushInstMeshes.length === 0) {
+    const bushGeo = createBushClusterGeometry();
+    const bushInstMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.84 });
+    bushInst = new THREE.InstancedMesh(bushGeo, bushInstMat, bushAnchors.length);
+    bushAnchors.forEach((ba, i) => {
+      dummy.position.set(ba.x, terrainHeightAt(ba.x, ba.z) - 0.04, ba.z);
+      dummy.scale.setScalar(ba.s * 0.75);
+      dummy.updateMatrix();
+      bushInst.setMatrixAt(i, dummy.matrix);
+    });
+    envRoot.add(bushInst);
+  }
 
   // 3D Mushroom Clusters tucked organically beside boulders, stumps, and tree roots
   const { stems: shroomStemsGeo, caps: shroomCapsGeo } = createMushroomClusterGeometry();
@@ -1672,8 +1965,28 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
   });
   envRoot.add(shroomStemsInst, shroomCapsInst);
 
-  // C. Area-Driven GPU Wind-Swaying 5-Blade Grass Tufts (65% clustered naturally around groves, boulders, banks & road edges!)
-  const maxGrass = 560;
+  // Floating Moat Lilypads along Forest & Moonlit riverbanks (fitAxis: 'max' so delicate flat pads never stretch!)
+  if (style === 'kingdom' || style === 'moonveil_sanctuary') {
+    const lilySpots = [
+      -17.5, -14.2, -11.8, -8.4, -5.6, 5.8, 8.9, 12.4, 15.1, 18.2,
+    ].map((lx, i) => ({
+      x: lx,
+      y: -0.17,
+      z: 9.4 + Math.sin(lx * 0.14) * 0.7 + (i % 2 === 0 ? -1.15 : 1.05),
+      rotY: rand() * Math.PI * 2,
+      scale: 0.78 + rand() * 0.34,
+    }));
+    const lilyGrp = AssetLibrary.createInstancedGroup('env/lilypad', lilySpots, {
+      fitAxis: 'max',
+      castShadow: false,
+      receiveShadow: true,
+      disableWind: true,
+    });
+    if (lilyGrp) envRoot.add(lilyGrp);
+  }
+
+  // C. Area-Driven GPU Wind-Swaying 5-Blade Grass Tufts + Sculpted Quaternius Fern/Plant Clumps!
+  const maxGrass = 520;
   const grassGeo = createGrassTuftGeometry();
   const grassMat = new THREE.MeshStandardMaterial({
     color: envCfg.grassColor,
@@ -1693,30 +2006,27 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
   for (let i = 0; i < maxGrass; i++) {
     let gx, gz;
     if (i < maxGrass * 0.42) {
-      // Cluster naturally around boulders, tree groves, and landmarks
       const anc = grassClusterAnchors[i % grassClusterAnchors.length];
       const ang = rand() * Math.PI * 2;
       const dist = 0.75 + rand() * anc.r;
       gx = anc.x + Math.cos(ang) * dist;
       gz = anc.z + Math.sin(ang) * dist;
     } else if (i < maxGrass * 0.66) {
-      // Hug cobblestone road borders & riverbank curbs for crisp natural transition
       if (i % 2 === 0) {
         gz = -21 + rand() * 26;
         const rcx = roadCenterXAt(gz);
-        gx = rcx + (rand() < 0.5 ? -1 : 1) * (2.55 + rand() * 1.4);
+        gx = rcx + (rand() < 0.5 ? -1 : 1) * (2.65 + rand() * 1.4);
       } else {
         gx = (rand() < 0.5 ? -1 : 1) * (3.6 + rand() * 17.5);
         gz = 6.1 + Math.sin(gx * 0.14) * 0.7 - rand() * 1.2;
       }
     } else {
-      // Lightly dot open meadow while keeping combat lane clean & readable
       gx = (rand() - 0.5) * 40;
       gz = -21 + rand() * 26;
     }
     const rcx = roadCenterXAt(gz);
-    if (Math.abs(gz - 9.4) < 2.6 || (Math.abs(gx - rcx) < 2.25 && gz > -22) || (Math.abs(gx) < 3.4 && gz > 5.0)) {
-      gx = (rand() < 0.5 ? -1 : 1) * (4.4 + rand() * 15.5);
+    if (Math.abs(gz - 9.4) < 2.6 || (Math.abs(gx - rcx) < 2.45 && gz > -22) || (Math.abs(gx) < 3.4 && gz > 5.0)) {
+      gx = (rand() < 0.5 ? -1 : 1) * (4.6 + rand() * 15.5);
       gz = -19 + rand() * 23.5;
     }
     const gScale = 0.72 + rand() * 0.85;
@@ -1730,161 +2040,216 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
   }
   envRoot.add(grassMesh);
 
-  // D. Composed 3D Wildflower / Glowing Blossom Patches (grouped near groves, landmarks & banks!)
-  const flowerCount = 84;
-  const flowerGeo = createFlowerClusterGeometry();
-  const flowerMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    emissive: style === 'moonveil_sanctuary' || style === 'shadowclaw_keep' || style === 'volcano_bastion' ? new THREE.Color(envCfg.weatherColor) : new THREE.Color(0x000000),
-    emissiveIntensity: style === 'moonveil_sanctuary' ? 0.65 : style === 'volcano_bastion' || style === 'shadowclaw_keep' ? 0.45 : 0,
-    roughness: 0.58,
-  });
-  const flowerMesh = new THREE.InstancedMesh(flowerGeo, flowerMat, flowerCount);
-  const flowerPalette = (envCfg.terrainPalette && envCfg.terrainPalette.specks) || ['#f6d96b', '#f5f0dc', '#eb96b4', '#94c8f5'];
+  // D. Real CC0 Quaternius Wildflower Patches & Forest Ferns clustered around groves, rocks & riverbanks!
+  const flowerCount = 56;
+  const flowerTfs = [];
+  const plantTfs = [];
   for (let i = 0; i < flowerCount; i++) {
     const anc = grassClusterAnchors[i % grassClusterAnchors.length];
     const ang = rand() * Math.PI * 2;
-    const dist = 1.1 + rand() * (anc.r + 1.1);
+    const dist = 1.15 + rand() * (anc.r + 1.1);
     let fx = anc.x + Math.cos(ang) * dist;
-    let fz = Math.min(6.1, anc.z + Math.sin(ang) * dist);
-    if (Math.abs(fx - roadCenterXAt(fz)) < 2.5) fx += fx < 0 ? -2.6 : 2.6;
-    const fs = 0.72 + rand() * 0.58;
-    dummy.position.set(fx, terrainHeightAt(fx, fz), fz);
-    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-    dummy.scale.setScalar(fs);
-    dummy.updateMatrix();
-    flowerMesh.setMatrixAt(i, dummy.matrix);
-    colorTmp.set(flowerPalette[Math.floor(i / 4) % flowerPalette.length]);
-    flowerMesh.setColorAt(i, colorTmp);
+    let fz = Math.min(6.0, anc.z + Math.sin(ang) * dist);
+    if (Math.abs(fx - roadCenterXAt(fz)) < 2.8) fx += fx < 0 ? -2.8 : 2.8;
+    const tf = {
+      x: fx,
+      y: terrainHeightAt(fx, fz) - 0.02,
+      z: fz,
+      rotY: rand() * Math.PI * 2,
+      scale: 0.55 + rand() * 0.42,
+      tint: treeTintPool[i % treeTintPool.length],
+    };
+    if (i % 2 === 0) flowerTfs.push(tf);
+    else plantTfs.push(tf);
   }
-  envRoot.add(flowerMesh);
+  const floraInstMeshes = [];
+  if (style !== 'volcano_bastion') {
+    const flGrp = AssetLibrary.createInstancedGroup('env/flowers', flowerTfs, {
+      windUniforms,
+      swayStrength: 0.09,
+      castShadow: false,
+      receiveShadow: true,
+    });
+    if (flGrp) {
+      envRoot.add(flGrp);
+      flGrp.traverse((c) => { if (c.isInstancedMesh) floraInstMeshes.push({ mesh: c, max: flowerTfs.length }); });
+    }
+    const plGrp = AssetLibrary.createInstancedGroup('env/plant_1', plantTfs, {
+      windUniforms,
+      swayStrength: 0.09,
+      castShadow: false,
+      receiveShadow: true,
+      tintColor: style === 'frost_citadel' ? 0xb5e2f5 : style === 'moonveil_sanctuary' ? 0x52d8cc : style === 'shadowclaw_keep' ? 0x7b56a8 : undefined,
+      tintStrength: style === 'kingdom' ? 0 : 0.62,
+    });
+    if (plGrp) {
+      envRoot.add(plGrp);
+      plGrp.traverse((c) => { if (c.isInstancedMesh) floraInstMeshes.push({ mesh: c, max: plantTfs.length }); });
+    }
+  }
+  let flowerMesh = null;
+  if (floraInstMeshes.length === 0 && style !== 'volcano_bastion') {
+    const flowerGeo = createFlowerClusterGeometry();
+    const flowerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.58 });
+    flowerMesh = new THREE.InstancedMesh(flowerGeo, flowerMat, flowerTfs.length);
+    flowerTfs.forEach((tf, i) => {
+      dummy.position.set(tf.x, tf.y, tf.z);
+      dummy.scale.setScalar(tf.scale);
+      dummy.updateMatrix();
+      flowerMesh.setMatrixAt(i, dummy.matrix);
+    });
+    envRoot.add(flowerMesh);
+  }
 
-  // E. Environmental Storytelling Props (Lantern Road Posts, Fallen Mossy Logs, Tree Stumps, Ancient Stone Ruins)
-  const propGroup = new THREE.Group();
-  envRoot.add(propGroup);
+  // E. Environmental Storytelling Props using REAL CC0 Quaternius & KayKit GLBs!
+  // 1) Roadside Timber Fences lining the royal road approaches & bends (Quaternius Fence GLB!)
+  const fencePlacements = [
+    { x: -3.9, z: 4.8, rotY: 0.14 },
+    { x: 3.9, z: 4.8, rotY: -0.14 },
+    { x: -4.6, z: 1.5, rotY: 0.28 },
+    { x: 4.5, z: 1.6, rotY: -0.22 },
+    { x: -5.4, z: -5.6, rotY: 0.08 },
+    { x: 4.8, z: -9.8, rotY: -0.26 },
+    { x: -4.2, z: -15.4, rotY: 0.18 },
+    { x: 4.9, z: -15.2, rotY: -0.18 },
+  ].map((fp) => ({
+    x: fp.x,
+    y: terrainHeightAt(fp.x, fp.z) - 0.03,
+    z: fp.z,
+    rotY: Math.PI / 2 + fp.rotY,
+    scale: 1.05,
+    scaleX: 1.05,
+    scaleZ: 2.2,
+  }));
+  const fenceGrp = AssetLibrary.createInstancedGroup('props/fence', fencePlacements, {
+    castShadow: quality === 'high',
+    receiveShadow: true,
+    disableWind: true,
+    tintColor: style === 'frost_citadel' ? 0xcce0f0 : style === 'volcano_bastion' ? 0x5c443e : undefined,
+    tintStrength: style === 'kingdom' ? 0 : 0.45,
+  });
+  if (fenceGrp) envRoot.add(fenceGrp);
 
-  // 1) Carved Wooden Lantern Posts lining the cobblestone approach road (zero dynamic lights — emissive glow only!)
+  // 2) Roadside Medieval Standing Torch Lanterns (KayKit torch_lit GLB — warm flame glow, zero extra dynamic lights!)
   const lanternCoords = [
-    [-4.1, 4.4], [4.1, 4.4],
-    [-4.8, -3.5], [4.8, -3.5],
-    [-4.2, -12.5], [4.4, -12.5],
+    [-3.7, 3.6], [3.7, 3.6],
+    [-4.5, -3.4], [4.5, -3.4],
+    [-3.9, -12.2], [4.1, -12.2],
   ];
-  const postGeo = new THREE.CylinderGeometry(0.09, 0.12, 1.85, 6);
-  const armGeo = new THREE.BoxGeometry(0.55, 0.09, 0.09);
-  const lampGeo = new THREE.OctahedronGeometry(0.2, 0);
-  for (const [lx, lz] of lanternCoords) {
-    const lg = new THREE.Group();
-    const ly = terrainHeightAt(lx, lz);
-    lg.position.set(lx, ly, lz);
-    const dir = lx < 0 ? 1 : -1;
-    const post = new THREE.Mesh(postGeo, woodMat);
-    post.position.y = 0.92;
-    post.castShadow = quality === 'high';
-    const arm = new THREE.Mesh(armGeo, woodMat);
-    arm.position.set(dir * 0.24, 1.72, 0);
-    const lamp = new THREE.Mesh(lampGeo, windowGlowMat);
-    lamp.position.set(dir * 0.45, 1.48, 0);
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.16, 4), ironMat);
-    cap.position.set(dir * 0.45, 1.66, 0);
-    lg.add(post, arm, lamp, cap);
-    propGroup.add(lg);
-  }
-
-  // 2) Fallen Mossy Logs & Carved Tree Stumps on meadow flanks (dedicated non-vertexColor bark material so never black!)
-  const barkPropMat = new THREE.MeshStandardMaterial({
-    color: envCfg.treeTrunk,
-    normalMap: rockMaps.normalMap,
-    normalScale: new THREE.Vector2(0.75, 0.75),
-    roughness: 0.9,
+  const lanternTfs = lanternCoords.map(([lx, lz]) => ({
+    x: lx,
+    y: terrainHeightAt(lx, lz) - 0.02,
+    z: lz,
+    rotY: lx < 0 ? 0.3 : -0.3,
+    scale: 1.72,
+  }));
+  const lanternGrp = AssetLibrary.createInstancedGroup('castle/torch_lit', lanternTfs, {
+    castShadow: quality === 'high',
+    receiveShadow: true,
+    disableWind: true,
   });
-  const stumpTopMat = new THREE.MeshStandardMaterial({
-    color: style === 'volcano_bastion' ? 0x523934 : 0xc7a070,
-    roughness: 0.85,
-  });
-  const logSpots = [
-    [-16.8, -4.2, 0.65],
-    [16.4, -12.4, -0.82],
-    [-17.2, -13.6, 1.15],
-  ];
-  for (const [lx, lz, rot] of logSpots) {
-    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 2.6, 8), barkPropMat);
-    log.position.set(lx, terrainHeightAt(lx, lz) + 0.22, lz);
-    log.rotation.set(0, rot, Math.PI / 2);
-    log.castShadow = quality === 'high';
-    propGroup.add(log);
-  }
-  const stumpSpots = [[-13.8, -1.6], [13.6, -15.4], [-10.2, 3.8], [11.5, 4.1]];
-  for (const [sx, sz] of stumpSpots) {
-    const sy = terrainHeightAt(sx, sz);
-    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.48, 0.56, 8), barkPropMat);
-    st.position.set(sx, sy + 0.24, sz);
-    st.castShadow = quality === 'high';
-    const topRing = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 8), stumpTopMat);
-    topRing.position.set(sx, sy + 0.52, sz);
-    propGroup.add(st, topRing);
-  }
+  if (lanternGrp) envRoot.add(lanternGrp);
 
-  // 3) Recognizable Gameplay-Visible Landmarks on Left & Right Flanks!
-  // Landmark A (Upper-Left Knoll): Ancient Cat-Kingdom Waystone Shrine with glowing rune crystal
+  // 3) Sculpted Mossy/Snow Fallen Logs & Tree Stumps (Quaternius WoodLog & TreeStump GLBs!)
+  const logKey = style === 'frost_citadel' ? 'env/log_snow' : 'env/log_moss';
+  const stumpKey = style === 'frost_citadel' ? 'env/stump_snow' : 'env/stump_moss';
+  const logTfs = [
+    [-16.4, -4.4, 0.65],
+    [16.2, -12.6, -0.82],
+    [-17.0, -13.8, 1.15],
+  ].map(([lx, lz, rot]) => ({
+    x: lx,
+    y: terrainHeightAt(lx, lz) - 0.05,
+    z: lz,
+    rotY: rot,
+    scale: 2.35,
+  }));
+  const logInstGrp = AssetLibrary.createInstancedGroup(logKey, logTfs, {
+    fitAxis: 'max',
+    castShadow: quality === 'high',
+    receiveShadow: true,
+    disableWind: true,
+  });
+  if (logInstGrp) envRoot.add(logInstGrp);
+
+  const stumpTfs = [[-13.8, -1.6], [13.6, -15.4], [-10.2, 3.8], [11.5, 4.1]].map(([sx, sz], i) => ({
+    x: sx,
+    y: terrainHeightAt(sx, sz) - 0.04,
+    z: sz,
+    rotY: i * 1.4,
+    scale: 0.78 + (i % 2) * 0.16,
+  }));
+  const stumpInstGrp = AssetLibrary.createInstancedGroup(stumpKey, stumpTfs, {
+    castShadow: quality === 'high',
+    receiveShadow: true,
+    disableWind: true,
+  });
+  if (stumpInstGrp) envRoot.add(stumpInstGrp);
+
+  // 4) Recognizable Fantasy Landmarks on Left & Right Flanks (Real CC0 KayKit + Quaternius GLBs!)
+  // Landmark A (Upper-Left Knoll): Ancient Ruined Cat-Kingdom Guard Shrine (KayKit decorated pillars + stone rubble + floating crystal!)
   const shrineGrp = new THREE.Group();
   shrineGrp.position.set(-15.5, terrainHeightAt(-15.5, -13.2), -13.2);
-  shrineGrp.rotation.y = 0.45;
-  const dais1 = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.95, 0.34, 8), darkStoneMat);
-  dais1.position.y = 0.17;
-  const dais2 = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.38, 0.28, 8), trimStoneMat);
-  dais2.position.y = 0.46;
-  const shPillarL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.65, 0.55), stoneMat);
-  shPillarL.position.set(-0.98, 1.65, 0);
-  shPillarL.castShadow = quality === 'high';
-  const shPillarR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.35, 0.55), stoneMat);
-  shPillarR.position.set(0.98, 1.5, 0);
-  shPillarR.castShadow = quality === 'high';
-  const shArch = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.44, 0.68), trimStoneMat);
-  shArch.position.set(0, 3.05, 0);
-  shArch.rotation.z = -0.06;
-  for (const es of [-1, 1]) {
-    const shEar = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.54, 4), trimStoneMat);
-    shEar.position.set(es * 0.72, 3.5, 0);
-    shEar.rotation.y = Math.PI / 4;
-    shrineGrp.add(shEar);
+  shrineGrp.rotation.y = 0.48;
+  const rPillarL = AssetLibrary.instantiateStatic('castle/pillar_decorated', 3.1, { tintColor: pillarTint, tintStrength: 0.45, castShadow: quality === 'high' });
+  const rPillarR = AssetLibrary.instantiateStatic('castle/pillar_decorated', 2.4, { tintColor: pillarTint, tintStrength: 0.45, castShadow: quality === 'high' });
+  const rRubble = AssetLibrary.instantiateStatic('castle/rubble_large', 1.45, { tintColor: pillarTint, tintStrength: 0.45, castShadow: quality === 'high' });
+  if (rPillarL && rPillarR && rRubble) {
+    rPillarL.position.set(-1.05, 0, 0);
+    rPillarR.position.set(1.05, 0, 0.15);
+    rPillarR.rotation.z = -0.14;
+    rRubble.position.set(0.2, 0, -0.75);
+    rRubble.scale.multiplyScalar(0.75);
+    shrineGrp.add(rPillarL, rPillarR, rRubble);
   }
-  const shCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), windowGlowMat);
-  shCrystal.scale.set(0.85, 1.45, 0.85);
-  shCrystal.position.set(0, 1.52, 0);
-  shrineGrp.add(dais1, dais2, shPillarL, shPillarR, shArch, shCrystal);
-  propGroup.add(shrineGrp);
+  const shCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), windowGlowMat);
+  shCrystal.scale.set(0.85, 1.55, 0.85);
+  shCrystal.position.set(0, 1.55, 0);
+  shrineGrp.add(shCrystal);
+  animatedOrnaments.push({ mesh: shCrystal, kind: 'spinFloat', baseY: 1.55 });
+  envRoot.add(shrineGrp);
 
-  // Landmark B (Upper-Right Flank): Royal Timber Supply Post (Oak Barrels, Wagon Wheel, Signpost & Boundary Cairn)
+  // Landmark B (Upper-Right Flank): Royal Medieval Supply Outpost (Quaternius Well, Supply Cart, Barrels, Crates & Lit Bonfire!)
   const campGrp = new THREE.Group();
-  campGrp.position.set(15.6, terrainHeightAt(15.6, -12.0), -12.0);
+  campGrp.position.set(15.4, terrainHeightAt(15.4, -12.0), -12.0);
   campGrp.rotation.y = -0.52;
-  const cairn = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.55, 0.92), stoneMat);
-  cairn.position.set(0, 0.78, 0);
-  cairn.castShadow = quality === 'high';
-  const cairnCap = new THREE.Mesh(new THREE.ConeGeometry(0.82, 0.58, 4).rotateY(Math.PI / 4), trimStoneMat);
-  cairnCap.position.set(0, 1.82, 0);
-  const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.08, 6, 12), woodMat);
-  wheelRim.position.set(-0.62, 0.66, 0.54);
-  wheelRim.rotation.y = 0.25;
-  wheelRim.rotation.x = -0.22;
-  for (let b = 0; b < 2; b++) {
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.84, 9), woodMat);
-    barrel.position.set(0.85 + b * 0.65, 0.42, 0.25 - b * 0.4);
-    barrel.castShadow = quality === 'high';
-    const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.032, 5, 10).rotateX(Math.PI / 2), ironMat);
-    hoop.position.set(0.85 + b * 0.65, 0.58, 0.25 - b * 0.4);
-    campGrp.add(barrel, hoop);
+  const campItems = [
+    ['props/well', 2.35, -0.8, 0, -0.4, 0.3],
+    ['props/cart', 1.55, 1.3, 0, 0.7, -0.85],
+    ['props/barrel', 0.92, 0.35, 0, 1.05, 0.2],
+    ['props/crate', 0.86, 1.05, 0, -0.75, 0.45],
+    ['props/bonfire_lit', 0.72, -0.65, 0, 1.35, 0],
+  ];
+  for (const [key, h, cx, cy, cz, ry] of campItems) {
+    const inst = AssetLibrary.instantiateStatic(key, h, { castShadow: quality === 'high', receiveShadow: true });
+    if (inst) {
+      inst.position.set(cx, cy, cz);
+      inst.rotation.y = ry;
+      campGrp.add(inst);
+    }
   }
-  const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.85, 6), woodMat);
-  signPost.position.set(-1.2, 0.92, -0.55);
-  const signBoard = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.32, 0.08), woodMat);
-  signBoard.position.set(-0.92, 1.55, -0.55);
-  signBoard.rotation.y = 0.2;
-  campGrp.add(cairn, cairnCap, wheelRim, signPost, signBoard);
-  propGroup.add(campGrp);
+  envRoot.add(campGrp);
 
-  // Batch all static environmental storytelling props into 1 draw call per material!
-  batchGroupByMaterial(propGroup);
+  // Landmark C (Forward Courtyard Training Corner & Distant Ridge Watchtowers!)
+  const trainSpecs = [
+    ['props/dummy', 1.52, -10.2, 4.9, 0.55],
+    ['props/barrel', 0.92, -11.4, 4.6, 0.3],
+    ['props/crate', 0.86, 10.6, 4.8, -0.45],
+    ['props/watchtower', 6.4, -22.5, -18.5, 0.35],
+    ['props/watchtower', 6.2, 22.8, -17.8, -0.42],
+  ];
+  for (const [key, h, tx, tz, ry] of trainSpecs) {
+    const inst = AssetLibrary.instantiateStatic(key, h, {
+      castShadow: quality === 'high',
+      receiveShadow: true,
+      colorOverrides: key === 'props/watchtower' ? { celing: castlePalette.tile } : undefined,
+    });
+    if (inst) {
+      inst.position.set(tx, terrainHeightAt(tx, tz) - 0.04, tz);
+      inst.rotation.y = ry;
+      envRoot.add(inst);
+    }
+  }
 
   // 4B. Drifting 3D Floating Leaves / Luminous Petals across breeze (selective, subtle & hidden on Low!)
   if (style === 'kingdom' || style === 'moonveil_sanctuary') {
@@ -2185,9 +2550,15 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
       animatedLeaves[i].mesh.visible = q !== 'low';
     }
     windUniforms.uWindAmp.value = q === 'low' ? 0.0 : q === 'medium' ? 0.72 : 1.0;
-    grassMesh.count = q === 'low' ? 105 : q === 'medium' ? 260 : maxGrass;
-    flowerMesh.count = q === 'low' ? 28 : q === 'medium' ? 54 : flowerCount;
-    bushInst.count = q === 'low' ? Math.min(bushAnchors.length, 12) : bushAnchors.length;
+    grassMesh.count = q === 'low' ? 96 : q === 'medium' ? 240 : maxGrass;
+    if (flowerMesh) flowerMesh.count = q === 'low' ? 14 : q === 'medium' ? 24 : flowerTfs.length;
+    for (const fl of floraInstMeshes) {
+      fl.mesh.count = q === 'low' ? Math.ceil(fl.max * 0.45) : q === 'medium' ? Math.ceil(fl.max * 0.75) : fl.max;
+    }
+    if (bushInst) bushInst.count = q === 'low' ? Math.min(bushAnchors.length, 12) : bushAnchors.length;
+    for (const bs of bushInstMeshes) {
+      bs.mesh.count = q === 'low' ? Math.ceil(bs.max * 0.55) : bs.max;
+    }
     cobbleInst.count = q === 'low' ? Math.floor(cobbleSpots.length * 0.72) : cobbleSpots.length;
     activeMoteCount = q === 'low' ? Math.floor(moteCount * 0.35) : q === 'medium' ? Math.floor(moteCount * 0.65) : moteCount;
     moteGeo.setDrawRange(0, activeMoteCount);
@@ -2200,7 +2571,7 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
     const seenMat = new Set();
     const seenTex = new Set();
     envRoot.traverse((obj) => {
-      if (obj.geometry && !seenGeo.has(obj.geometry)) {
+      if (obj.geometry && !obj.geometry.userData?.sharedAsset && !seenGeo.has(obj.geometry)) {
         seenGeo.add(obj.geometry);
         obj.geometry.dispose();
       }
@@ -2210,7 +2581,7 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
           if (!mat || seenMat.has(mat)) continue;
           seenMat.add(mat);
           for (const val of Object.values(mat)) {
-            if (val && val.isTexture && !seenTex.has(val)) {
+            if (val && val.isTexture && !val.userData?.sharedAsset && !seenTex.has(val)) {
               seenTex.add(val);
               val.dispose();
             }
@@ -2222,8 +2593,10 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
         obj.dispose();
       }
     });
-    if (scene.environment === envRT.texture) scene.environment = null;
-    envRT.dispose();
+    if (envRT) {
+      if (scene.environment === envRT.texture) scene.environment = null;
+      envRT.dispose();
+    }
   }
 
   return {

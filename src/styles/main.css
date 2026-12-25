@@ -1061,8 +1061,8 @@ button:disabled {
 }
 
 .wave-card {
-  padding: 7px 11px 9px;
-  min-width: 236px;
+  padding: 8px 12px 10px;
+  min-width: 244px;
 }
 
 .wave-head {
@@ -1071,16 +1071,16 @@ button:disabled {
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 7px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .stage-chip {
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: var(--r-sm);
   background: var(--pine);
   color: var(--ink);
   font-weight: 800;
-  font-size: 11px;
+  font-size: 11.5px;
   letter-spacing: 0.04em;
 }
 
@@ -1201,13 +1201,13 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
-  font-size: 12.5px;
+  padding: 6px 11px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
 .hud-label {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--ink-dim);
   font-weight: 600;
 }
@@ -1215,8 +1215,8 @@ button:disabled {
 .level-pill {
   flex-direction: column;
   align-items: stretch;
-  gap: 3px;
-  min-width: 128px;
+  gap: 4px;
+  min-width: 138px;
 }
 
 .level-head {
@@ -1227,13 +1227,13 @@ button:disabled {
 }
 
 .xp-text {
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: var(--ink-dim);
   font-variant-numeric: tabular-nums;
 }
 
 .mini-bar {
-  height: 5px;
+  height: 6px;
   border-radius: 3px;
   background: #120f0d;
   overflow: hidden;
@@ -1247,19 +1247,21 @@ button:disabled {
 }
 
 .gold-pill {
-  padding: 6px 11px;
+  padding: 7px 12px;
+  min-height: 36px;
   border-color: var(--gold-deep);
-  font-size: 14px;
+  font-size: 14.5px;
   color: var(--gold-bright);
 }
 
 .hud-action-btn {
-  padding: 7px 10px;
+  min-height: 36px;
+  padding: 7px 12px;
   border-radius: var(--r-sm);
   border: 1.5px solid var(--oak-border);
   background: rgba(30, 25, 22, 0.94);
   color: var(--ink);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
   box-shadow: var(--shadow-hud);
   transition: background-color 0.14s ease, border-color 0.14s ease;
@@ -1454,7 +1456,7 @@ button:disabled {
 }
 
 .castle-title {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
 }
 
@@ -1466,19 +1468,19 @@ button:disabled {
 }
 
 .castle-hp-pct {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   color: var(--gold-bright);
 }
 
 .castle-hp-num {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--ink-dim);
 }
 
 .castle-track {
-  height: 11px;
+  height: 12px;
 }
 
 .hp-trail {
@@ -1510,8 +1512,8 @@ button:disabled {
 
 .nav-orb {
   position: relative;
-  width: 58px;
-  height: 58px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
   border: 2px solid var(--oak-border);
   background: rgba(30, 25, 22, 0.94);
@@ -1544,7 +1546,7 @@ button:disabled {
 .orb-abilities { border-color: #c79a38; }
 
 .orb-label {
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 800;
 }
 
@@ -1571,19 +1573,21 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 7px;
+  padding: 8px 8px;
   border-radius: var(--r-md);
   background: rgba(30, 25, 22, 0.94);
   border: 1.5px solid var(--oak-border);
   box-shadow: var(--shadow-hud);
-  width: 78px;
+  width: 82px;
+  max-height: calc(100vh - 156px);
+  overflow-y: auto;
 }
 
 .skill-dock-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 800;
   color: var(--ink-dim);
   padding: 0 2px;

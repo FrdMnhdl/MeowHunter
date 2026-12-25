@@ -216,8 +216,11 @@ export class EnemySystem {
     e.shieldTimer = 0;
     e.entranceTimer = isBoss ? (def.bossCategory === 'major' ? 0.95 : 0.72) : 0;
     e.entranceDur = e.entranceTimer;
+    e._attackAnimTimer = 0;
+    e._wasHitFlash = false;
 
     if (e.animRefs.chargeRing) e.animRefs.chargeRing.visible = false;
+    if (e.animRefs.rigged) e.animRefs.rigged.resetPose();
 
     e.root.visible = true;
     e.root.scale.setScalar(isBoss && def.bossCategory !== 'major' ? visualScale * 0.25 : visualScale);
@@ -288,18 +291,29 @@ export class EnemySystem {
     }
   }
 
-  // Play juicy pooled death knockback/topple/shrink animation while immediately removing from combat targeting!
+  // Play juicy pooled death animation (real skeletal Death clip on rigged GLBs, or knockback tumble on procedural models!)
   killWithAnimation(enemy) {
     enemy.active = false;
     if (this.activeBoss === enemy) this.activeBoss = null;
     if (enemy.animRefs.chargeRing) enemy.animRefs.chargeRing.visible = false;
-    enemy.deathTimer = enemy.isBoss ? 0.55 : 0.34;
-    enemy.deathDur = enemy.deathTimer;
-    enemy.deathVx = (Math.random() - 0.5) * 2.8;
-    enemy.deathVy = enemy.flying ? 1.2 : 4.2;
-    enemy.deathVz = -(2.2 + Math.random() * 1.8);
-    enemy.deathSpinX = (Math.random() < 0.5 ? -1 : 1) * 5.2;
-    enemy.deathSpinZ = (Math.random() - 0.5) * 6.5;
+    if (enemy.animRefs.rigged) {
+      enemy.animRefs.rigged.playState('death', 0.06, 1.35);
+      enemy.deathTimer = enemy.isBoss ? 0.92 : 0.62;
+      enemy.deathDur = enemy.deathTimer;
+      enemy.deathVx = (Math.random() - 0.5) * 1.1;
+      enemy.deathVy = 0;
+      enemy.deathVz = -0.9;
+      enemy.deathSpinX = 0;
+      enemy.deathSpinZ = 0;
+    } else {
+      enemy.deathTimer = enemy.isBoss ? 0.55 : 0.34;
+      enemy.deathDur = enemy.deathTimer;
+      enemy.deathVx = (Math.random() - 0.5) * 2.8;
+      enemy.deathVy = enemy.flying ? 1.2 : 4.2;
+      enemy.deathVz = -(2.2 + Math.random() * 1.8);
+      enemy.deathSpinX = (Math.random() < 0.5 ? -1 : 1) * 5.2;
+      enemy.deathSpinZ = (Math.random() - 0.5) * 6.5;
+    }
     this.dying.push(enemy);
   }
 
@@ -470,6 +484,7 @@ export class EnemySystem {
 
       // Dramatic Boss 3D Entrance Choreography (Major sky-drop slam / Middle ground-vortex surge!)
       if (e.entranceTimer > 0) {
+        if (e.animRefs.rigged) e.animRefs.rigged.mixer.update(dt);
         e.entranceTimer = Math.max(0, e.entranceTimer - dt);
         const p = 1 - e.entranceTimer / Math.max(0.01, e.entranceDur);
         const isMajor = e.def.bossCategory === 'major';
@@ -757,6 +772,10 @@ export class EnemySystem {
               e.attackTimer = 1.25;
               onCastleHit(e);
             }
+            if (e.animRefs.rigged) {
+              e._attackAnimTimer = 0.52;
+              e.animRefs.rigged.playState('attack', 0.08, 1.2);
+            }
           }
         }
       } else {
@@ -787,6 +806,10 @@ export class EnemySystem {
           if (e.attackTimer <= 0) {
             e.attackTimer = e.isBoss ? (e.bossPhase >= 2 ? 1.35 : 1.8) : 1.25;
             onCastleHit(e);
+            if (e.animRefs.rigged) {
+              e._attackAnimTimer = 0.52;
+              e.animRefs.rigged.playState('attack', 0.08, 1.2);
+            }
             if (e.isBoss) {
               this.vfx.spawnRing(e.x, 0.14, e.z + 1.2, e.def.accent || 0xff5a26, 4.8, 0.45, 1.8);
               this.audio.play('explosion');
@@ -890,10 +913,28 @@ export class EnemySystem {
         }
       }
 
-      // Procedural per-archetype lively locomotion animation (all seasonal enemies & 10 bosses!)
+      // Skeletal AnimationMixer playback for Rigged CC0 GLB enemies OR procedural locomotion for bespoke archetypes!
       const body = e.animRefs.bodyGroup;
       const arch = e.def.archetype || e.type;
-      if (arch === 'slime') {
+      if (e.animRefs.isRigged && e.animRefs.rigged) {
+        const rigCtrl = e.animRefs.rigged;
+        rigCtrl.mixer.update(dt);
+        if (e.rangedState === 'ATTACK' && e._attackAnimTimer <= 0) {
+          e._attackAnimTimer = 0.55;
+          rigCtrl.playState('attack', 0.08, 1.2);
+        }
+        if (e._attackAnimTimer > 0) {
+          e._attackAnimTimer = Math.max(0, e._attackAnimTimer - dt);
+        } else if (e.rangedState === 'AIM' || (e.navStage === 2 && !e.flying)) {
+          rigCtrl.playState('idle', 0.14, 1.0);
+        } else {
+          const speedRatio = Math.max(0.85, Math.min(1.65, Math.hypot(e.vx, e.vz) / 3.1));
+          rigCtrl.playState('walk', 0.15, e.flying ? 1.1 : speedRatio);
+        }
+        if (e.flying) {
+          body.position.y = Math.sin(elapsed * (e.isBoss ? 4.2 : 6.4) + e.phase) * 0.24;
+        }
+      } else if (arch === 'slime') {
         const hop = Math.abs(Math.sin(elapsed * 6.5 + e.phase));
         body.position.y = hop * 0.42;
         body.scale.set(1 + (1 - hop) * 0.14, 0.86 + hop * 0.24, 1 + (1 - hop) * 0.14);
@@ -1012,15 +1053,26 @@ export class EnemySystem {
         continue;
       }
       const p = 1 - d.deathTimer / d.deathDur; // 0 -> 1
-      d.deathVy -= 16 * dt;
-      d.x += d.deathVx * dt;
-      d.z += d.deathVz * dt;
-      d.y = Math.max(0, d.y + d.deathVy * dt);
-      d.root.position.set(d.x, d.y, d.z);
-      d.root.rotation.x += d.deathSpinX * dt;
-      d.root.rotation.z += d.deathSpinZ * dt;
-      const shrink = Math.max(0.05, d.scale * (1 - p * p));
-      d.root.scale.set(shrink * (1 + p * 0.25), shrink * (1 - p * 0.45), shrink * (1 + p * 0.25));
+      if (d.animRefs.isRigged && d.animRefs.rigged) {
+        d.animRefs.rigged.mixer.update(dt);
+        d.x += d.deathVx * dt * (1 - p);
+        d.z += d.deathVz * dt * (1 - p);
+        if (d.flying) d.y = Math.max(0, d.y - 6.5 * dt);
+        d.root.position.set(d.x, d.y, d.z);
+        const fadeStart = 0.68;
+        const shrink = p > fadeStart ? Math.max(0.05, d.scale * (1 - ((p - fadeStart) / (1 - fadeStart)) ** 2)) : d.scale;
+        d.root.scale.setScalar(shrink);
+      } else {
+        d.deathVy -= 16 * dt;
+        d.x += d.deathVx * dt;
+        d.z += d.deathVz * dt;
+        d.y = Math.max(0, d.y + d.deathVy * dt);
+        d.root.position.set(d.x, d.y, d.z);
+        d.root.rotation.x += d.deathSpinX * dt;
+        d.root.rotation.z += d.deathSpinZ * dt;
+        const shrink = Math.max(0.05, d.scale * (1 - p * p));
+        d.root.scale.set(shrink * (1 + p * 0.25), shrink * (1 - p * 0.45), shrink * (1 + p * 0.25));
+      }
     }
 
     // 3. Animate parabolic pop-out bounce, spin, sparkles & magnetize 3D loot drops

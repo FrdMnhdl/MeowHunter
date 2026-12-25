@@ -21,6 +21,7 @@ import {
 } from './data/gameData.js';
 import { TOTAL_LEVELS, getLevelConfig } from './data/levelConfigs.js';
 import { SpatialGrid } from './utils/SpatialGrid.js';
+import { AssetLibrary } from './utils/AssetLibrary.js';
 import { AudioManager } from './utils/AudioManager.js';
 import { CinematicDirector } from './utils/CinematicDirector.js';
 import { StorageManager } from './utils/StorageManager.js';
@@ -86,11 +87,11 @@ export class GameEngine {
     this._levelUpDelayTimer = 0;
     this._pendingVictoryInfo = null;
     this.cameraShake = 0;
-    // Locked top-down 3D camera direction (mathematically fixed, ZERO rotation/tilt ever!)
-    this._camDir = new THREE.Vector3(0, 32.5, 22.9).normalize();
-    this._defaultZoom = 40.5;
-    this._camTarget = new THREE.Vector3(0, 0, 2.2);
-    this._camDesiredTarget = new THREE.Vector3(0, 0, 2.2);
+    // Locked heroic isometric-top-down 3D camera direction (~49 deg elevation, full Cat Castle + Royal Road framed cleanly!)
+    this._camDir = new THREE.Vector3(0, 29.0, 25.0).normalize();
+    this._defaultZoom = 42.2;
+    this._camTarget = new THREE.Vector3(0, 0, 2.9);
+    this._camDesiredTarget = new THREE.Vector3(0, 0, 2.9);
     this._camZoom = this._defaultZoom;
     this._camDesiredZoom = this._defaultZoom;
     this._shakeOffset = new THREE.Vector3();
@@ -139,10 +140,11 @@ export class GameEngine {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.toneMappingExposure = 1.04;
     this.renderer.shadowMap.enabled = !isLow;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.info.autoReset = false;
+    AssetLibrary.setAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
   }
 
   _initScene() {
@@ -162,9 +164,9 @@ export class GameEngine {
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.17,
-      0.30,
-      1.28
+      0.15,
+      0.28,
+      1.34
     );
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
@@ -340,7 +342,7 @@ export class GameEngine {
       this._defaultZoom = 38.5;
     } else {
       this.camera.fov = aspect < 1.15 ? 43 : 38;
-      this._defaultZoom = aspect < 1.15 ? 43.0 : aspect < 1.45 ? 41.0 : 39.5;
+      this._defaultZoom = aspect < 1.15 ? 44.5 : aspect < 1.45 ? 43.0 : 42.0;
     }
     this._maxZoom = this._defaultZoom + 3.0; // Never zoom out far enough to expose empty edges
     this._minZoom = 17.0;
@@ -350,7 +352,7 @@ export class GameEngine {
 
   resetCamera(instant = false) {
     this._computeDefaultCamera();
-    this._camDesiredTarget.set(0, 0, 2.2);
+    this._camDesiredTarget.set(0, 0, 2.9);
     this._camDesiredZoom = this._defaultZoom;
     if (instant) {
       this._camTarget.copy(this._camDesiredTarget);

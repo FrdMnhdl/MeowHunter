@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createCatModel } from '../models/EntityModels.js';
+import { AssetLibrary } from '../utils/AssetLibrary.js';
 import {
   createBattlefieldTextures,
   createCastleStoneTexture,
@@ -111,10 +112,11 @@ export class MenuScene {
 
   _buildWorld(renderer) {
     const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    this._stoneTex = createCastleStoneTexture(maxAniso);
+    this._stoneTex = AssetLibrary.getPbrTextures('castle_stone', 3, 2) || createCastleStoneTexture(maxAniso);
     this._roofTex = createRoofTileTexture(maxAniso);
-    this._woodTex = createWoodTexture(maxAniso);
-    this._meadowTex = createBattlefieldTextures(maxAniso);
+    this._woodTex = AssetLibrary.getPbrTextures('wood_plank', 2, 2) || createWoodTexture(maxAniso);
+    this._meadowTex = AssetLibrary.getPbrTextures('grass', 14, 14) || createBattlefieldTextures(maxAniso);
+    this._cobbleTex = AssetLibrary.getPbrTextures('cobble', 3, 3);
 
     // Textured rolling fantasy meadow extending softly into horizon hills
     const groundGeo = new THREE.CircleGeometry(72, 56);
@@ -134,34 +136,49 @@ export class MenuScene {
     const groundMat = new THREE.MeshStandardMaterial({
       map: this._meadowTex.map,
       normalMap: this._meadowTex.normalMap,
-      normalScale: new THREE.Vector2(0.55, 0.55),
+      normalScale: new THREE.Vector2(0.82, 0.82),
       roughnessMap: this._meadowTex.roughnessMap,
+      color: this._meadowTex.map?.userData?.sharedAsset ? 0x8bd164 : 0xffffff,
       roughness: 0.94,
     });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    // Distant layered mountain silhouettes framing the sunlit sky
-    const mtFarMat = new THREE.MeshStandardMaterial({ color: 0x6c8ca8, roughness: 0.95 });
-    const mtNearMat = new THREE.MeshStandardMaterial({ color: 0x527a57, roughness: 0.92 });
-    const peaks = [
-      [-46, -54, 18, 22, true], [-22, -62, 22, 27, true], [6, -64, 24, 29, true],
-      [34, -58, 20, 24, true], [56, -48, 17, 20, true],
-      [-34, -36, 13, 11, false], [32, -38, 14, 12, false], [-52, -24, 15, 10, false],
+    // Distant sculpted mountain peaks framing the golden-hour sky (Quaternius CC0 GLB!)
+    const peakData = [
+      [-46, -52, 22, 0.4], [-22, -58, 27, 1.5], [6, -60, 29, 2.7],
+      [34, -56, 24, 0.9], [54, -46, 20, 4.1],
+      [-34, -34, 13, 2.1], [32, -36, 14, 3.6],
     ];
-    for (const [mx, mz, mr, mh, isFar] of peaks) {
-      const m = new THREE.Mesh(new THREE.ConeGeometry(mr, mh, 7), isFar ? mtFarMat : mtNearMat);
-      m.position.set(mx, mh * 0.42, mz);
-      m.rotation.y = mx * 0.2;
-      this.scene.add(m);
+    let addedMtn = false;
+    for (const [mx, mz, mh, rot] of peakData) {
+      const mtn = AssetLibrary.instantiateStatic('props/mountain_single', mh, { castShadow: false, receiveShadow: false });
+      if (mtn) {
+        mtn.position.set(mx, -0.5, mz);
+        mtn.rotation.y = rot;
+        mtn.scale.x *= 1.35;
+        mtn.scale.z *= 1.25;
+        this.scene.add(mtn);
+        addedMtn = true;
+      }
+    }
+    if (!addedMtn) {
+      const mtFarMat = new THREE.MeshStandardMaterial({ color: 0x6c8ca8, roughness: 0.95 });
+      for (const [mx, mz, mh] of peakData) {
+        const m = new THREE.Mesh(new THREE.ConeGeometry(mh * 0.8, mh, 7), mtFarMat);
+        m.position.set(mx, mh * 0.42, mz);
+        this.scene.add(m);
+      }
     }
 
-    // Warm cobblestone royal courtyard & stone pathway
+    // Warm Poly Haven cobblestone royal courtyard & stone pathway
     const plazaMat = new THREE.MeshStandardMaterial({
-      map: this._stoneTex.map,
+      map: this._cobbleTex ? this._cobbleTex.map : this._stoneTex.map,
+      normalMap: this._cobbleTex ? this._cobbleTex.normalMap : this._stoneTex.normalMap,
+      roughnessMap: this._cobbleTex ? this._cobbleTex.roughnessMap : this._stoneTex.roughnessMap,
       color: 0xe6d6bc,
-      roughness: 0.82,
+      roughness: 0.86,
     });
     const courtyard = new THREE.Mesh(new THREE.CylinderGeometry(7.8, 8.3, 0.12, 32), plazaMat);
     courtyard.position.set(0, 0.05, 1.2);
@@ -169,7 +186,11 @@ export class MenuScene {
     this.scene.add(courtyard);
 
     // Cobblestone stepping path leading forward toward viewer
-    const stepMat = new THREE.MeshStandardMaterial({ color: 0xd9c7aa, roughness: 0.85 });
+    const stepMat = new THREE.MeshStandardMaterial({
+      map: this._cobbleTex ? this._cobbleTex.map : null,
+      color: 0xd9c7aa,
+      roughness: 0.85,
+    });
     for (let s = 0; s < 5; s++) {
       const st = new THREE.Mesh(new THREE.CylinderGeometry(1.15 - s * 0.05, 1.2, 0.09, 10), stepMat);
       st.position.set(Math.sin(s * 0.6) * 0.7, 0.05, 8.8 + s * 2.1);
@@ -178,7 +199,7 @@ export class MenuScene {
       this.scene.add(st);
     }
 
-    // Animated shimmering Royal Garden Pond + wooden fishing jetty + lily pads
+    // Animated shimmering Royal Garden Pond + wooden fishing jetty + sculpted lily pads & rim boulders
     this._pondUniforms = { uTime: { value: 0 } };
     const pondMat = new THREE.ShaderMaterial({
       transparent: true,
@@ -206,7 +227,6 @@ export class MenuScene {
     pond.scale.set(1.18, 1, 0.84);
     this.scene.add(pond);
 
-    // Wooden mini pier beside the Fishing Cat
     const jettyMat = new THREE.MeshStandardMaterial({
       map: this._woodTex.map,
       normalMap: this._woodTex.normalMap,
@@ -219,65 +239,60 @@ export class MenuScene {
     jetty.receiveShadow = true;
     this.scene.add(jetty);
 
-    // Pond rim boulders & floating lily pads
-    const pondRimMat = new THREE.MeshStandardMaterial({ color: 0x948d81, roughness: 0.86 });
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 0), pondRimMat);
-      stone.position.set(8.3 + Math.cos(a) * 4.2, 0.18, 5.2 + Math.sin(a) * 3.0);
-      stone.scale.set(1.15, 0.56, 0.95);
-      stone.castShadow = true;
-      this.scene.add(stone);
+    const pondRimKeys = ['env/rock_moss_1', 'env/rock_moss_2', 'env/rock_moss_3'];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const rk = AssetLibrary.instantiateStatic(pondRimKeys[i % 3], 0.65 + (i % 3) * 0.16, { castShadow: true });
+      if (rk) {
+        rk.position.set(8.3 + Math.cos(a) * 4.25, 0.04, 5.2 + Math.sin(a) * 3.05);
+        rk.rotation.y = a;
+        this.scene.add(rk);
+      }
     }
-    const lilyMat = new THREE.MeshStandardMaterial({ color: 0x3b994c, roughness: 0.65 });
-    for (const [lx, lz, lr] of [[7.6, 6.2, 0.42], [9.5, 4.4, 0.36], [10.1, 6.0, 0.32]]) {
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(lr, lr, 0.05, 12, 1, false, 0, Math.PI * 1.82), lilyMat);
-      pad.position.set(lx, 0.14, lz);
-      pad.rotation.y = lx;
-      this.scene.add(pad);
+    for (const [lx, lz, ls] of [[7.6, 6.2, 0.95], [9.5, 4.4, 0.85], [10.1, 6.0, 0.78]]) {
+      const pad = AssetLibrary.instantiateStatic('env/lilypad', ls, { fitAxis: 'max', castShadow: false });
+      if (pad) {
+        pad.position.set(lx, 0.13, lz);
+        pad.rotation.y = lx;
+        this.scene.add(pad);
+      }
     }
 
-    // Lush layered oak & pine trees framing the Cat Castle
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b452a, roughness: 0.9 });
-    const leafDark = new THREE.MeshStandardMaterial({ color: 0x2e6b3c, roughness: 0.82 });
-    const leafWarm = new THREE.MeshStandardMaterial({ color: 0x4b9448, roughness: 0.78 });
-    const leafSun = new THREE.MeshStandardMaterial({ color: 0x6cb04d, roughness: 0.76 });
-    const treeSpots = [
-      [-11.2, -2.5, 1.35, 'pine'], [-9.2, 5.4, 1.18, 'oak'], [-14.2, 2.2, 1.45, 'pine'],
-      [11.6, -3.2, 1.36, 'pine'], [14.2, 1.4, 1.25, 'oak'], [11.0, -9.2, 1.5, 'pine'],
-      [-10.2, -9.6, 1.45, 'pine'], [-3.8, -13.4, 1.35, 'oak'], [4.2, -13.0, 1.32, 'pine'],
-      [-17.0, -7.0, 1.65, 'pine'], [17.4, -7.5, 1.6, 'pine'],
+    // Lush Real CC0 Quaternius Multi-Branch Trees & Garden Props framing the Cat Castle!
+    const treeSpecs = [
+      [-11.2, -2.5, 6.8, 'env/tree_pine_1'], [-9.2, 5.4, 5.6, 'env/tree_oak_1'], [-14.2, 2.2, 7.2, 'env/tree_pine_2'],
+      [11.6, -3.2, 6.8, 'env/tree_pine_1'], [14.2, 1.4, 6.2, 'env/tree_oak_2'], [11.0, -9.2, 7.6, 'env/tree_pine_2'],
+      [-10.2, -9.6, 7.4, 'env/tree_oak_3'], [-3.8, -13.4, 6.5, 'env/tree_birch_1'], [4.2, -13.0, 6.6, 'env/tree_willow_1'],
+      [-17.0, -7.0, 8.2, 'env/tree_pine_1'], [17.4, -7.5, 8.0, 'env/tree_oak_1'],
     ];
-    for (const [tx, tz, ts, kind] of treeSpots) {
-      const tg = new THREE.Group();
-      tg.position.set(tx, 0, tz);
-      tg.scale.setScalar(ts);
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 2.3, 8), trunkMat);
-      trunk.position.y = 1.15;
-      trunk.castShadow = true;
-      tg.add(trunk);
-      if (kind === 'oak') {
-        const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.65, 1), leafWarm);
-        c1.position.set(0, 3.05, 0);
-        c1.scale.set(1.15, 0.92, 1.1);
-        c1.castShadow = true;
-        const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1, 1), leafSun);
-        c2.position.set(0.75, 3.7, 0.45);
-        c2.castShadow = true;
-        tg.add(c1, c2);
-      } else {
-        const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.82, 3.0, 8), leafDark);
-        c1.position.y = 3.1;
-        c1.castShadow = true;
-        const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.32, 2.3, 8), leafWarm);
-        c2.position.y = 4.65;
-        c2.castShadow = true;
-        const c3 = new THREE.Mesh(new THREE.ConeGeometry(0.84, 1.6, 8), leafSun);
-        c3.position.y = 5.85;
-        tg.add(c1, c2, c3);
+    for (const [tx, tz, th, key] of treeSpecs) {
+      const glbTree = AssetLibrary.instantiateStatic(key, th, { castShadow: true, receiveShadow: true });
+      if (glbTree) {
+        glbTree.position.set(tx, -0.05, tz);
+        glbTree.rotation.y = tx * 0.5 + tz * 0.3;
+        this.scene.add(glbTree);
+        this._trees.push({ group: glbTree, phase: tx * 0.4 + tz * 0.2 });
       }
-      this.scene.add(tg);
-      this._trees.push({ group: tg, phase: tx * 0.4 + tz * 0.2 });
+    }
+
+    // Charming Royal Courtyard Props (Well, Wooden Fences, Bushes, Wildflowers, Barrels)
+    const gardenProps = [
+      ['props/well', 2.4, -7.6, 1.8, 0.4],
+      ['props/fence', 0.95, -5.8, 7.6, 0.15],
+      ['props/fence', 0.95, -7.6, 7.1, 0.42],
+      ['props/barrel', 0.9, -6.5, 0.6, 0.2],
+      ['env/bush_2', 1.25, -8.5, 4.1, 0.8],
+      ['env/bush_1', 1.15, 7.2, -0.8, 1.2],
+      ['env/flowers', 0.72, -5.2, 6.4, 0.5],
+      ['env/flowers', 0.72, 4.4, 7.2, 1.9],
+    ];
+    for (const [key, h, px, pz, ry] of gardenProps) {
+      const p = AssetLibrary.instantiateStatic(key, h, { castShadow: true, receiveShadow: true });
+      if (p) {
+        p.position.set(px, 0.02, pz);
+        p.rotation.y = ry;
+        this.scene.add(p);
+      }
     }
 
     // Colorful garden flower clusters & cozy hedge bushes
@@ -719,10 +734,10 @@ export class MenuScene {
     if (this._envRT) this._envRT.dispose();
     const disposePack = (pack) => {
       if (!pack) return;
-      if (pack.map) pack.map.dispose();
-      if (pack.normalMap) pack.normalMap.dispose();
-      if (pack.roughnessMap) pack.roughnessMap.dispose();
-      if (pack.bumpMap) pack.bumpMap.dispose();
+      if (pack.map && !pack.map.userData?.sharedAsset) pack.map.dispose();
+      if (pack.normalMap && !pack.normalMap.userData?.sharedAsset) pack.normalMap.dispose();
+      if (pack.roughnessMap && !pack.roughnessMap.userData?.sharedAsset) pack.roughnessMap.dispose();
+      if (pack.bumpMap && !pack.bumpMap.userData?.sharedAsset) pack.bumpMap.dispose();
     };
     disposePack(this._stoneTex);
     disposePack(this._meadowTex);

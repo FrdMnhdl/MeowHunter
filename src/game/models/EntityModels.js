@@ -1,10 +1,29 @@
 import * as THREE from 'three';
 import { ENEMY_TYPES } from '../data/enemies.js';
+import { AssetLibrary } from '../utils/AssetLibrary.js';
 
-// Stylized procedural 3D models for Cat Warriors (sculpted 3D feline faces),
-// all seasonal Enemy archetypes (including Archer, Boar, Spider, Shaman, Wyvern, Yeti),
-// and all 10 completely unique Bosses (5 Middle Bosses + 5 Major Bosses).
-// Shared geometries and materials are cached once so pooled spawns allocate zero GPU buffers.
+// Stage 8 Character & Enemy Models:
+// - Expressive Cat Warriors equipped with real CC0 Quaternius medieval weapons (golden bow, arrow, broadsword, celtic shield)
+// - Rigged, animated CC0 GLB Enemies & Bosses (KayKit Skeletons + Quaternius Monsters/Knight) driven via AnimationMixer + SkeletonUtils
+// - Bespoke seasonal archetypes (Golems, Mushrooms, Boars, Treant, Ice Queen, etc.) retain unique distinct silhouettes!
+
+const RIGGED_ENEMY_MAP = {
+  goblin: { key: 'enemies/skeleton_minion', height: 1.72, tint: 0.42, attackStyle: 'melee' },
+  goblin_slinger: { key: 'enemies/skeleton_minion', height: 1.68, tint: 0.48, attackStyle: 'ranged' },
+  archer: { key: 'enemies/skeleton_rogue', height: 1.88, tint: 0.36, attackStyle: 'ranged' },
+  shaman: { key: 'enemies/skeleton_mage', height: 1.96, tint: 0.38, attackStyle: 'magic' },
+  ranged: { key: 'enemies/skeleton_mage', height: 1.94, tint: 0.42, attackStyle: 'magic' },
+  orc: { key: 'enemies/skeleton_warrior', height: 2.35, tint: 0.35, attackStyle: 'melee' },
+  dark_knight: { key: 'enemies/knight_enemy', height: 2.28, tint: 0.52, attackStyle: 'melee' },
+  slime: { key: 'enemies/slime', height: 1.28, tint: 0.35, attackStyle: 'melee' },
+  spider: { key: 'enemies/spider', height: 1.52, tint: 0.38, attackStyle: 'melee' },
+  bat: { key: 'enemies/bat', height: 1.48, tint: 0.48, attackStyle: 'melee' },
+  magma_imp: { key: 'enemies/wasp', height: 1.62, tint: 0.52, attackStyle: 'ranged' },
+  wyvern: { key: 'enemies/dragon', height: 2.45, tint: 0.45, attackStyle: 'ranged' },
+  boss_verdant_dragon: { key: 'enemies/dragon', height: 6.45, tint: 0.52, attackStyle: 'magic', bossAura: 0x6bff7b },
+  boss_inferno_dragon: { key: 'enemies/dragon', height: 6.65, tint: 0.62, attackStyle: 'magic', bossAura: 0xff6224 },
+  boss_shadow_sovereign: { key: 'enemies/dragon', height: 6.85, tint: 0.65, attackStyle: 'magic', bossAura: 0xd84cff },
+};
 
 const sharedCache = {
   initialized: false,
@@ -197,6 +216,7 @@ export function createCatModel(catClass) {
   const m = sharedCache.mat;
 
   const root = new THREE.Group();
+  root.scale.setScalar(1.16);
   const rig = new THREE.Group();
   root.add(rig);
 
@@ -372,24 +392,35 @@ export function createCatModel(catClass) {
     }
     rig.add(quiverGrp);
 
-    // Recurve Bow with Taut Bowstring & Knocked Golden Arrow (draws back during attack anticipation!)
-    const bowArc = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.045, 6, 16, Math.PI), m.wood);
-    bowArc.rotation.y = Math.PI / 2;
-    bowArc.rotation.z = -Math.PI / 2;
-    bowArc.position.set(0, 0.05, -0.18);
-    const bowString = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.82, 4), m.muzzleCream);
-    bowString.position.set(0, 0.05, -0.16);
-    const bowTipTop = new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 6), m.gold);
-    bowTipTop.position.set(0, 0.47, -0.18);
-    const bowTipBot = bowTipTop.clone();
-    bowTipBot.position.set(0, -0.37, -0.18);
+    // Real CC0 Quaternius Sculpted Golden Recurve Bow + Knocked Arrow (fitAxis: 'max' so arrow is exact 0.76m horizontal!)
+    const glbBow = AssetLibrary.instantiateStatic('weapons/bow_golden', 0.96, { fitAxis: 'max', castShadow: true, receiveShadow: false });
+    if (glbBow) {
+      glbBow.position.set(0.02, -0.42, -0.22);
+      glbBow.rotation.y = Math.PI / 2;
+      weaponPivot.add(glbBow);
+    } else {
+      const bowArc = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.045, 6, 16, Math.PI), m.wood);
+      bowArc.rotation.y = Math.PI / 2;
+      bowArc.rotation.z = -Math.PI / 2;
+      bowArc.position.set(0, 0.05, -0.18);
+      const bowString = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.82, 4), m.muzzleCream);
+      bowString.position.set(0, 0.05, -0.16);
+      weaponPivot.add(bowArc, bowString);
+    }
     bowArrow = new THREE.Group();
-    const nockShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.68, 5).rotateX(Math.PI / 2), m.wood);
-    nockShaft.position.set(0, 0.05, -0.36);
-    const nockTip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.14, 4).rotateX(-Math.PI / 2), m.gold);
-    nockTip.position.set(0, 0.05, -0.74);
-    bowArrow.add(nockShaft, nockTip);
-    weaponPivot.add(bowArc, bowString, bowTipTop, bowTipBot, bowArrow);
+    const glbArrow = AssetLibrary.instantiateStatic('weapons/arrow', 0.76, { fitAxis: 'max', castShadow: false });
+    if (glbArrow) {
+      glbArrow.rotation.y = Math.PI;
+      glbArrow.position.set(0, 0.04, -0.36);
+      bowArrow.add(glbArrow);
+    } else {
+      const nockShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.68, 5).rotateX(Math.PI / 2), m.wood);
+      nockShaft.position.set(0, 0.05, -0.36);
+      const nockTip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.14, 4).rotateX(-Math.PI / 2), m.gold);
+      nockTip.position.set(0, 0.05, -0.74);
+      bowArrow.add(nockShaft, nockTip);
+    }
+    weaponPivot.add(bowArrow);
   } else if (catClass === 'knight') {
     // Sculpted Steel Breastplate, Gold Gorget Trim, Twin Pauldrons & Gold-Bordered Royal Crimson Cape
     const armor = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.33, 0.54, 10), m.steel);
@@ -446,40 +477,42 @@ export function createCatModel(catClass) {
     plume.position.set(0, 0.44, 0.06);
     headGroup.add(plume);
 
-    // Tapered Royal Kite Shield on left paw
+    // Real CC0 Quaternius Royal Heraldic Shield on left paw + Forged Golden Broadsword on right paw!
     const shieldGroup = new THREE.Group();
-    shieldGroup.position.set(-0.46, 0.56, -0.2);
-    shieldGroup.rotation.y = 0.48;
-    const shieldTop = new THREE.Mesh(g.catShieldTop, m.steel);
-    shieldTop.position.y = 0.12;
-    const shieldBot = new THREE.Mesh(g.catShieldBot, m.steel);
-    shieldBot.rotation.x = Math.PI;
-    shieldBot.rotation.y = Math.PI / 4;
-    shieldBot.scale.set(0.32, 1, 1.32);
-    shieldBot.position.y = -0.23;
-    const shieldGoldFace = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.3), m.crimson);
-    shieldGoldFace.position.set(-0.01, 0.06, 0);
-    const shieldBoss = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), m.gold);
-    shieldBoss.position.set(-0.07, 0.08, 0);
-    shieldGroup.add(shieldTop, shieldBot, shieldGoldFace, shieldBoss);
+    shieldGroup.position.set(-0.46, 0.56, -0.22);
+    shieldGroup.rotation.y = 0.42;
+    const glbShield = AssetLibrary.instantiateStatic('weapons/shield_celtic', 0.72, { castShadow: true, receiveShadow: false });
+    if (glbShield) {
+      glbShield.position.set(0, -0.34, 0);
+      glbShield.rotation.y = Math.PI;
+      shieldGroup.add(glbShield);
+    } else {
+      const shieldTop = new THREE.Mesh(g.catShieldTop, m.steel);
+      shieldTop.position.y = 0.12;
+      const shieldBot = new THREE.Mesh(g.catShieldBot, m.steel);
+      shieldBot.rotation.x = Math.PI;
+      shieldBot.rotation.y = Math.PI / 4;
+      shieldBot.scale.set(0.32, 1, 1.32);
+      shieldBot.position.y = -0.23;
+      shieldGroup.add(shieldTop, shieldBot);
+    }
     rig.add(shieldGroup);
 
-    // Forged Royal Broadsword (pommel, grip, crossguard, fullered blade & tapered point)
-    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), m.gold);
-    pommel.position.set(0, -0.18, 0);
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.2, 7), m.leather);
-    grip.position.set(0, -0.07, 0);
-    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.075, 0.09), m.gold);
-    const blade = new THREE.Mesh(g.catBlade, m.steel);
-    blade.position.set(0, 0.4, 0);
-    const bladeFuller = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.58, 0.045), m.gold);
-    bladeFuller.position.set(0, 0.38, 0);
-    const bladeTip = new THREE.Mesh(g.catBladeTip, m.steel);
-    bladeTip.rotation.y = Math.PI / 4;
-    bladeTip.scale.set(0.56, 1, 1.05);
-    bladeTip.position.set(0, 0.88, 0);
     weaponPivot.position.set(0.45, 0.62, -0.14);
-    weaponPivot.add(pommel, grip, hilt, blade, bladeFuller, bladeTip);
+    const glbSword = AssetLibrary.instantiateStatic('weapons/sword_golden', 1.18, { castShadow: true, receiveShadow: false });
+    if (glbSword) {
+      glbSword.position.set(0, -0.18, 0);
+      weaponPivot.add(glbSword);
+    } else {
+      const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.075, 0.09), m.gold);
+      const blade = new THREE.Mesh(g.catBlade, m.steel);
+      blade.position.set(0, 0.4, 0);
+      const bladeTip = new THREE.Mesh(g.catBladeTip, m.steel);
+      bladeTip.rotation.y = Math.PI / 4;
+      bladeTip.scale.set(0.56, 1, 1.05);
+      bladeTip.position.set(0, 0.88, 0);
+      weaponPivot.add(hilt, blade, bladeTip);
+    }
   } else if (catClass === 'mage') {
     // Layered Starry Royal Indigo Robe + Gold-Trimmed Shoulder Capelet
     const robe = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.88, 12), m.indigoCloth);
@@ -638,6 +671,74 @@ export function createEnemyModel(type, isElite = false) {
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
+
+  // Stage 8 Rigged Animated CC0 GLB Path (KayKit Skeletons + Quaternius Monsters/Dragon/Knight with AnimationMixer!)
+  const rigSpec = RIGGED_ENEMY_MAP[arch];
+  if (rigSpec && AssetLibrary.hasModel(rigSpec.key)) {
+    const rigged = AssetLibrary.instantiateRigged(rigSpec.key, rigSpec.height, {
+      tintColor: rigSpec.tint ? primaryHex : undefined,
+      tintStrength: rigSpec.tint ?? 0,
+      emissiveHex: accentHex,
+      emissiveIntensity: 1.5,
+      attackStyle: rigSpec.attackStyle || 'melee',
+      facingYaw: rigSpec.facingYaw || 0,
+    });
+    if (rigged) {
+      bodyGroup.add(rigged.root);
+      const flashMeshes = [];
+      rigged.root.traverse((obj) => {
+        if (obj.isMesh) flashMeshes.push(obj);
+      });
+      const animRefs = {
+        bodyGroup,
+        flashMeshes,
+        rigged,
+        isRigged: true,
+        chargeRing: null,
+        eliteCrown: null,
+        auraRing: null,
+      };
+      if (rigSpec.bossAura) {
+        const aura = new THREE.Mesh(
+          new THREE.RingGeometry(2.15, 2.75, 32).rotateX(-Math.PI / 2),
+          new THREE.MeshBasicMaterial({
+            color: rigSpec.bossAura,
+            transparent: true,
+            opacity: 0.65,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          })
+        );
+        aura.position.y = 0.08;
+        root.add(aura);
+        animRefs.auraRing = aura;
+      }
+      if (isRangedBehavior) {
+        const chargeRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.58, 0.86, 20).rotateX(-Math.PI / 2),
+          new THREE.MeshBasicMaterial({
+            color: accentHex,
+            transparent: true,
+            opacity: 0.85,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+            toneMapped: false,
+          })
+        );
+        chargeRing.position.y = 0.12;
+        chargeRing.visible = false;
+        root.add(chargeRing);
+        animRefs.chargeRing = chargeRing;
+      }
+      if (isElite) {
+        const eliteCrown = new THREE.Mesh(g.eliteCrown, m.eliteGold);
+        eliteCrown.position.y = rigSpec.height + 0.25;
+        bodyGroup.add(eliteCrown);
+        animRefs.eliteCrown = eliteCrown;
+      }
+      return { root, animRefs };
+    }
+  }
 
   const animRefs = {
     bodyGroup,

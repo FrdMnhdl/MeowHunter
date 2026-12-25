@@ -1,13 +1,15 @@
 import './styles/main.css';
+import { AssetLibrary } from './game/utils/AssetLibrary.js';
 import { GameEngine } from './game/GameEngine.js';
 import { UIManager } from './ui/UIManager.js';
 
-function boot() {
+async function boot() {
   const canvas = document.getElementById('game-canvas');
   const damageLayer = document.getElementById('damage-layer');
   const errorScreen = document.getElementById('error-screen');
   const errorMsg = document.getElementById('error-message');
   const loadingScreen = document.getElementById('loading-screen');
+  const loadingBar = document.getElementById('loading-bar');
   const retryBtn = document.getElementById('btn-retry-load');
 
   if (retryBtn) {
@@ -15,6 +17,18 @@ function boot() {
   }
 
   try {
+    // Preload curated CC0 GLB models, Poly Haven PBR WebP textures, and HDRI with live loading progress
+    await AssetLibrary.preloadCore(null, (pct) => {
+      if (loadingBar) loadingBar.style.width = `${Math.round(12 + pct * 82)}%`;
+    });
+
+    // If launching directly into Season 2+ via dev QA param, ensure seasonal snow/volcanic GLBs are ready first
+    if (import.meta.env.DEV) {
+      const params = new URLSearchParams(window.location.search);
+      const lvParam = Number(params.get('lv') || 1);
+      if (lvParam > 10) await AssetLibrary.preloadSeasonExtras();
+    }
+
     let ui = null;
     const game = new GameEngine(canvas, damageLayer, {
       onHudUpdate: () => ui && ui.syncHud(),
