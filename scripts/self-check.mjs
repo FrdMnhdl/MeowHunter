@@ -37,6 +37,7 @@ import { getSeasonCatRoster } from '../src/game/config/catRoster.js';
 import { BOSS_DATABASE, getBossPortraitSvg } from '../src/game/config/bossDatabase.js';
 import { getLevelPathConfig } from '../src/game/config/levelPathConfig.js';
 import { isSkillEligibleForState } from '../src/game/config/skillDropSystem.js';
+import { getSynergyHintsForSkill } from '../src/game/config/skillSynergyDatabase.js';
 import { UNIVERSAL_SKILL_DATABASE } from '../src/game/config/universalSkillDatabase.js';
 import { SEASONAL_SKILL_DATABASE } from '../src/game/config/seasonalSkillDatabase.js';
 import { CHARACTER_SKILL_DATABASE } from '../src/game/config/characterSkillDatabase.js';
@@ -235,6 +236,27 @@ assert.ok(renderCatPortraitsHtml(['all'], 1).includes('Semua Kucing'), 'Universa
   const hardCap = Math.round(maxHp * SKILL_BALANCE.healing.maxWaveHealPct);
   assert.ok(waveHealState.healedThisWave <= hardCap + 0.001, `Wave skill healing exceeded 14% cap: ${waveHealState.healedThisWave} > ${hardCap}`);
   assert.ok(waveHealState.healedThisWave >= hardCap * 0.95, `Wave skill healing should approach cap smoothly: ${waveHealState.healedThisWave}`);
+}
+
+// Stage 11: Tiered synergy hints (active vs ready vs potential, zero duplicates) & card detail metadata
+{
+  const hActive = getSynergyHintsForSkill('fireArrows', { skills: { fireArrows: 1, multishot: 1 } });
+  assert.ok(hActive.some((h) => h.synergyId === 'fire_multishot' && h.status === 'active'), 'Owned pair must report active synergy');
+  const hReady = getSynergyHintsForSkill('fishArrow', { skills: { multishot: 1 } });
+  assert.ok(hReady.some((h) => h.synergyId === 'fish_multishot' && h.status === 'ready'), 'Owned partner must report ready synergy');
+  const hPot = getSynergyHintsForSkill('fishArrow', { skills: {} });
+  assert.ok(hPot.every((h) => h.status === 'potential'), 'Unowned partner must report potential synergy');
+  assert.equal(new Set(hPot.map((h) => h.synergyId)).size, hPot.length, 'Synergy hints must never duplicate synergy IDs');
+
+  const sampleDraft = generateSkillCardChoices(
+    { seasonId: 1, catCounts: { archer: 2, knight: 1, mage: 1, cannon: 1 }, skills: { multishot: 1 }, skillSlots: [{ id: 'multishot', level: 1 }] },
+    3
+  );
+  assert.equal(sampleDraft.length, 3);
+  for (const c of sampleDraft) {
+    assert.ok(Array.isArray(c.allSynergies), 'Every drafted card must include contextual allSynergies array');
+    assert.ok(typeof c.requirementText === 'string' && c.requirementText.length > 0, 'Every drafted card must include requirementText');
+  }
 }
 
 // Knight 4-phase swing config & unified tree wind config sanity checks

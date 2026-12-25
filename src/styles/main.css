@@ -2144,22 +2144,26 @@ button:disabled {
   scrollbar-color: rgba(232, 185, 78, 0.45) rgba(20, 16, 13, 0.55);
 }
 .modal-body::-webkit-scrollbar,
-.reward-grid::-webkit-scrollbar {
+.reward-grid::-webkit-scrollbar,
+.rd-body::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 .modal-body::-webkit-scrollbar-track,
-.reward-grid::-webkit-scrollbar-track {
+.reward-grid::-webkit-scrollbar-track,
+.rd-body::-webkit-scrollbar-track {
   background: rgba(16, 13, 11, 0.6);
   border-radius: 99px;
 }
 .modal-body::-webkit-scrollbar-thumb,
-.reward-grid::-webkit-scrollbar-thumb {
+.reward-grid::-webkit-scrollbar-thumb,
+.rd-body::-webkit-scrollbar-thumb {
   background: rgba(232, 185, 78, 0.42);
   border-radius: 99px;
 }
 .modal-body::-webkit-scrollbar-thumb:hover,
-.reward-grid::-webkit-scrollbar-thumb:hover {
+.reward-grid::-webkit-scrollbar-thumb:hover,
+.rd-body::-webkit-scrollbar-thumb:hover {
   background: rgba(242, 198, 91, 0.72);
 }
 
@@ -3695,18 +3699,609 @@ body.reduced-motion *::after {
   .cat-compat-row.compact { padding: 2px 6px 2px 3px; }
   .cat-face-portrait.sm { width: 18px; height: 18px; }
   .cat-compat-label { font-size: 10px; }
-  .reward-syn-formula { padding: 3px 6px; gap: 2px; }
-  .syn-formula-icons img { width: 22px; height: 15px; }
-  .syn-formula-icons img.syn-formula-res { width: 24px; height: 16px; }
-  .syn-formula-name { font-size: 9.5px; }
   .syn-toast-result { width: 28px; height: 28px; }
 }
 @media (max-height: 540px) and (orientation: landscape) {
   .cat-compat-row.compact { padding: 1px 5px 1px 2px; gap: 4px; }
   .cat-face-portrait.sm { width: 16px; height: 16px; }
   .cat-compat-label { font-size: 9.5px; }
-  .reward-syn-formula { padding: 2px 5px; }
-  .syn-formula-icons img { width: 19px; height: 13px; }
-  .syn-formula-name { font-size: 9px; }
   .syn-toast-result { width: 26px; height: 26px; }
+}
+
+/* =========================================================================
+   STAGE 11: SIMPLIFIED SKILL SELECTION HIERARCHY & CONTEXTUAL DETAIL DRAWER
+   Clean 6-element cards, calm header, docked Cat Face Portraits,
+   tier-1 synergy pill on card, full synergy formulas inside contextual drawer.
+   ========================================================================= */
+.reward-sheet {
+  position: relative;
+  width: min(840px, 95vw);
+  gap: 14px;
+}
+.reward-grid {
+  padding: 6px 4px 8px;
+}
+
+.reward-burst-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.reward-burst-header h2 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+.reward-subline {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.reward-subtitle {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+}
+.reward-slot-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-dim);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 13, 11, 0.72);
+  border: 1px solid var(--oak-border);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Primary 3-Card Layout: Balanced, Uncluttered, Fast to Scan */
+.reward-card {
+  cursor: pointer;
+  position: relative;
+  border-width: 2px;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    opacity 0.16s ease;
+}
+.reward-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.48);
+}
+.reward-card:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+.reward-card.is-inspecting {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 2px rgba(245, 198, 91, 0.35), 0 10px 24px rgba(0, 0, 0, 0.5);
+}
+
+/* Rarity conveyed cleanly via subtle card frame + soft upper rim accent */
+.reward-card.rarity-common { border-color: #6b635b; background: #211d1a; }
+.reward-card.rarity-rare { border-color: #4f9be0; background: #1c2430; }
+.reward-card.rarity-epic { border-color: #a96ee6; background: #251d33; }
+.reward-card.rarity-legendary { border-color: #f0b93b; background: #2c2214; }
+
+.reward-art-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #14100e;
+  overflow: visible;
+}
+.reward-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Docked Cat Face Portrait(s) on Bottom-Left of Artwork */
+.rc-portrait-dock {
+  position: absolute;
+  left: 10px;
+  bottom: -14px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 10px;
+  background: #14100e;
+  border: 1.5px solid rgba(242, 198, 91, 0.58);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.52);
+}
+.rc-portrait-dock.is-single .cat-face-portrait {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border-width: 0;
+}
+.rc-portrait-dock.is-multi .cat-face-portrait {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border-width: 1.5px;
+}
+
+.reward-card-body {
+  flex: 1;
+  padding: 20px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rc-status-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  line-height: 1;
+}
+.rc-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.rc-tag.is-new {
+  background: rgba(45, 122, 82, 0.9);
+  color: #e9fff1;
+}
+.rc-tag.is-up {
+  background: rgba(235, 178, 52, 0.92);
+  color: #1c1105;
+}
+.rc-lv-txt {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.reward-card-body h3 {
+  margin: 2px 0 0;
+  font-size: 16.5px;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.rc-effect {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: var(--ink-dim);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.rc-footer {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.rc-footer-spacer {
+  flex: 1;
+}
+
+/* Tier-1 Lightweight Synergy Indicator (No Full Formula on Main Card!) */
+.rc-syn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  border: 1px solid var(--oak-border);
+  background: rgba(16, 13, 11, 0.72);
+  color: var(--ink-dim);
+  cursor: pointer;
+}
+.rc-syn-pill.is-ready {
+  border-color: var(--gold-bright);
+  background: rgba(235, 178, 52, 0.16);
+  color: #ffe89e;
+}
+.rc-syn-pill.is-active {
+  border-color: #48c78e;
+  background: rgba(34, 96, 68, 0.42);
+  color: #aef7d2;
+}
+.rc-syn-pill:hover {
+  filter: brightness(1.14);
+}
+
+.rc-detail-btn {
+  min-height: 28px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(16, 13, 11, 0.56);
+  color: var(--ink-dim);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.rc-detail-btn:hover {
+  border-color: var(--gold);
+  color: var(--ink);
+  background: rgba(45, 37, 30, 0.85);
+}
+
+/* =========================================================================
+   CONTEXTUAL SKILL DETAIL DRAWER (Integrated Inside #reward-sheet)
+   ========================================================================= */
+.reward-detail-drawer {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 12;
+  max-height: 82%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  background: rgba(20, 16, 14, 0.98);
+  border: 1.5px solid var(--gold);
+  box-shadow: 0 -10px 34px rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+  animation: rd-slide-up 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes rd-slide-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.rd-header {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--oak-border);
+}
+.rd-thumb {
+  width: 56px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1.5px solid var(--gold-deep);
+  background: #120f0d;
+  flex-shrink: 0;
+}
+.rd-thumb.rarity-rare { border-color: var(--rar-rare); }
+.rd-thumb.rarity-epic { border-color: var(--rar-epic); }
+.rd-thumb.rarity-legendary { border-color: var(--rar-legendary); }
+
+.rd-title-wrap {
+  flex: 1;
+  min-width: 0;
+}
+.rd-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.rd-title-row h4 {
+  margin: 0;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 16px;
+  color: var(--ink);
+}
+.rd-rar {
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--rar-common);
+  color: var(--ink-dim);
+}
+.rd-rar.rar-rare { border-color: var(--rar-rare); color: #9ed2ff; }
+.rd-rar.rar-epic { border-color: var(--rar-epic); color: #dec2ff; }
+.rd-rar.rar-legendary { border-color: var(--rar-legendary); color: #ffe58f; }
+
+.rd-meta-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--ink-dim);
+  margin-top: 2px;
+}
+.rd-stars {
+  display: flex;
+  gap: 2px;
+  margin-top: 3px;
+}
+.rd-stars .star { font-size: 11px; }
+
+.rd-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(232, 185, 78, 0.45) rgba(20, 16, 13, 0.55);
+}
+.rd-compat-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rd-req {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-dim);
+}
+.rd-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.48;
+  color: var(--ink);
+}
+.rd-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: #181310;
+  border: 1px solid var(--oak-border);
+}
+.rd-compare-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.rd-compare-row.is-next {
+  color: var(--ink);
+  font-weight: 600;
+}
+.rd-lbl {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--gold-bright);
+}
+
+.rd-section-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+  margin-bottom: 6px;
+}
+.rd-syn-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px;
+}
+.rd-syn-item {
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: #171311;
+  border: 1px solid var(--oak-border);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.rd-syn-item.is-ready {
+  background: rgba(46, 38, 20, 0.72);
+}
+.rd-syn-item.is-active {
+  background: rgba(20, 48, 36, 0.72);
+}
+.rd-syn-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.rd-syn-formula {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: var(--gold-bright);
+}
+.rd-syn-formula img {
+  width: 28px;
+  height: 20px;
+  border-radius: 4px;
+  object-fit: cover;
+  border: 1px solid var(--oak-border);
+  background: #120f0d;
+}
+.rd-syn-formula img.rd-syn-res {
+  width: 30px;
+  height: 22px;
+  border-color: var(--gold-bright);
+}
+.rd-syn-badge {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #2b2522;
+  color: var(--ink-dim);
+}
+.rd-syn-badge.is-ready {
+  background: var(--gold);
+  color: #1c1105;
+}
+.rd-syn-badge.is-active {
+  background: #288057;
+  color: #e9fff2;
+}
+.rd-syn-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.rd-syn-head strong {
+  font-size: 12.5px;
+  color: var(--ink);
+}
+.rd-syn-item p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: var(--ink-dim);
+}
+
+.rd-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--oak-border);
+}
+.rd-actions button {
+  min-height: 40px;
+  padding: 7px 14px;
+  font-size: 13px;
+}
+
+/* =========================================================================
+   STAGE 11 MOBILE-FIRST RESPONSIVE SKILL SELECTION (390x844, 360x800, 844x390)
+   ========================================================================= */
+@media (max-width: 680px) and (orientation: portrait) {
+  .reward-sheet {
+    max-height: 92dvh;
+    padding: 14px 12px max(14px, env(safe-area-inset-bottom));
+    gap: 10px;
+  }
+  .reward-burst-header h2 { font-size: 20px; }
+  .reward-subtitle { font-size: 11px; }
+  .reward-slot-pill { font-size: 10px; padding: 1px 7px; }
+
+  .reward-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .reward-card {
+    flex-direction: row;
+    align-items: stretch;
+    min-height: 106px;
+  }
+  .reward-card:hover { transform: none; }
+
+  .reward-art-frame {
+    width: 96px;
+    min-width: 96px;
+    aspect-ratio: auto;
+    overflow: hidden;
+  }
+  .rc-portrait-dock {
+    left: 5px;
+    bottom: 5px;
+    padding: 2px;
+    border-radius: 8px;
+  }
+  .rc-portrait-dock.is-single .cat-face-portrait { width: 28px; height: 28px; border-radius: 6px; }
+  .rc-portrait-dock.is-multi .cat-face-portrait { width: 19px; height: 19px; border-radius: 5px; }
+
+  .reward-card-body {
+    padding: 9px 10px 8px;
+    gap: 3px;
+    justify-content: space-between;
+  }
+  .reward-card-body h3 { font-size: 14.5px; margin: 1px 0 0; }
+  .rc-effect { font-size: 11.5px; line-height: 1.32; }
+  .rc-footer { padding-top: 5px; }
+  .rc-syn-pill { min-height: 30px; font-size: 10px; padding: 3px 7px; }
+  .rc-detail-btn { min-height: 32px; padding: 4px 10px; font-size: 11px; }
+
+  .reward-detail-drawer {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    max-height: 78%;
+    padding: 12px;
+  }
+  .rd-syn-list { grid-template-columns: 1fr; }
+  .rd-actions button { flex: 1; min-height: 44px; }
+}
+
+/* Tight Portrait Mobile (360x800) */
+@media (max-width: 374px) and (orientation: portrait) {
+  .reward-sheet { padding: 12px 10px; }
+  .reward-art-frame { width: 82px; min-width: 82px; }
+  .rc-portrait-dock.is-single .cat-face-portrait { width: 24px; height: 24px; }
+  .rc-portrait-dock.is-multi .cat-face-portrait { width: 17px; height: 17px; }
+  .reward-card-body { padding: 8px 9px 7px; }
+  .reward-card-body h3 { font-size: 13.5px; }
+  .rc-effect { font-size: 11px; }
+  .rc-syn-pill { font-size: 9.5px; padding: 2px 6px; }
+  .rc-detail-btn { padding: 3px 8px; font-size: 10.5px; }
+}
+
+/* Mobile Landscape (844x390) */
+@media (max-height: 540px) and (orientation: landscape) {
+  .reward-sheet {
+    max-height: 94dvh;
+    padding: 10px 14px;
+    gap: 8px;
+  }
+  .reward-burst-header {
+    flex-direction: row;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .reward-burst-header h2 { font-size: 18px; }
+  .reward-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .reward-art-frame {
+    aspect-ratio: auto;
+    height: 68px;
+    overflow: visible;
+  }
+  .rc-portrait-dock {
+    left: 6px;
+    bottom: -10px;
+  }
+  .rc-portrait-dock.is-single .cat-face-portrait { width: 26px; height: 26px; }
+  .rc-portrait-dock.is-multi .cat-face-portrait { width: 18px; height: 18px; }
+  .reward-card-body { padding: 14px 9px 8px; gap: 3px; }
+  .reward-card-body h3 { font-size: 13px; margin: 0; }
+  .rc-effect { font-size: 10.5px; line-height: 1.28; }
+  .rc-footer { padding-top: 4px; }
+  .rc-syn-pill { min-height: 24px; font-size: 9.5px; padding: 2px 6px; }
+  .rc-detail-btn { min-height: 26px; font-size: 10px; padding: 2px 7px; }
+
+  .reward-detail-drawer {
+    left: 12px;
+    right: 12px;
+    bottom: 8px;
+    max-height: 82%;
+    padding: 10px 12px;
+    gap: 7px;
+  }
+  .rd-actions button { min-height: 36px; font-size: 12px; }
 }

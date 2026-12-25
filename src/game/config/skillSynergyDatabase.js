@@ -321,23 +321,36 @@ export const SKILL_SYNERGIES = [
   },
 ];
 
-// Find synergies that would unlock or relate to a candidate skill given current owned skills
+// Find all unique synergies involving a candidate skill with 3-tier status:
+// 'ready' (picking unlocks it now!), 'active' (already running), or 'potential' (can combine later)
 export function getSynergyHintsForSkill(skillId, state) {
   const owned = state?.skills || {};
   const hints = [];
+  const seen = new Set();
   for (const syn of SKILL_SYNERGIES) {
+    if (seen.has(syn.id)) continue;
     const allMentioned = [...syn.reqSkills, ...(syn.altPartners || [])];
     if (!allMentioned.includes(skillId)) continue;
+    seen.add(syn.id);
+
     const isPrimaryA = syn.reqSkills[0] === skillId;
     const partnerIds = isPrimaryA
       ? [syn.reqSkills[1], ...(syn.altPartners || [])]
       : [syn.reqSkills[0]];
     const ownedPartner = partnerIds.find((pid) => (owned[pid] || 0) > 0);
+    const isActive = Boolean(state?.skills && syn.check(state));
+    const readyNow = !isActive && Boolean(ownedPartner);
+    const status = isActive ? 'active' : readyNow ? 'ready' : 'potential';
+
     hints.push({
       synergyId: syn.id,
       synergyName: syn.name,
+      categoryLabel: syn.categoryLabel || '',
+      reqText: syn.reqText || '',
       color: syn.color,
-      readyNow: Boolean(ownedPartner),
+      status,
+      isActive,
+      readyNow,
       partnerId: ownedPartner || partnerIds[0],
       partnerIds,
       artA: syn.artA,
@@ -347,6 +360,7 @@ export function getSynergyHintsForSkill(skillId, state) {
       desc: syn.desc,
     });
   }
-  hints.sort((a, b) => Number(b.readyNow) - Number(a.readyNow));
+  const rank = { ready: 0, active: 1, potential: 2 };
+  hints.sort((a, b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3));
   return hints;
 }

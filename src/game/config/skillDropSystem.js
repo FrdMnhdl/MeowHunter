@@ -36,6 +36,28 @@ export function isSkillEligibleForState(def, state) {
   return true;
 }
 
+const SEASON_NAMES = {
+  1: 'Kerajaan Rimba',
+  2: 'Kerajaan Beku',
+  3: 'Kerajaan Vulkanik',
+  4: 'Kerajaan Bulan',
+  5: 'Kerajaan Bayangan',
+};
+
+const CLASS_REQ_NAMES = {
+  archer: 'Kucing Pemanah',
+  knight: 'Kucing Ksatria',
+  mage: 'Kucing Penyihir',
+  cannon: 'Kucing Meriam',
+};
+
+function buildRequirementText(def) {
+  const parts = [];
+  if (def.seasonOnly) parts.push(`Eksklusif ${SEASON_NAMES[def.seasonOnly] || `Musim ${def.seasonOnly}`}`);
+  if (def.requiresClass) parts.push(`Pasukan ${CLASS_REQ_NAMES[def.requiresClass] || def.requiresClass}`);
+  return parts.length > 0 ? parts.join(' · ') : 'Tersedia di semua musim';
+}
+
 function buildCardModel(def, currentLevel, state) {
   const isUpgrade = currentLevel > 0;
   const nextLevel = currentLevel + 1;
@@ -43,27 +65,46 @@ function buildCardModel(def, currentLevel, state) {
   const hints = getSynergyHintsForSkill(def.id, state);
   const topHint = hints[0] || null;
 
+  const allSynergies = hints.map((h) => {
+    const partnerDef = SKILL_DATABASE[h.partnerId];
+    return {
+      synergyId: h.synergyId,
+      synergyName: h.synergyName,
+      status: h.status,
+      isActive: h.isActive,
+      readyNow: h.readyNow,
+      artSelf: def.art,
+      artPartner: partnerDef?.art || (h.artA === def.art ? h.artB : h.artA),
+      artResult: h.resultArt || def.art,
+      partnerName: partnerDef?.name || '',
+      affectedCats: h.affectedCats || ['all'],
+      desc: h.desc,
+      reqText: h.reqText,
+      color: h.color,
+    };
+  });
+
   let synergyPreview = '';
   let synergyReady = false;
+  let synergyStatus = null;
+  let synergyStatusLabel = '';
   let synergyFormula = null;
   if (topHint) {
+    synergyStatus = topHint.status;
     synergyReady = topHint.readyNow;
     const partnerDef = SKILL_DATABASE[topHint.partnerId];
     const partnerName = partnerDef?.name || '';
-    if (topHint.readyNow) {
-      synergyPreview = `Aktifkan: ${topHint.synergyName}`;
+    if (topHint.status === 'ready') {
+      synergyStatusLabel = 'Membuka sinergi';
+      synergyPreview = `Membuka: ${topHint.synergyName}`;
+    } else if (topHint.status === 'active') {
+      synergyStatusLabel = 'Sinergi aktif';
+      synergyPreview = `Aktif: ${topHint.synergyName}`;
     } else {
+      synergyStatusLabel = 'Sinergi tersedia';
       synergyPreview = partnerName ? `+ ${partnerName} = ${topHint.synergyName}` : topHint.synergyName;
     }
-    synergyFormula = {
-      artSelf: def.art,
-      artPartner: partnerDef?.art || (topHint.artA === def.art ? topHint.artB : topHint.artA),
-      artResult: topHint.resultArt || def.art,
-      partnerName,
-      synergyName: topHint.synergyName,
-      readyNow: topHint.readyNow,
-      color: topHint.color,
-    };
+    synergyFormula = allSynergies[0] || null;
   }
 
   return {
@@ -80,15 +121,21 @@ function buildCardModel(def, currentLevel, state) {
     affectedLabel: compat.label,
     isAllCats: compat.isAllCats,
     transformText: compat.transformText,
+    requirementText: buildRequirementText(def),
     isUpgrade,
     currentLevel,
     nextLevel,
     maxLevel: def.maxLevel,
     desc: def.levelEffects[nextLevel] || def.desc,
+    baseDesc: def.desc,
+    currentLevelDesc: currentLevel > 0 ? def.levelEffects[currentLevel] || def.desc : '',
     synergyPreview,
     synergyReady,
+    synergyStatus,
+    synergyStatusLabel,
     synergyColor: topHint?.color || null,
     synergyFormula,
+    allSynergies,
   };
 }
 
