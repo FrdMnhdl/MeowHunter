@@ -544,13 +544,24 @@ export class CombatSystem {
       const lv = st.catLevels[cat.classId] || 1;
 
       cat.model.tailPivot.rotation.z = Math.sin(elapsed * 5.2 + i * 1.7) * 0.35;
+      cat.model.headGroup.rotation.y = Math.sin(elapsed * 1.45 + i * 2.3) * 0.14;
       if (cat.model.crystalMesh) {
-        cat.model.crystalMesh.rotation.y = elapsed * 2.5;
+        cat.model.crystalMesh.rotation.y = elapsed * 2.6;
         cat.model.crystalMesh.position.y = 1.02 + Math.sin(elapsed * 4) * 0.07;
+      }
+      if (cat.model.orbitOrb) {
+        const oa = elapsed * 3.1 + i;
+        cat.model.orbitOrb.position.set(Math.cos(oa) * 0.34, 0.96 + Math.sin(oa * 2) * 0.08, -0.15 + Math.sin(oa) * 0.34);
+        cat.model.orbitOrb.rotation.y = oa * 2;
       }
       if (cat.model.evoRing.visible) {
         cat.model.evoRing.rotation.z = elapsed * 1.5;
       }
+
+      // Expressive attack anticipation (pre-fire windup) & follow-through recoil!
+      const windup = cat.attackAnim <= 0 && cat.cooldown > 0 && cat.cooldown < 0.22
+        ? Math.max(0, 1 - cat.cooldown / 0.22)
+        : 0;
 
       if (cat.attackAnim > 0) {
         cat.attackAnim = Math.max(0, cat.attackAnim - dt * 4.5);
@@ -559,10 +570,58 @@ export class CombatSystem {
           cat.model.weaponPivot.rotation.x = -kick * 1.65;
           cat.model.weaponPivot.rotation.y = -kick * 1.1;
         } else if (cat.classId === 'cannon' && cat.model.cannonBarrel) {
-          cat.model.cannonBarrel.position.z = kick * 0.34;
-        } else {
-          cat.model.weaponPivot.position.z = -0.2 + kick * 0.16;
+          cat.model.cannonBarrel.position.z = kick * 0.38;
+          cat.model.cannonBarrel.rotation.x = kick * 0.14;
+          cat.model.rig.rotation.z = -kick * 0.14;
+        } else if (cat.classId === 'mage') {
+          cat.model.weaponPivot.rotation.x = -kick * 0.42;
+          cat.model.weaponPivot.position.y = 0.52 + kick * 0.16;
+          if (cat.model.crystalMesh) cat.model.crystalMesh.scale.setScalar(1 + kick * 0.35);
           cat.model.headGroup.rotation.x = -kick * 0.14;
+        } else {
+          cat.model.weaponPivot.position.z = -0.2 + kick * 0.14;
+          if (cat.model.bowArrow) {
+            cat.model.bowArrow.visible = cat.attackAnim < 0.35;
+            cat.model.bowArrow.position.z = 0;
+          }
+          cat.model.headGroup.rotation.x = -kick * 0.14;
+        }
+      } else if (windup > 0) {
+        if (cat.classId === 'archer') {
+          cat.model.weaponPivot.position.z = -0.2 + windup * 0.12;
+          if (cat.model.bowArrow) {
+            cat.model.bowArrow.visible = true;
+            cat.model.bowArrow.position.z = windup * 0.22;
+          }
+          cat.model.headGroup.rotation.x = windup * 0.08;
+        } else if (cat.classId === 'mage') {
+          cat.model.weaponPivot.position.y = 0.52 + windup * 0.18;
+          cat.model.weaponPivot.rotation.x = windup * 0.22;
+          if (cat.model.crystalMesh) cat.model.crystalMesh.scale.setScalar(1 + windup * 0.28);
+        } else if (cat.classId === 'cannon' && cat.model.cannonBarrel) {
+          cat.model.cannonBarrel.position.z = 0;
+          cat.model.cannonBarrel.rotation.x = 0;
+          cat.model.rig.rotation.z = windup * 0.1;
+          cat.model.weaponPivot.rotation.x = -windup * 0.55;
+        } else if (cat.classId === 'knight' && cat.aiState === 'engage') {
+          cat.model.weaponPivot.rotation.x = windup * 0.55;
+        }
+      } else {
+        if (cat.model.cannonBarrel) {
+          cat.model.cannonBarrel.position.z = THREE.MathUtils.damp(cat.model.cannonBarrel.position.z, 0, 12, dt);
+          cat.model.cannonBarrel.rotation.x = THREE.MathUtils.damp(cat.model.cannonBarrel.rotation.x, 0, 12, dt);
+        }
+        if (cat.model.crystalMesh) cat.model.crystalMesh.scale.setScalar(1);
+        if (cat.model.bowArrow) {
+          cat.model.bowArrow.visible = true;
+          cat.model.bowArrow.position.z = 0;
+        }
+        if (cat.classId === 'knight') {
+          cat.model.weaponPivot.rotation.x = THREE.MathUtils.damp(cat.model.weaponPivot.rotation.x, 0, 10, dt);
+          cat.model.weaponPivot.rotation.y = THREE.MathUtils.damp(cat.model.weaponPivot.rotation.y, 0, 10, dt);
+        } else {
+          cat.model.weaponPivot.rotation.x = THREE.MathUtils.damp(cat.model.weaponPivot.rotation.x, 0, 10, dt);
+          cat.model.headGroup.rotation.x = THREE.MathUtils.damp(cat.model.headGroup.rotation.x, 0, 10, dt);
         }
       }
 

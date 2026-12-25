@@ -49,15 +49,15 @@ function initSharedAssets() {
   m.eyeDark = new THREE.MeshStandardMaterial({ color: 0x161216, roughness: 0.2 });
   m.eyeGlint = new THREE.MeshBasicMaterial({ color: 0xffffff });
   m.whiskerMat = new THREE.MeshStandardMaterial({ color: 0x453024, roughness: 0.8 });
-  m.gold = new THREE.MeshStandardMaterial({ color: 0xf0be4a, roughness: 0.25, metalness: 0.85 });
-  m.steel = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.3, metalness: 0.88 });
-  m.darkSteel = new THREE.MeshStandardMaterial({ color: 0x3b4250, roughness: 0.38, metalness: 0.82 });
-  m.wood = new THREE.MeshStandardMaterial({ color: 0x7a4e2b, roughness: 0.82 });
-  m.leather = new THREE.MeshStandardMaterial({ color: 0x5c361e, roughness: 0.8 });
-  m.crimson = new THREE.MeshStandardMaterial({ color: 0xc22a38, roughness: 0.65 });
-  m.emeraldCloth = new THREE.MeshStandardMaterial({ color: 0x266b46, roughness: 0.72 });
-  m.indigoCloth = new THREE.MeshStandardMaterial({ color: 0x2f2d6e, roughness: 0.68 });
-  m.brass = new THREE.MeshStandardMaterial({ color: 0xd49a3a, roughness: 0.3, metalness: 0.82 });
+  m.gold = new THREE.MeshStandardMaterial({ color: 0xf0be4a, roughness: 0.22, metalness: 0.88 });
+  m.steel = new THREE.MeshStandardMaterial({ color: 0xd0d9e6, roughness: 0.28, metalness: 0.86 });
+  m.darkSteel = new THREE.MeshStandardMaterial({ color: 0x3b4250, roughness: 0.36, metalness: 0.84 });
+  m.wood = new THREE.MeshStandardMaterial({ color: 0x7c502c, roughness: 0.86, metalness: 0.03 });
+  m.leather = new THREE.MeshStandardMaterial({ color: 0x5c361e, roughness: 0.72, metalness: 0.06 });
+  m.crimson = new THREE.MeshStandardMaterial({ color: 0xc22a38, roughness: 0.82, metalness: 0.02 });
+  m.emeraldCloth = new THREE.MeshStandardMaterial({ color: 0x266b46, roughness: 0.84, metalness: 0.02 });
+  m.indigoCloth = new THREE.MeshStandardMaterial({ color: 0x2f2d6e, roughness: 0.82, metalness: 0.04 });
+  m.brass = new THREE.MeshStandardMaterial({ color: 0xd99f3c, roughness: 0.24, metalness: 0.86 });
   m.arcaneCrystal = new THREE.MeshStandardMaterial({
     color: 0x76e9ff,
     emissive: new THREE.Color(0x36c7ff),
@@ -319,44 +319,79 @@ export function createCatModel(catClass) {
 
   let cannonBarrel = null;
   let crystalMesh = null;
+  let orbitOrb = null;
+  let bowArrow = null;
   let capeMesh = null;
 
   if (catClass === 'archer') {
-    // Forest Ranger Tunic & Scarf
-    const tunic = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.39, 0.56, 10), m.emeraldCloth);
+    // Forest Ranger Tunic, Layered Leather Shoulder Mantle & Diagonal Quiver Strap
+    const tunic = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.4, 0.56, 12), m.emeraldCloth);
     tunic.position.set(0, 0.5, 0);
     rig.add(tunic);
+    const mantle = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.42, 0.18, 12), m.leather);
+    mantle.position.set(0, 0.74, 0);
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.036, 6, 14), m.leather);
+    strap.rotation.set(0.65, 0.4, 0.75);
+    strap.position.set(0, 0.56, 0);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.06), m.gold);
+    buckle.position.set(0, 0.56, -0.35);
+    rig.add(mantle, strap, buckle);
 
-    // Ranger Hat with Golden Feather
-    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.38, 8), m.emeraldCloth);
-    hat.position.set(-0.04, 0.42, 0.08);
-    hat.rotation.x = 0.28;
+    // Sculpted Ranger Hat with Folded Brim, Gold Hatband & Arched Golden Feather Plume
+    const hatBrim = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.055, 6, 14), m.emeraldCloth);
+    hatBrim.rotation.x = Math.PI / 2 + 0.2;
+    hatBrim.position.set(-0.02, 0.31, 0.05);
+    const hatBand = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.025, 6, 14), m.gold);
+    hatBand.rotation.x = Math.PI / 2 + 0.2;
+    hatBand.position.set(-0.02, 0.35, 0.06);
+    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.33, 0.42, 10), m.emeraldCloth);
+    hat.position.set(-0.04, 0.49, 0.1);
+    hat.rotation.x = 0.32;
     hat.rotation.z = 0.14;
-    headGroup.add(hat);
-    const feather = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.1), m.gold);
-    feather.position.set(0.18, 0.5, 0.08);
-    feather.rotation.z = -0.45;
-    headGroup.add(feather);
+    const feather = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.44, 5), m.gold);
+    feather.scale.set(0.55, 1, 1.25);
+    feather.position.set(0.22, 0.54, 0.06);
+    feather.rotation.z = -0.58;
+    feather.rotation.x = 0.2;
+    headGroup.add(hatBrim, hatBand, hat, feather);
 
-    // Quiver of arrows on back
-    const quiver = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.08, 0.46, 8), m.leather);
-    quiver.position.set(-0.18, 0.62, 0.28);
-    quiver.rotation.z = -0.3;
-    rig.add(quiver);
+    // Leather Quiver on Back packed with 3 Visible Feathered Arrows
+    const quiverGrp = new THREE.Group();
+    quiverGrp.position.set(-0.2, 0.62, 0.3);
+    quiverGrp.rotation.z = -0.32;
+    const quiver = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.085, 0.48, 8), m.leather);
+    const qTrim = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.022, 6, 10).rotateX(Math.PI / 2), m.gold);
+    qTrim.position.y = 0.23;
+    quiverGrp.add(quiver, qTrim);
+    for (const [ax, az] of [[-0.04, 0.02], [0.04, 0.01], [0, -0.04]]) {
+      const aShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.24, 5), m.wood);
+      aShaft.position.set(ax, 0.32, az);
+      const fletch = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.09, 4), m.crimson);
+      fletch.position.set(ax, 0.44, az);
+      quiverGrp.add(aShaft, fletch);
+    }
+    rig.add(quiverGrp);
 
-    // Recurve Bow held in front
-    const bowArc = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 6, 14, Math.PI), m.wood);
+    // Recurve Bow with Taut Bowstring & Knocked Golden Arrow (draws back during attack anticipation!)
+    const bowArc = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.045, 6, 16, Math.PI), m.wood);
     bowArc.rotation.y = Math.PI / 2;
     bowArc.rotation.z = -Math.PI / 2;
     bowArc.position.set(0, 0.05, -0.18);
-    weaponPivot.add(bowArc);
+    const bowString = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.82, 4), m.muzzleCream);
+    bowString.position.set(0, 0.05, -0.16);
     const bowTipTop = new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 6), m.gold);
-    bowTipTop.position.set(0, 0.45, -0.18);
+    bowTipTop.position.set(0, 0.47, -0.18);
     const bowTipBot = bowTipTop.clone();
-    bowTipBot.position.set(0, -0.35, -0.18);
-    weaponPivot.add(bowTipTop, bowTipBot);
+    bowTipBot.position.set(0, -0.37, -0.18);
+    bowArrow = new THREE.Group();
+    const nockShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.68, 5).rotateX(Math.PI / 2), m.wood);
+    nockShaft.position.set(0, 0.05, -0.36);
+    const nockTip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.14, 4).rotateX(-Math.PI / 2), m.gold);
+    nockTip.position.set(0, 0.05, -0.74);
+    bowArrow.add(nockShaft, nockTip);
+    weaponPivot.add(bowArc, bowString, bowTipTop, bowTipBot, bowArrow);
   } else if (catClass === 'knight') {
-    // Sculpted Steel Breastplate, Gold Gorget Trim, Twin Pauldrons & Royal Crimson Cape
+    // Sculpted Steel Breastplate, Gold Gorget Trim, Twin Pauldrons & Gold-Bordered Royal Crimson Cape
     const armor = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.33, 0.54, 10), m.steel);
     armor.position.set(0, 0.55, 0);
     rig.add(armor);
@@ -381,13 +416,17 @@ export function createCatModel(catClass) {
       pauldron.add(trim);
       rig.add(pauldron);
     }
-    capeMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 0.66, 8, 1, true, Math.PI * 0.72, Math.PI * 0.56), m.crimson);
-    capeMesh.material.side = THREE.DoubleSide;
+    capeMesh = new THREE.Group();
     capeMesh.position.set(0, 0.52, 0.16);
     capeMesh.rotation.x = 0.22;
+    const capeBody = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.39, 0.66, 8, 1, true, Math.PI * 0.72, Math.PI * 0.56), m.crimson);
+    capeBody.material.side = THREE.DoubleSide;
+    const capeHem = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.4, 0.08, 8, 1, true, Math.PI * 0.72, Math.PI * 0.56), m.gold);
+    capeHem.position.y = -0.3;
+    capeMesh.add(capeBody, capeHem);
     rig.add(capeMesh);
 
-    // Steel Sallet Helm Band + Sculpted Arched Crimson Plume Crest
+    // Steel Sallet Helm Band + Cheek Guard Wings + Sculpted Arched Crimson Plume Crest
     const helm = new THREE.Mesh(new THREE.SphereGeometry(0.44, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.46), m.steel);
     helm.position.set(0, 0.07, 0.02);
     headGroup.add(helm);
@@ -395,6 +434,12 @@ export function createCatModel(catClass) {
     helmRim.rotation.x = Math.PI / 2;
     helmRim.position.set(0, 0.12, 0.02);
     headGroup.add(helmRim);
+    for (const sx of [-0.38, 0.38]) {
+      const cheekGuard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.18), m.steel);
+      cheekGuard.position.set(sx, 0.02, -0.14);
+      cheekGuard.rotation.z = sx < 0 ? 0.18 : -0.18;
+      headGroup.add(cheekGuard);
+    }
     const plume = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.068, 7, 12, Math.PI * 0.85), m.crimson);
     plume.rotation.y = Math.PI / 2;
     plume.rotation.z = 0.25;
@@ -419,7 +464,7 @@ export function createCatModel(catClass) {
     shieldGroup.add(shieldTop, shieldBot, shieldGoldFace, shieldBoss);
     rig.add(shieldGroup);
 
-    // Forged Royal Broadsword (pommel, grip, crossguard, blade & tapered point)
+    // Forged Royal Broadsword (pommel, grip, crossguard, fullered blade & tapered point)
     const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), m.gold);
     pommel.position.set(0, -0.18, 0);
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.2, 7), m.leather);
@@ -427,75 +472,124 @@ export function createCatModel(catClass) {
     const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.075, 0.09), m.gold);
     const blade = new THREE.Mesh(g.catBlade, m.steel);
     blade.position.set(0, 0.4, 0);
+    const bladeFuller = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.58, 0.045), m.gold);
+    bladeFuller.position.set(0, 0.38, 0);
     const bladeTip = new THREE.Mesh(g.catBladeTip, m.steel);
     bladeTip.rotation.y = Math.PI / 4;
     bladeTip.scale.set(0.56, 1, 1.05);
     bladeTip.position.set(0, 0.88, 0);
     weaponPivot.position.set(0.45, 0.62, -0.14);
-    weaponPivot.add(pommel, grip, hilt, blade, bladeTip);
+    weaponPivot.add(pommel, grip, hilt, blade, bladeFuller, bladeTip);
   } else if (catClass === 'mage') {
-    // Starry Royal Indigo Robe
-    const robe = new THREE.Mesh(new THREE.ConeGeometry(0.44, 0.86, 12), m.indigoCloth);
+    // Layered Starry Royal Indigo Robe + Gold-Trimmed Shoulder Capelet
+    const robe = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.88, 12), m.indigoCloth);
     robe.position.set(0, 0.44, 0);
-    rig.add(robe);
-    const sash = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.045, 6, 14), m.gold);
-    sash.rotation.x = Math.PI / 2;
-    sash.position.set(0, 0.52, 0);
-    rig.add(sash);
+    const capelet = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.34, 12), m.indigoCloth);
+    capelet.position.set(0, 0.72, 0);
+    const capeTrim = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.032, 6, 14).rotateX(Math.PI / 2), m.gold);
+    capeTrim.position.set(0, 0.56, 0);
+    const sash = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.042, 6, 14).rotateX(Math.PI / 2), m.gold);
+    sash.position.set(0, 0.42, 0);
+    rig.add(robe, capelet, capeTrim, sash);
 
-    // Tall Pointed Wizard Hat with Gold Rim
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.06, 14), m.indigoCloth);
+    // Storybook Bent-Tip Wizard Hat with Gold Band & Star Buckle
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.6, 0.06, 16), m.indigoCloth);
     brim.position.set(0, 0.34, 0.02);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.78, 12), m.indigoCloth);
-    cone.position.set(0, 0.72, 0.06);
-    cone.rotation.x = 0.18;
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.04, 6, 14), m.gold);
-    band.rotation.x = Math.PI / 2;
+    const coneLow = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, 0.44, 12), m.indigoCloth);
+    coneLow.position.set(0, 0.56, 0.04);
+    coneLow.rotation.x = 0.14;
+    const coneTip = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.52, 10), m.indigoCloth);
+    coneTip.position.set(0.08, 0.92, 0.18);
+    coneTip.rotation.x = 0.58;
+    coneTip.rotation.z = -0.24;
+    const tipStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), m.gold);
+    tipStar.position.set(0.16, 1.12, 0.34);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.042, 6, 16).rotateX(Math.PI / 2), m.gold);
     band.position.set(0, 0.38, 0.02);
-    headGroup.add(brim, cone, band);
+    const buckle = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), m.arcaneCrystal);
+    buckle.position.set(0, 0.4, -0.35);
+    headGroup.add(brim, coneLow, coneTip, tipStar, band, buckle);
 
-    // Arcane Crystal Staff
-    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.35, 8), m.wood);
+    // Arcane Crystal Staff with Golden Crescent Cradle + Orbiting Mini Rune Orb
+    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.38, 8), m.wood);
     staff.position.set(0, 0.25, -0.15);
+    const cradle = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.036, 6, 14, Math.PI * 1.35), m.gold);
+    cradle.position.set(0, 1.0, -0.15);
+    cradle.rotation.z = Math.PI * 0.82;
     crystalMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), m.arcaneCrystal);
     crystalMesh.position.set(0, 1.02, -0.15);
+    orbitOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), m.gold);
+    orbitOrb.position.set(-0.34, 0.95, -0.2);
     weaponPivot.position.set(0.42, 0.52, -0.1);
-    weaponPivot.add(staff, crystalMesh);
+    weaponPivot.add(staff, cradle, crystalMesh, orbitOrb);
   } else if (catClass === 'cannon') {
-    // Engineer Vest & Brass Goggles
-    const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.52, 10), m.leather);
+    // Engineer Vest, Brass-Brimmed Artillery Cap, Brass Goggles & Glowing Slow-Match Linstock Torch
+    const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.39, 0.54, 10), m.leather);
     vest.position.set(0, 0.52, 0);
-    rig.add(vest);
-    for (const gx of [-0.15, 0.15]) {
-      const goggle = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.032, 6, 12), m.brass);
-      goggle.position.set(gx, 0.2, -0.37);
-      headGroup.add(goggle);
-    }
-    // Offset the cat slightly beside its bombard cannon
-    rig.position.set(0.62, 0, 0.18);
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.038, 6, 12).rotateX(Math.PI / 2), m.brass);
+    belt.position.set(0, 0.38, 0);
+    rig.add(vest, belt);
 
-    // Ornate Brass-and-Oak Royal Bombard Cannon
+    const engCap = new THREE.Mesh(new THREE.SphereGeometry(0.43, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), m.leather);
+    engCap.position.set(0, 0.1, 0.02);
+    const capBrim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 6, 14).rotateX(Math.PI / 2), m.brass);
+    capBrim.position.set(0, 0.15, 0.02);
+    headGroup.add(engCap, capBrim);
+    for (const gx of [-0.15, 0.15]) {
+      const goggle = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.034, 6, 12), m.brass);
+      goggle.position.set(gx, 0.22, -0.37);
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.085, 8), m.arcaneCrystal);
+      lens.position.set(gx, 0.22, -0.38);
+      lens.rotation.y = Math.PI;
+      headGroup.add(goggle, lens);
+    }
+
+    // Slow-match linstock igniter torch held ready in right paw
+    const torchStick = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.62, 6), m.wood);
+    torchStick.position.set(0, 0.22, -0.1);
+    const torchEmber = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), new THREE.MeshBasicMaterial({ color: 0xffa638, toneMapped: false }));
+    torchEmber.position.set(0, 0.56, -0.1);
+    weaponPivot.position.set(-0.34, 0.55, -0.2);
+    weaponPivot.add(torchStick, torchEmber);
+
+    // Offset cat cleanly beside its Royal Bombard Cannon
+    rig.position.set(0.64, 0, 0.18);
+
+    // Ornate Brass-and-Oak Royal Bombard Cannon (spoked wheels, iron rims, trunnion brackets & breech cascabel!)
     const cannonGroup = new THREE.Group();
-    const carriage = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.32, 0.95), m.wood);
+    const carriage = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34, 0.98), m.wood);
     carriage.position.set(0, 0.32, 0);
+    carriage.castShadow = true;
     cannonGroup.add(carriage);
     for (const wx of [-0.46, 0.46]) {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 12), m.wood);
-      wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(wx, 0.3, 0.05);
-      cannonGroup.add(wheel);
+      const wheelGrp = new THREE.Group();
+      wheelGrp.position.set(wx, 0.32, 0.05);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.055, 6, 14).rotateY(Math.PI / 2), m.darkSteel);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.14, 8).rotateZ(Math.PI / 2), m.brass);
+      const sp1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.54, 0.06), m.wood);
+      const sp2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.54), m.wood);
+      wheelGrp.add(rim, hub, sp1, sp2);
+      cannonGroup.add(wheelGrp);
+      // Trunnion brass side cheek brackets
+      const trun = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.38, 0.24), m.brass);
+      trun.position.set(wx * 0.78, 0.56, 0.04);
+      cannonGroup.add(trun);
     }
     cannonBarrel = new THREE.Group();
-    cannonBarrel.position.set(0, 0.68, 0);
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 1.35, 14), m.darkSteel);
+    cannonBarrel.position.set(0, 0.7, 0);
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.35, 1.4, 14), m.darkSteel);
     tube.rotation.x = Math.PI / 2;
     tube.position.set(0, 0, -0.2);
     tube.castShadow = true;
-    const muzzleRing = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.055, 8, 16), m.brass);
-    muzzleRing.position.set(0, 0, -0.86);
-    const breechRing = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.055, 8, 16), m.brass);
-    breechRing.position.set(0, 0, 0.36);
-    cannonBarrel.add(tube, muzzleRing, breechRing);
+    const muzzleRing = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.058, 8, 16), m.brass);
+    muzzleRing.position.set(0, 0, -0.88);
+    const midRing = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.042, 6, 16), m.brass);
+    midRing.position.set(0, 0, -0.24);
+    const breechRing = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.058, 8, 16), m.brass);
+    breechRing.position.set(0, 0, 0.38);
+    const cascabel = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), m.brass);
+    cascabel.position.set(0, 0, 0.58);
+    cannonBarrel.add(tube, muzzleRing, midRing, breechRing, cascabel);
     cannonGroup.add(cannonBarrel);
     root.add(cannonGroup);
   }
@@ -514,6 +608,8 @@ export function createCatModel(catClass) {
     weaponPivot,
     cannonBarrel,
     crystalMesh,
+    orbitOrb,
+    bowArrow,
     capeMesh,
     feet,
     evoRing,

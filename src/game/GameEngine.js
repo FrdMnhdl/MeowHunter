@@ -134,7 +134,7 @@ export class GameEngine {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.04;
+    this.renderer.toneMappingExposure = 1.02;
     this.renderer.shadowMap.enabled = !isLow;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.info.autoReset = false;
@@ -157,9 +157,9 @@ export class GameEngine {
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.22,
-      0.34,
-      1.24
+      0.17,
+      0.30,
+      1.28
     );
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
@@ -950,7 +950,7 @@ export class GameEngine {
     const isBoss = enemy.isBoss;
     const isElite = enemy.isElite;
 
-    this.enemySystem.release(enemy);
+    this.enemySystem.killWithAnimation(enemy);
     this.state.enemiesKilled += 1;
     if (isBoss) this.state.bossesDefeated += 1;
     this.addGold(enemy.gold);

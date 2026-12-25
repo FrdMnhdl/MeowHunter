@@ -189,6 +189,82 @@ export function createFlowerClusterGeometry() {
   return merged;
 }
 
+// 5B. Sculpted Multi-Puff Leafy Bush / Shrub Cluster (sunlit top -> deep shaded base)
+export function createBushClusterGeometry() {
+  const puffs = [
+    [0, 0.42, 0, 0.72, 0.56, 0.68],
+    [-0.48, 0.3, 0.22, 0.48, 0.4, 0.46],
+    [0.46, 0.32, -0.18, 0.5, 0.42, 0.48],
+    [0.12, 0.58, 0.26, 0.42, 0.36, 0.42],
+  ];
+  const parts = [];
+  for (let idx = 0; idx < puffs.length; idx++) {
+    const [x, y, z, sx, sy, sz] = puffs[idx];
+    const g = new THREE.IcosahedronGeometry(1, 1);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i);
+      const vz = pos.getZ(i);
+      const w = 1 + Math.sin(vx * 3.4 + idx) * Math.cos(vz * 3.1 - idx) * 0.13;
+      pos.setXYZ(i, vx * sx * w, vy * sy * w, vz * sz * w);
+    }
+    g.translate(x, y, z);
+    parts.push(normalizeForMerge(g));
+  }
+  const merged = mergeGeometries(parts, false);
+  parts.forEach((g) => g.dispose());
+  merged.computeVertexNormals();
+  return paintVerticalGradient(merged, 0.0, 0.96, 0x4f644d, 0xffffff);
+}
+
+// 5C. Stylized Fairy Mushroom / Biome Fungi Cluster (3 varied stems + rounded caps)
+export function createMushroomClusterGeometry() {
+  const specs = [
+    { x: 0, z: 0, sh: 0.34, sr: 0.075, cr: 0.24, ch: 0.16 },
+    { x: 0.22, z: 0.14, sh: 0.22, sr: 0.055, cr: 0.16, ch: 0.11 },
+    { x: -0.18, z: 0.16, sh: 0.26, sr: 0.06, cr: 0.18, ch: 0.12 },
+  ];
+  const stemParts = [];
+  const capParts = [];
+  for (const s of specs) {
+    const stem = new THREE.CylinderGeometry(s.sr * 0.85, s.sr * 1.15, s.sh, 6);
+    stem.translate(s.x, s.sh * 0.5, s.z);
+    stemParts.push(normalizeForMerge(stem));
+
+    const cap = new THREE.SphereGeometry(s.cr, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    cap.scale(1, s.ch / s.cr, 1);
+    cap.translate(s.x, s.sh * 0.92, s.z);
+    capParts.push(normalizeForMerge(cap));
+  }
+  const stems = mergeGeometries(stemParts, false);
+  const caps = mergeGeometries(capParts, false);
+  stemParts.forEach((g) => g.dispose());
+  capParts.forEach((g) => g.dispose());
+  stems.computeVertexNormals();
+  caps.computeVertexNormals();
+  return { stems, caps };
+}
+
+// 5D. Physical 3D Beveled Cobblestone Flagstone Slab (razor-sharp royal stone path at every zoom!)
+export function createCobbleSlabGeometry(sides = 6) {
+  const geo = new THREE.CylinderGeometry(0.46, 0.54, 0.11, sides, 1);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const ang = Math.atan2(z, x);
+    // Subtle hand-hewn organic stone edge irregularity + gentle top crown bevel
+    const jag = 1 + Math.sin(ang * 3 + sides) * 0.1 + Math.cos(ang * 2 - sides) * 0.08;
+    const crown = y > 0 ? 0.025 * (1 - Math.min(1, Math.hypot(x, z) * 1.4)) : 0;
+    pos.setXYZ(i, x * jag, y + crown, z * jag * 0.82);
+  }
+  geo.translate(0, 0.04, 0);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 // 6. Three Genuinely Distinct Sculpted Rock Formations (organic faceted outcrops + moss/snow/ember top tint!)
 export function createSculptedRockGeometries(baseColorHex, topCapColorHex) {
   const buildVariant = (seed, sx, sy, sz, addSubBoulder) => {

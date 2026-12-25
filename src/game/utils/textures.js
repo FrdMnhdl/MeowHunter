@@ -215,21 +215,20 @@ export function createBattlefieldTextures(maxAnisotropy = 4, palette = null, tex
   rctx.stroke();
   rctx.restore();
 
-  // 3. Hand-Crafted Winding Royal Cobblestone Road leading cleanly to Bridge Mouth
-  // Bridge mouth in world coords is (x=0, z=6.2 -> UV y = (6.2+58)/116 = 0.553)
+  // 3. Natural Packed-Earth Roadbed & Feathered Edge Transition (actual 3D beveled flagstones sit atop this!)
+  // Bridge mouth in world coords is (x=0, z=6.4 -> UV y = (6.4+58)/116 = 0.555)
   const cx = size * 0.5;
   const bridgeUvY = size * ((6.4 + 58) / 116);
   const roadPath = (t) => {
-    // t=0 at bridge mouth -> t=1 at far top spawn ridge (z = -24 -> UV y = 0.29)
-    const y = bridgeUvY - t * (bridgeUvY - size * 0.24);
+    const y = bridgeUvY - t * (bridgeUvY - size * 0.22);
     const x = cx + Math.sin(t * Math.PI * 1.35) * 32 * scale * Math.sin(t * Math.PI);
     return { x, y };
   };
 
-  // Soft dirt road shoulder & carved plaza apron at bridge entrance
-  const plaza = ctx.createRadialGradient(cx, bridgeUvY, 10 * scale, cx, bridgeUvY, 82 * scale);
-  plaza.addColorStop(0, pal.plazaCore);
-  plaza.addColorStop(0.55, pal.plazaMid);
+  // Soft natural soil & moss-edge apron at bridge plaza (gradual feathered fade into meadow grass)
+  const plaza = ctx.createRadialGradient(cx, bridgeUvY, 12 * scale, cx, bridgeUvY, 80 * scale);
+  plaza.addColorStop(0, pal.plazaMid);
+  plaza.addColorStop(0.55, pal.trail);
   plaza.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = plaza;
   ctx.fillRect(0, 0, size, size);
@@ -243,79 +242,36 @@ export function createBattlefieldTextures(maxAnisotropy = 4, palette = null, tex
   }
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = 'rgba(34, 28, 22, 0.28)';
-  ctx.lineWidth = 54 * scale;
+  // Outer feathered mossy-earth shoulder
+  ctx.strokeStyle = pal.patchCool;
+  ctx.globalAlpha = 0.42;
+  ctx.lineWidth = 64 * scale;
   ctx.stroke();
+  // Mid packed-earth roadbed (clean dark mortar contrast under the 3D flagstones!)
   ctx.strokeStyle = pal.trail;
-  ctx.lineWidth = 44 * scale;
+  ctx.globalAlpha = 0.85;
+  ctx.lineWidth = 46 * scale;
   ctx.stroke();
-  ctx.strokeStyle = pal.plazaCore;
-  ctx.globalAlpha = 0.62;
-  ctx.lineWidth = 30 * scale;
+  ctx.strokeStyle = 'rgba(42, 34, 24, 0.32)';
+  ctx.globalAlpha = 0.6;
+  ctx.lineWidth = 34 * scale;
   ctx.stroke();
   ctx.restore();
 
-  // Individual sculpted cobblestones painted along the royal road & bridge apron (color + height + gloss!)
-  const drawCobble = (x, y, rw, rh, ang, shadeShift) => {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(ang);
-    ctx.fillStyle = 'rgba(28, 22, 18, 0.34)';
-    ctx.beginPath();
-    ctx.ellipse(1 * scale, 1.5 * scale, rw + 1 * scale, rh + 1 * scale, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = shadeShift > 0 ? pal.plazaCore : pal.plazaMid;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rw, rh, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255, 248, 232, 0.16)';
-    ctx.beginPath();
-    ctx.ellipse(-rw * 0.2, -rh * 0.22, rw * 0.55, rh * 0.45, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // Matching raised stone in height & smoother stone roughness
-    const hx = x * (auxSize / size);
-    const hy = y * (auxSize / size);
-    const hrw = rw * (auxSize / size);
-    const hrh = rh * (auxSize / size);
-    hctx.save();
-    hctx.translate(hx, hy);
-    hctx.rotate(ang);
-    hctx.fillStyle = '#cfcfcf';
-    hctx.beginPath();
-    hctx.ellipse(0, 0, hrw, hrh, 0, 0, Math.PI * 2);
-    hctx.fill();
-    hctx.restore();
-
-    rctx.save();
-    rctx.translate(hx, hy);
-    rctx.rotate(ang);
-    rctx.fillStyle = '#a8a8a8';
-    rctx.beginPath();
-    rctx.ellipse(0, 0, hrw, hrh, 0, 0, Math.PI * 2);
-    rctx.fill();
-    rctx.restore();
-  };
-
-  for (let i = 0; i < 310; i++) {
+  // Subtle fine gravel pebbles tucked along road shoulders in color + height (NO oversized blurry oval blobs!)
+  for (let i = 0; i < 260; i++) {
     const t = hash2(i, 3, 55);
     const pt = roadPath(t);
-    const lateral = (hash2(i, 7, 55) - 0.5) * 34 * scale;
-    const rw = (3.4 + hash2(i, 11, 55) * 4.4) * scale;
-    const rh = (2.4 + hash2(i, 13, 55) * 3.1) * scale;
-    const ang = (hash2(i, 17, 55) - 0.5) * 1.4;
-    drawCobble(pt.x + lateral, pt.y + (hash2(i, 19, 55) - 0.5) * 6 * scale, rw, rh, ang, hash2(i, 23, 55) - 0.45);
+    const lateral = (hash2(i, 7, 55) - 0.5) * 44 * scale;
+    const rw = (1.6 + hash2(i, 11, 55) * 2.1) * scale;
+    const rh = (1.2 + hash2(i, 13, 55) * 1.6) * scale;
+    ctx.fillStyle = hash2(i, 23, 55) > 0.5 ? pal.plazaCore : pal.plazaMid;
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    ctx.ellipse(pt.x + lateral, pt.y + (hash2(i, 19, 55) - 0.5) * 5 * scale, rw, rh, hash2(i, 17, 55) * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
   }
-
-  // Flagstone apron right in front of the bridge entrance
-  for (let i = 0; i < 95; i++) {
-    const ang = hash2(i, 29, 88) * Math.PI * 2;
-    const dist = Math.sqrt(hash2(i, 31, 88)) * 54 * scale;
-    const sx = cx + Math.cos(ang) * dist;
-    const sy = bridgeUvY + Math.sin(ang) * dist * 0.62;
-    drawCobble(sx, sy, (4.2 + hash2(i, 37, 88) * 4.2) * scale, (3 + hash2(i, 41, 88) * 3) * scale, ang, hash2(i, 43, 88) - 0.4);
-  }
+  ctx.globalAlpha = 1;
 
   // 4. Subtle Painterly Grass Brushstrokes & Soft Botanical Accent Dots (NO harsh pixel squares!)
   ctx.lineCap = 'round';

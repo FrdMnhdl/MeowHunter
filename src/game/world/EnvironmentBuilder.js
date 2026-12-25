@@ -3,16 +3,20 @@ import { getLevelConfig } from '../data/levelConfigs.js';
 import {
   createBattlefieldTextures,
   createCastleStoneTexture,
+  createContactShadowTexture,
   createRockDetailMaps,
   createRoofTileTexture,
   createWoodTexture,
 } from '../utils/textures.js';
 import {
   batchGroupByMaterial,
+  createBushClusterGeometry,
+  createCobbleSlabGeometry,
   createFlowerClusterGeometry,
   createGnarledTrunkGeometry,
   createGrassTuftGeometry,
   createLayeredPineGeometry,
+  createMushroomClusterGeometry,
   createOakCrownGeometry,
   createSculptedCatCrest,
   createSculptedRockGeometries,
@@ -45,6 +49,7 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
   const animatedTorches = [];
   const animatedOrnaments = [];
   const animatedButterflies = [];
+  const animatedLeaves = [];
   const waterfallUniforms = { uTime: { value: 0 } };
   const windUniforms = { uWindTime: { value: 0 }, uWindAmp: { value: quality === 'low' ? 0.0 : 1.0 } };
   const obstacles = []; // { x, z, radius } for ground enemy obstacle avoidance
@@ -308,29 +313,34 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
         vec3 skyRefl = mix(uSkyHorizon, uSkyZenith, clamp(R.y * 1.35, 0.0, 1.0));
 
         float bankEdge = abs(vUv.y - 0.5) * 2.0;
-        float estDepth = max(0.08, (1.0 - bankEdge * bankEdge) * 1.2);
-        vec3 transmittance = exp(-vec3(0.72, 0.26, 0.21) * estDepth * 1.75);
-        vec3 bedColor = mix(vec3(0.46, 0.42, 0.33), vec3(0.16, 0.28, 0.24), 0.5 + 0.5 * r1);
+        float estDepth = max(0.06, (1.0 - bankEdge * bankEdge) * 1.25);
+        vec3 transmittance = exp(-vec3(0.68, 0.25, 0.21) * estDepth * 1.65);
 
-        // Crisp stylized sunlit caustics & flowing current ribbons
-        float caust = causticPattern(flowUv * 0.72, uTime) * (1.0 - bankEdge * 0.65) * 0.42;
-        float streak = smoothstep(0.78, 0.96, sin(flowUv.x * 1.35 + sin(flowUv.y * 2.5) * 1.4)) * (1.0 - bankEdge) * 0.16;
-        vec3 bodyColor = mix(uDeepColor, uShallowColor, transmittance.g) + bedColor * transmittance * 0.36 + (caust + streak) * uSunColor;
+        // Visible dappled riverbed pebbles through translucent shallow water
+        float pebblePat = sin(vWorldPos.x * 4.2 + sin(vWorldPos.z * 3.8)) * cos(vWorldPos.z * 4.6 - vWorldPos.x * 2.1);
+        vec3 bedColor = mix(vec3(0.32, 0.30, 0.23), vec3(0.54, 0.48, 0.36), 0.5 + 0.5 * pebblePat);
+        bedColor = mix(bedColor, vec3(0.14, 0.24, 0.20), smoothstep(0.3, 0.9, estDepth));
 
-        // Sun specular sparkle
+        // Crisp stylized sunlit caustics & delicate flowing current ribbons
+        float caust = causticPattern(flowUv * 0.78, uTime) * (1.0 - bankEdge * 0.55) * 0.38;
+        float streak = smoothstep(0.80, 0.97, sin(flowUv.x * 1.45 + sin(flowUv.y * 2.7) * 1.35)) * (1.0 - bankEdge) * 0.14;
+        vec3 bodyColor = mix(uDeepColor, uShallowColor, transmittance.g * 0.82) * 0.84 + bedColor * transmittance * 0.44 + (caust + streak) * uSunColor;
+
+        // Sun specular sparkle + subtle reflected bank-canopy warmth near shoreline
         vec3 H = normalize(uSunDir + V);
-        float spec = pow(max(dot(N, H), 0.0), 150.0) * 1.45;
+        float spec = pow(max(dot(N, H), 0.0), 165.0) * 1.55;
+        vec3 envRefl = mix(skyRefl, skyRefl * vec3(0.76, 0.88, 0.74), smoothstep(0.55, 0.95, bankEdge) * 0.45);
 
-        // Shoreline lapping foam + bridge-pier whitewater eddies (around x = +-1.9)
-        float shoreWave = sin(vWorldPos.x * 2.4 - uTime * 2.6) * 0.06;
-        float shoreFoam = smoothstep(0.74, 0.96, bankEdge + shoreWave + vCrest * 0.12);
+        // Multi-scale organic lapping shoreline foam + bridge-pier whitewater eddies
+        float shoreRipple = sin(vWorldPos.x * 2.2 - uTime * 2.4) * 0.055 + sin(vWorldPos.x * 5.7 + uTime * 1.8) * 0.028;
+        float shoreFoam = smoothstep(0.77, 0.96, bankEdge + shoreRipple + vCrest * 0.10);
         float pierDist = min(abs(vWorldPos.x - 1.95), abs(vWorldPos.x + 1.95));
-        float pierEddy = exp(-pierDist * pierDist * 1.4) * smoothstep(0.15, 0.75, 0.5 + 0.5 * sin(vWorldPos.z * 5.2 - uTime * 4.5)) * 0.78;
-        float crestFoam = smoothstep(0.74, 0.96, vCrest) * 0.32;
-        float foam = clamp(shoreFoam * 0.72 + pierEddy + crestFoam, 0.0, 1.0);
+        float pierEddy = exp(-pierDist * pierDist * 1.45) * smoothstep(0.18, 0.78, 0.5 + 0.5 * sin(vWorldPos.z * 5.4 - uTime * 4.5)) * 0.8;
+        float crestFoam = smoothstep(0.76, 0.96, vCrest) * 0.26;
+        float foam = clamp(shoreFoam * 0.68 + pierEddy + crestFoam, 0.0, 1.0);
 
-        // Volcanic magma crust contrast vs liquid water/ice (rich molten veins + dark basalt plates, zero white washout!)
-        vec3 col = mix(bodyColor, skyRefl, clamp(fresnel * (1.15 - uGlow * 0.7), 0.06, 0.84)) + uSunColor * spec;
+        // Volcanic magma crust contrast vs translucent natural river water / glacial ice
+        vec3 col = mix(bodyColor, envRefl, clamp(fresnel * (1.22 - uGlow * 0.7) + 0.08, 0.08, 0.84)) + uSunColor * spec;
         if (uBiomeMode > 1.5) {
           float crackA = abs(sin(flowUv.x * 1.15 + sin(flowUv.y * 1.9 + uTime * 0.4) * 1.3));
           float crackB = abs(cos(flowUv.x * 0.85 - flowUv.y * 2.1 + uTime * 0.32));
@@ -343,11 +353,12 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
           col = mix(col, magmaHot * heatPulse, clamp(vein * 0.88 + pierEddy * 0.45, 0.0, 1.0));
           col = mix(col, vec3(0.22, 0.09, 0.06), smoothstep(0.82, 1.0, bankEdge) * 0.65);
         } else {
-          col = mix(col, uFoamColor, foam * 0.78);
-          col += uShallowColor * uGlow * (0.55 + 0.45 * vCrest);
+          col = mix(col, uFoamColor, foam * 0.74);
+          col += uShallowColor * uGlow * (0.52 + 0.42 * vCrest);
         }
 
-        float alpha = smoothstep(1.0, 0.84, bankEdge) * (uBiomeMode > 1.5 ? 0.98 : 0.94);
+        float shoreTrans = mix(0.92, 0.62, smoothstep(0.52, 0.92, bankEdge));
+        float alpha = smoothstep(1.0, 0.86, bankEdge) * (uBiomeMode > 1.5 ? 0.98 : max(shoreTrans, foam * 0.88));
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -508,7 +519,88 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
   });
   envRoot.add(curbInst);
 
-  // Twin Mini Waterfall Cascade Outcrops at outer hillside river entry bends (x = ±23.8)
+  // 5C. Physical 3D Beveled Cobblestone Royal Road (InstancedMesh — razor-sharp hand-laid stone path!)
+  const roadCenterXAt = (z) => {
+    const t = Math.max(0, Math.min(1, (6.4 - z) / 31.0));
+    return Math.sin(t * Math.PI * 1.35) * 3.62 * Math.sin(t * Math.PI);
+  };
+  const cobbleBaseHex =
+    style === 'frost_citadel'
+      ? 0xbcd0e0
+      : style === 'volcano_bastion'
+        ? 0x5c4b47
+        : style === 'moonveil_sanctuary'
+          ? 0x7b8fb0
+          : style === 'shadowclaw_keep'
+            ? 0x574c6b
+            : 0xc2b093;
+  const cobbleGeoHex = createCobbleSlabGeometry(6);
+  const cobbleMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    normalMap: rockMaps.normalMap,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: rockMaps.roughnessMap,
+    roughness: style === 'frost_citadel' ? 0.58 : 0.84,
+    metalness: style === 'volcano_bastion' ? 0.14 : 0.04,
+  });
+  const cobbleSpots = [];
+  // Structured hand-laid rows curving gracefully along the royal road (z: 5.5 -> -23.5)
+  for (let row = 0; row < 34; row++) {
+    const z = 5.45 - row * 0.86;
+    const cx = roadCenterXAt(z);
+    const cols = row < 3 ? 5 : 4;
+    const halfSpan = row < 3 ? 2.25 : 1.72;
+    for (let c = 0; c < cols; c++) {
+      const frac = cols === 1 ? 0 : c / (cols - 1) - 0.5;
+      const stagger = (row % 2 === 0 ? 0.18 : -0.18);
+      const sx = cx + frac * halfSpan * 2 + stagger + (rand() - 0.5) * 0.22;
+      const sz = z + (rand() - 0.5) * 0.24;
+      const scaleX = 0.82 + rand() * 0.44;
+      const scaleZ = 0.72 + rand() * 0.4;
+      cobbleSpots.push({ x: sx, z: sz, sx: scaleX, sz: scaleZ, sy: 0.85 + rand() * 0.35, rot: (rand() - 0.5) * 0.55 });
+    }
+    // Smaller weathered shoulder stones fading road edges naturally into meadow grass
+    if (row % 2 === 0) {
+      for (const side of [-1, 1]) {
+        const ex = cx + side * (halfSpan + 0.62 + rand() * 0.45);
+        const ez = z + (rand() - 0.5) * 0.5;
+        cobbleSpots.push({ x: ex, z: ez, sx: 0.45 + rand() * 0.3, sz: 0.42 + rand() * 0.28, sy: 0.7, rot: rand() * Math.PI });
+      }
+    }
+  }
+  // Royal fanned cobblestone apron directly in front of the drawbridge mouth
+  for (let a = 0; a < 28; a++) {
+    const ang = -Math.PI * 0.92 + (a / 27) * Math.PI * 0.84;
+    const ring = a % 2 === 0 ? 2.25 + rand() * 0.45 : 3.15 + rand() * 0.5;
+    const sx = Math.cos(ang) * ring * 1.15;
+    const sz = 6.75 + Math.sin(ang) * ring * 0.65;
+    if (sz > 6.72) continue;
+    cobbleSpots.push({ x: sx, z: sz, sx: 0.78 + rand() * 0.36, sz: 0.68 + rand() * 0.34, sy: 0.9, rot: -ang });
+  }
+
+  const cobbleInst = new THREE.InstancedMesh(cobbleGeoHex, cobbleMat, cobbleSpots.length);
+  cobbleInst.receiveShadow = true;
+  const baseCobbleCol = new THREE.Color(cobbleBaseHex);
+  const cobbleTmpCol = new THREE.Color();
+  const cobbleHsl = { h: 0, s: 0, l: 0 };
+  baseCobbleCol.getHSL(cobbleHsl);
+  cobbleSpots.forEach((st, i) => {
+    dummy.position.set(st.x, terrainHeightAt(st.x, st.z) - 0.015, st.z);
+    dummy.rotation.set(0, st.rot, 0);
+    dummy.scale.set(st.sx, st.sy, st.sz);
+    dummy.updateMatrix();
+    cobbleInst.setMatrixAt(i, dummy.matrix);
+    // Subtle sandstone/limestone/slate stone-to-stone hue & lightness variation
+    cobbleTmpCol.setHSL(
+      cobbleHsl.h + (rand() - 0.5) * 0.04,
+      Math.max(0.04, cobbleHsl.s + (rand() - 0.5) * 0.08),
+      Math.max(0.14, Math.min(0.84, cobbleHsl.l + (rand() - 0.5) * 0.14))
+    );
+    cobbleInst.setColorAt(i, cobbleTmpCol);
+  });
+  envRoot.add(cobbleInst);
+
+  // Twin Mini Waterfall Cascade Outcrops + Animated Frothy Splash Pools at outer hillside bends (x = ±23.8)
   const waterfallMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -549,7 +641,9 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
     fallSheet.position.set(side * 0.15, 0.95, 0);
     fallSheet.rotation.y = side * (Math.PI / 2 - 0.12);
     fallSheet.rotation.x = 0.22;
-    wfGroup.add(cliffRock, fallSheet);
+    const splashPool = new THREE.Mesh(new THREE.CircleGeometry(1.55, 16).rotateX(-Math.PI / 2), waterfallMat);
+    splashPool.position.set(-side * 0.45, -0.14, 0);
+    wfGroup.add(cliffRock, fallSheet, splashPool);
     envRoot.add(wfGroup);
   }
 
@@ -596,7 +690,18 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
     parent.add(wg);
   };
 
-  // Two-tier Stone Foundation Plinth + Paved Courtyard Terrace
+  // Two-tier Stone Foundation Plinth + Grounded Contact AO Skirt + Paved Courtyard Terrace
+  const contactAoTex = createContactShadowTexture();
+  const aoSkirtMat = new THREE.MeshBasicMaterial({
+    map: contactAoTex,
+    transparent: true,
+    opacity: 0.48,
+    depthWrite: false,
+  });
+  const castleAo = new THREE.Mesh(new THREE.PlaneGeometry(31.5, 14.8).rotateX(-Math.PI / 2), aoSkirtMat);
+  castleAo.position.set(0, 0.04, 1.1);
+  castleGroup.add(castleAo);
+
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(26.6, 0.72, 10.8), darkStoneMat);
   plinth.position.set(0, 0.36, 1.1);
   plinth.receiveShadow = true;
@@ -636,6 +741,19 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
     deck.position.set(0, 1.36, 0);
     deck.receiveShadow = true;
     wallChunk.add(deck);
+
+    // Heavy oak catwalk timber beams framing the curtain wall walkway (crisp architectural contrast from above!)
+    for (const tz of [-0.72, 0.78]) {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(6.25, 0.08, 0.2), woodMat);
+      beam.position.set(0, 1.43, tz);
+      wallChunk.add(beam);
+    }
+    // Heraldic royal crimson banner draped down outer curtain wall masonry face
+    const wallBanner = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.18, 0.08), bannerMat);
+    wallBanner.position.set(0, 0.62, -1.24);
+    const wallBannerTrim = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.1, 0.1), goldMat);
+    wallBannerTrim.position.set(0, 1.18, -1.24);
+    wallChunk.add(wallBanner, wallBannerTrim);
 
     // Tapered stone buttresses + under-battlement corbels along front face
     for (const bx of [-1.8, 0, 1.8]) {
@@ -715,23 +833,52 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
   gateCornice.position.set(0, 3.02, 0);
   gateChunk.add(gateCornice);
 
-  // Ornate Royal Gatehouse Roof Deck & Golden Cat-Emblem Mosaic (clearly visible from top-down gameplay view!)
-  const gateDeck = new THREE.Mesh(new THREE.BoxGeometry(4.85, 0.1, 2.55), royalTileMat);
+  // Ornate Storybook Gatehouse Watch-Pavilion Crown: timber rafters, stone corner pinnacles,
+  // stepped octagonal parapet collar & sculpted 3D Golden Cat Crown Medallion (stunning from top-down!)
+  const gateDeck = new THREE.Mesh(new THREE.BoxGeometry(4.85, 0.12, 2.55), royalTileMat);
   gateDeck.position.set(0, 3.16, 0);
   gateDeck.receiveShadow = true;
-  const gateGoldBorder = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.06, 1.95), goldMat);
-  gateGoldBorder.position.set(0, 3.21, 0);
-  const gateDeckInner = new THREE.Mesh(new THREE.BoxGeometry(3.85, 0.08, 1.62), warmFloorMat);
-  gateDeckInner.position.set(0, 3.22, 0);
-  const gateCrestDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.56, 0.08, 16), goldMat);
-  gateCrestDisc.position.set(0, 3.27, 0);
-  for (const es of [-1, 1]) {
-    const roofEar = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.24, 4), goldMat);
-    roofEar.position.set(es * 0.3, 3.3, -0.45);
-    roofEar.rotation.x = -Math.PI / 2;
-    gateChunk.add(roofEar);
+  const gateGoldBorder = new THREE.Mesh(new THREE.BoxGeometry(4.32, 0.08, 2.04), goldMat);
+  gateGoldBorder.position.set(0, 3.22, 0);
+  const gateDeckInner = new THREE.Mesh(new THREE.BoxGeometry(3.92, 0.09, 1.66), warmFloorMat);
+  gateDeckInner.position.set(0, 3.24, 0);
+  // Exposed heavy oak timber ceiling beams framing the gatehouse deck
+  for (const bx of [-2.18, 2.18]) {
+    const gBeam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 2.58), woodMat);
+    gBeam.position.set(bx, 3.26, 0);
+    gateChunk.add(gBeam);
   }
-  gateChunk.add(gateDeck, gateGoldBorder, gateDeckInner, gateCrestDisc);
+  for (const bz of [-1.18, 1.18]) {
+    const gCross = new THREE.Mesh(new THREE.BoxGeometry(4.55, 0.16, 0.18), woodMat);
+    gCross.position.set(0, 3.26, bz);
+    gateChunk.add(gCross);
+  }
+  // 4 Carved Stone Corner Pinnacles with golden orb finials anchoring the gatehouse silhouette
+  for (const px of [-2.38, 2.38]) {
+    for (const pz of [-1.25, 1.25]) {
+      const pinn = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.72, 6), trimStoneMat);
+      pinn.position.set(px, 3.48, pz);
+      const pOrb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), goldMat);
+      pOrb.position.set(px, 3.9, pz);
+      gateChunk.add(pinn, pOrb);
+    }
+  }
+  // Raised octagonal stone plinth + sculpted 3D Golden Cat Guardian Crown on top of gatehouse
+  const gateCrestBase = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.84, 0.12, 8), darkStoneMat);
+  gateCrestBase.position.set(0, 3.31, 0);
+  const gateCrestRing = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.06, 6, 16).rotateX(Math.PI / 2), goldMat);
+  gateCrestRing.position.set(0, 3.38, 0);
+  const gateCrestDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.58, 0.1, 16), goldMat);
+  gateCrestDisc.position.set(0, 3.38, 0);
+  for (const es of [-1, 1]) {
+    const roofEar = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.34, 4), goldMat);
+    roofEar.position.set(es * 0.34, 3.44, -0.44);
+    roofEar.rotation.x = -Math.PI / 2;
+    const roofEye = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), windowGlowMat);
+    roofEye.position.set(es * 0.18, 3.45, -0.1);
+    gateChunk.add(roofEar, roofEye);
+  }
+  gateChunk.add(gateDeck, gateGoldBorder, gateDeckInner, gateCrestBase, gateCrestRing, gateCrestDisc);
 
   for (const gx of [-1.85, 0, 1.85]) {
     const gm = new THREE.Mesh(merlonGeo, trimStoneMat);
@@ -1075,7 +1222,28 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
         tm.position.set(Math.cos(ang) * (t.r * 0.96), bodyH + 0.4, Math.sin(ang) * (t.r * 0.96));
         tm.rotation.y = -ang;
         tm.castShadow = true;
-        tChunk.add(tm);
+        // Carved stone machicolation corbel + timber bracket supporting upper tower gallery
+        const mach = new THREE.Mesh(corbelGeo, darkStoneMat);
+        mach.position.set(Math.cos(ang) * (t.r * 1.07), bodyH - 0.12, Math.sin(ang) * (t.r * 1.07));
+        mach.rotation.y = -ang;
+        tChunk.add(tm, mach);
+      }
+
+      // Tall fluttering royal war-standard mounted on outer rim of Cannon Towers (clear of cat unit!)
+      if (t.kind === 'cannon') {
+        const stdPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.45, 6), goldMat);
+        stdPole.position.set(t.side * (t.r * 0.92), bodyH + 1.35, 0.25);
+        const stdTip = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), goldMat);
+        stdTip.position.set(t.side * (t.r * 0.92), bodyH + 2.62, 0.25);
+        const stdFlag = new THREE.Mesh(pennantGeo.clone(), bannerMat);
+        stdFlag.position.set(t.side * (t.r * 0.92) + 0.58, bodyH + 2.25, 0.25);
+        tChunk.add(stdPole, stdTip, stdFlag);
+        animatedBanners.push({
+          mesh: stdFlag,
+          basePositions: stdFlag.geometry.attributes.position.array.slice(),
+          phase: t.side * 3.1,
+          horizontal: true,
+        });
       }
     }
   }
@@ -1137,13 +1305,16 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
       castleGroup.add(pier);
     }
 
-    // Carved stone bridge-end bollards with golden orbs
+    // Carved stone bridge-end bollards with golden orbs + curved stone abutment wing-walls into riverbank
     const bollard = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.92, 0.42), trimStoneMat);
     bollard.position.set(bx, 0.62, -8.35);
     bollard.castShadow = true;
     const bollardCap = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), goldMat);
     bollardCap.position.set(bx, 1.18, -8.35);
-    castleGroup.add(bollard, bollardCap);
+    const wingWall = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.54, 0.44), darkStoneMat);
+    wingWall.position.set(bx + Math.sign(bx) * 0.85, 0.28, -8.25);
+    wingWall.rotation.y = Math.sign(bx) * 0.24;
+    castleGroup.add(bollard, bollardCap, wingWall);
 
     // Taut diagonal iron drawbridge chain linking outer bridge rail to gatehouse winch ring!
     const chainLen = Math.hypot(3.45, 2.38);
@@ -1244,10 +1415,30 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
     };
   };
 
-  // A. Multi-Species Stylized Trees framing all 4 sides (Broadleaf Oaks + 3-Tier Scalloped Pines / Biome Flora)
-  const treePositionsA = []; // Species A: Broadleaf Oaks (or primary biome flora)
-  const treePositionsB = []; // Species B: Layered Scalloped Pines (or secondary crystal/spire flora)
-  for (let i = 0; i < 84; i++) {
+  // A. Composed Multi-Species Groves (Hero Framing Trees inside viewport margins + lush outer forest!)
+  const treePositionsA = []; // Species A: Broadleaf Storybook Oaks (grand & medium)
+  const treePositionsB = []; // Species B: Layered Scalloped Pines (or biome monoliths/shrooms)
+  const heroGroves = [
+    // Curated framing groves clearly visible on left & right battlefield flanks (outside enemy/bridge lanes!)
+    { x: -18.2, z: -15.6, s: 1.42, sp: 'A' },
+    { x: -19.6, z: -11.4, s: 0.96, sp: 'B' },
+    { x: -17.6, z: -3.2, s: 1.32, sp: 'A' },
+    { x: -19.4, z: 3.4, s: 1.12, sp: 'B' },
+    { x: -16.8, z: 4.8, s: 0.84, sp: 'A' },
+    { x: 18.4, z: -15.2, s: 1.38, sp: 'B' },
+    { x: 19.8, z: -9.8, s: 1.24, sp: 'A' },
+    { x: 17.8, z: -2.4, s: 1.35, sp: 'A' },
+    { x: 19.2, z: 3.6, s: 1.08, sp: 'B' },
+    { x: 16.9, z: 5.0, s: 0.86, sp: 'A' },
+    { x: -11.2, z: -19.8, s: 1.28, sp: 'A' },
+    { x: 11.6, z: -19.5, s: 1.34, sp: 'B' },
+  ];
+  for (const hg of heroGroves) {
+    const entry = { x: hg.x, y: terrainHeightAt(hg.x, hg.z) - 0.14, z: hg.z, s: hg.s, rot: rand() * Math.PI * 2 };
+    if ((propStyle === 'pine' || propStyle === 'frost_spruce') && hg.sp === 'A') treePositionsA.push(entry);
+    else treePositionsB.push(entry);
+  }
+  for (let i = 0; i < 82; i++) {
     const side = i % 4;
     let x, z;
     if (side === 0) {
@@ -1263,9 +1454,8 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
       x = -32 + rand() * 64;
       z = 21.8 + rand() * 10;
     }
-    // Keep clear of waterfall rocks at river bends
     if (Math.abs(z - 9.4) < 3.6 && Math.abs(Math.abs(x) - 24) < 3.5) continue;
-    const s = 0.8 + rand() * 0.78;
+    const s = 0.78 + rand() * 0.84;
     const entry = { x, y: terrainHeightAt(x, z) - 0.12, z, s, rot: rand() * Math.PI * 2 };
     if ((propStyle === 'pine' || propStyle === 'frost_spruce') && i % 2 === 0) {
       treePositionsA.push(entry);
@@ -1395,13 +1585,18 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
 
   for (let i = 0; i < rockSpots.length; i++) {
     const rk = rockSpots[i];
+    const ry = terrainHeightAt(rk.x, rk.z);
     const mesh = new THREE.Mesh(rockGeos[rk.v], rockMat);
-    mesh.position.set(rk.x, terrainHeightAt(rk.x, rk.z) + rk.r * 0.34, rk.z);
+    mesh.position.set(rk.x, ry + rk.r * 0.34, rk.z);
     mesh.rotation.set(0.05 * i, i * 1.4, 0.04);
     mesh.scale.setScalar(rk.r);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     envRoot.add(mesh);
+    // Grounded contact AO shadow ring under every battlefield boulder
+    const rkAo = new THREE.Mesh(new THREE.PlaneGeometry(rk.r * 3.1, rk.r * 2.8).rotateX(-Math.PI / 2), aoSkirtMat);
+    rkAo.position.set(rk.x, ry + 0.03, rk.z);
+    envRoot.add(rkAo);
     obstacles.push({ x: rk.x, z: rk.z, radius: rk.r + 0.55 });
   }
   for (let i = 0; i < decoRocks.length; i++) {
@@ -1415,29 +1610,116 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
     envRoot.add(mesh);
   }
 
-  // C. GPU Vertex-Shader Wind-Swaying 5-Blade Grass Tufts (zero CPU matrix loop per frame!)
-  const maxGrass = 520;
+  // B2. Composed Leafy Shrub Clusters & 3D Fairy/Biome Mushroom Rings nested around groves & boulders!
+  const bushGeo = createBushClusterGeometry();
+  const bushInstMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: 0.84,
+    emissive: style === 'moonveil_sanctuary' ? new THREE.Color(0x289e92) : style === 'volcano_bastion' ? new THREE.Color(0x52160c) : new THREE.Color(0x000000),
+    emissiveIntensity: style === 'moonveil_sanctuary' ? 0.32 : style === 'volcano_bastion' ? 0.25 : 0,
+  });
+  applyGpuWind(bushInstMat, 0.055, 1.8, 0.15);
+
+  const bushAnchors = [
+    ...heroGroves.map((h) => ({ x: h.x + (h.x < 0 ? 1.45 : -1.45), z: h.z + 0.85, s: 0.88 + rand() * 0.45 })),
+    ...rockSpots.map((rk) => ({ x: rk.x + (rk.x < 0 ? -rk.r * 0.85 : rk.r * 0.85), z: rk.z - rk.r * 0.45, s: 0.65 + rand() * 0.32 })),
+    { x: -14.2, z: -11.6, s: 0.95 }, { x: -16.6, z: -14.1, s: 1.05 },
+    { x: 14.3, z: -10.8, s: 0.88 }, { x: 16.9, z: -13.4, s: 0.96 },
+    { x: -12.6, z: 5.8, s: 0.85 }, { x: 12.8, z: 5.7, s: 0.85 },
+    { x: -6.8, z: 5.9, s: 0.72 }, { x: 6.9, z: 5.8, s: 0.72 },
+  ];
+  const bushInst = new THREE.InstancedMesh(bushGeo, bushInstMat, bushAnchors.length);
+  bushInst.castShadow = quality === 'high';
+  bushInst.receiveShadow = true;
+  bushAnchors.forEach((ba, i) => {
+    dummy.position.set(ba.x, terrainHeightAt(ba.x, ba.z) - 0.04, ba.z);
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.scale.set(ba.s, ba.s * (0.85 + rand() * 0.25), ba.s);
+    dummy.updateMatrix();
+    bushInst.setMatrixAt(i, dummy.matrix);
+    colorTmp.setHSL(ch + (rand() - 0.5) * 0.05, cs + 0.06, cl + 0.06 + rand() * 0.08);
+    bushInst.setColorAt(i, colorTmp);
+  });
+  envRoot.add(bushInst);
+
+  // 3D Mushroom Clusters tucked organically beside boulders, stumps, and tree roots
+  const { stems: shroomStemsGeo, caps: shroomCapsGeo } = createMushroomClusterGeometry();
+  const shroomStemMat = new THREE.MeshStandardMaterial({ color: style === 'shadowclaw_keep' ? 0x6b5c82 : 0xede0c8, roughness: 0.8 });
+  const shroomCapColor =
+    style === 'frost_citadel' ? 0x6ee4ff : style === 'volcano_bastion' ? 0xff6b24 : style === 'moonveil_sanctuary' ? 0x52f7e8 : style === 'shadowclaw_keep' ? 0xc84cff : 0xd63b36;
+  const shroomCapMat = new THREE.MeshStandardMaterial({
+    color: shroomCapColor,
+    emissive: style === 'moonveil_sanctuary' || style === 'volcano_bastion' || style === 'shadowclaw_keep' ? new THREE.Color(shroomCapColor) : new THREE.Color(0x000000),
+    emissiveIntensity: style === 'moonveil_sanctuary' ? 0.85 : style === 'volcano_bastion' || style === 'shadowclaw_keep' ? 0.65 : 0,
+    roughness: 0.52,
+  });
+  const shroomSpots = [
+    [-12.8, -7.8], [13.2, -6.4], [-15.2, 1.4], [15.4, 1.2],
+    [-14.3, -12.6], [14.8, -11.4], [-10.7, 3.6], [12.0, 3.9],
+    [-16.4, -3.5], [16.8, -12.9], [-7.4, -13.6], [8.2, -12.8],
+  ];
+  const shroomStemsInst = new THREE.InstancedMesh(shroomStemsGeo, shroomStemMat, shroomSpots.length);
+  const shroomCapsInst = new THREE.InstancedMesh(shroomCapsGeo, shroomCapMat, shroomSpots.length);
+  shroomSpots.forEach(([mx, mz], i) => {
+    const ms = 0.85 + rand() * 0.55;
+    dummy.position.set(mx, terrainHeightAt(mx, mz), mz);
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.scale.setScalar(ms);
+    dummy.updateMatrix();
+    shroomStemsInst.setMatrixAt(i, dummy.matrix);
+    shroomCapsInst.setMatrixAt(i, dummy.matrix);
+  });
+  envRoot.add(shroomStemsInst, shroomCapsInst);
+
+  // C. Area-Driven GPU Wind-Swaying 5-Blade Grass Tufts (65% clustered naturally around groves, boulders, banks & road edges!)
+  const maxGrass = 560;
   const grassGeo = createGrassTuftGeometry();
   const grassMat = new THREE.MeshStandardMaterial({
     color: envCfg.grassColor,
     vertexColors: true,
-    roughness: 0.84,
+    roughness: 0.86,
     side: THREE.DoubleSide,
   });
-  applyGpuWind(grassMat, 0.24, 2.25, 0.05);
+  applyGpuWind(grassMat, 0.22, 2.2, 0.05);
 
   const grassMesh = new THREE.InstancedMesh(grassGeo, grassMat, maxGrass);
   const [gh, gs, gl] = envCfg.grassHsl || [0.27, 0.45, 0.38];
+  const grassClusterAnchors = [
+    ...rockSpots.map((rk) => ({ x: rk.x, z: rk.z, r: rk.r + 1.4 })),
+    ...heroGroves.map((h) => ({ x: h.x * 0.9, z: h.z, r: 2.8 })),
+    { x: -15.5, z: -13.0, r: 2.6 }, { x: 15.6, z: -12.0, r: 2.6 },
+  ];
   for (let i = 0; i < maxGrass; i++) {
-    let gx = (rand() - 0.5) * 44;
-    let gz = -22 + rand() * 30;
-    // Keep clear of water moat, drawbridge apron, and cobblestone road center
-    const roadCenterX = Math.sin(Math.max(0, Math.min(1, (6.4 - gz) / 30)) * Math.PI * 1.35) * 3.6;
-    if (Math.abs(gz - 9.4) < 2.8 || (Math.abs(gx - roadCenterX) < 2.6 && gz > -20) || (Math.abs(gx) < 3.6 && gz > 5.0)) {
-      gx = (rand() < 0.5 ? -1 : 1) * (4.8 + rand() * 16.5);
-      gz = -20 + rand() * 25.5;
+    let gx, gz;
+    if (i < maxGrass * 0.42) {
+      // Cluster naturally around boulders, tree groves, and landmarks
+      const anc = grassClusterAnchors[i % grassClusterAnchors.length];
+      const ang = rand() * Math.PI * 2;
+      const dist = 0.75 + rand() * anc.r;
+      gx = anc.x + Math.cos(ang) * dist;
+      gz = anc.z + Math.sin(ang) * dist;
+    } else if (i < maxGrass * 0.66) {
+      // Hug cobblestone road borders & riverbank curbs for crisp natural transition
+      if (i % 2 === 0) {
+        gz = -21 + rand() * 26;
+        const rcx = roadCenterXAt(gz);
+        gx = rcx + (rand() < 0.5 ? -1 : 1) * (2.55 + rand() * 1.4);
+      } else {
+        gx = (rand() < 0.5 ? -1 : 1) * (3.6 + rand() * 17.5);
+        gz = 6.1 + Math.sin(gx * 0.14) * 0.7 - rand() * 1.2;
+      }
+    } else {
+      // Lightly dot open meadow while keeping combat lane clean & readable
+      gx = (rand() - 0.5) * 40;
+      gz = -21 + rand() * 26;
     }
-    const gScale = 0.72 + rand() * 0.82;
+    const rcx = roadCenterXAt(gz);
+    if (Math.abs(gz - 9.4) < 2.6 || (Math.abs(gx - rcx) < 2.25 && gz > -22) || (Math.abs(gx) < 3.4 && gz > 5.0)) {
+      gx = (rand() < 0.5 ? -1 : 1) * (4.4 + rand() * 15.5);
+      gz = -19 + rand() * 23.5;
+    }
+    const gScale = 0.72 + rand() * 0.85;
     dummy.position.set(gx, terrainHeightAt(gx, gz) - 0.02, gz);
     dummy.rotation.set(0, rand() * Math.PI * 2, 0);
     dummy.scale.set(gScale, gScale * (0.85 + rand() * 0.35), gScale);
@@ -1448,8 +1730,8 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
   }
   envRoot.add(grassMesh);
 
-  // D. 3D Stylized Wildflower / Crystal / Bioluminescent Spore Clusters (InstancedMesh)
-  const flowerCount = 96;
+  // D. Composed 3D Wildflower / Glowing Blossom Patches (grouped near groves, landmarks & banks!)
+  const flowerCount = 84;
   const flowerGeo = createFlowerClusterGeometry();
   const flowerMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -1460,16 +1742,19 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
   const flowerMesh = new THREE.InstancedMesh(flowerGeo, flowerMat, flowerCount);
   const flowerPalette = (envCfg.terrainPalette && envCfg.terrainPalette.specks) || ['#f6d96b', '#f5f0dc', '#eb96b4', '#94c8f5'];
   for (let i = 0; i < flowerCount; i++) {
-    const side = i % 2 === 0 ? -1 : 1;
-    const fx = side * (4.2 + rand() * 17.0);
-    const fz = -20 + rand() * 25.5;
-    const fs = 0.78 + rand() * 0.65;
+    const anc = grassClusterAnchors[i % grassClusterAnchors.length];
+    const ang = rand() * Math.PI * 2;
+    const dist = 1.1 + rand() * (anc.r + 1.1);
+    let fx = anc.x + Math.cos(ang) * dist;
+    let fz = Math.min(6.1, anc.z + Math.sin(ang) * dist);
+    if (Math.abs(fx - roadCenterXAt(fz)) < 2.5) fx += fx < 0 ? -2.6 : 2.6;
+    const fs = 0.72 + rand() * 0.58;
     dummy.position.set(fx, terrainHeightAt(fx, fz), fz);
     dummy.rotation.set(0, rand() * Math.PI * 2, 0);
     dummy.scale.setScalar(fs);
     dummy.updateMatrix();
     flowerMesh.setMatrixAt(i, dummy.matrix);
-    colorTmp.set(flowerPalette[i % flowerPalette.length]);
+    colorTmp.set(flowerPalette[Math.floor(i / 4) % flowerPalette.length]);
     flowerMesh.setColorAt(i, colorTmp);
   }
   envRoot.add(flowerMesh);
@@ -1539,27 +1824,94 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
     propGroup.add(st, topRing);
   }
 
-  // 3) Ancient Weathered Stone Ruin Pillars & Broken Arch framing the upper flanks
-  for (const [rx, rz, rot] of [[-18.2, -18.8, 0.4], [18.4, -18.2, -0.45]]) {
-    const rg = new THREE.Group();
-    rg.position.set(rx, terrainHeightAt(rx, rz), rz);
-    rg.rotation.y = rot;
-    const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.9, 0.75), stoneMat);
-    p1.position.set(-1.15, 1.45, 0);
-    p1.castShadow = quality === 'high';
-    const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.25, 0.75), stoneMat);
-    p2.position.set(1.15, 1.12, 0);
-    p2.castShadow = quality === 'high';
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.52, 0.85), trimStoneMat);
-    lintel.position.set(-0.15, 2.95, 0);
-    lintel.rotation.z = -0.14;
-    lintel.castShadow = quality === 'high';
-    rg.add(p1, p2, lintel);
-    propGroup.add(rg);
+  // 3) Recognizable Gameplay-Visible Landmarks on Left & Right Flanks!
+  // Landmark A (Upper-Left Knoll): Ancient Cat-Kingdom Waystone Shrine with glowing rune crystal
+  const shrineGrp = new THREE.Group();
+  shrineGrp.position.set(-15.5, terrainHeightAt(-15.5, -13.2), -13.2);
+  shrineGrp.rotation.y = 0.45;
+  const dais1 = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.95, 0.34, 8), darkStoneMat);
+  dais1.position.y = 0.17;
+  const dais2 = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.38, 0.28, 8), trimStoneMat);
+  dais2.position.y = 0.46;
+  const shPillarL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.65, 0.55), stoneMat);
+  shPillarL.position.set(-0.98, 1.65, 0);
+  shPillarL.castShadow = quality === 'high';
+  const shPillarR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.35, 0.55), stoneMat);
+  shPillarR.position.set(0.98, 1.5, 0);
+  shPillarR.castShadow = quality === 'high';
+  const shArch = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.44, 0.68), trimStoneMat);
+  shArch.position.set(0, 3.05, 0);
+  shArch.rotation.z = -0.06;
+  for (const es of [-1, 1]) {
+    const shEar = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.54, 4), trimStoneMat);
+    shEar.position.set(es * 0.72, 3.5, 0);
+    shEar.rotation.y = Math.PI / 4;
+    shrineGrp.add(shEar);
   }
+  const shCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), windowGlowMat);
+  shCrystal.scale.set(0.85, 1.45, 0.85);
+  shCrystal.position.set(0, 1.52, 0);
+  shrineGrp.add(dais1, dais2, shPillarL, shPillarR, shArch, shCrystal);
+  propGroup.add(shrineGrp);
+
+  // Landmark B (Upper-Right Flank): Royal Timber Supply Post (Oak Barrels, Wagon Wheel, Signpost & Boundary Cairn)
+  const campGrp = new THREE.Group();
+  campGrp.position.set(15.6, terrainHeightAt(15.6, -12.0), -12.0);
+  campGrp.rotation.y = -0.52;
+  const cairn = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.55, 0.92), stoneMat);
+  cairn.position.set(0, 0.78, 0);
+  cairn.castShadow = quality === 'high';
+  const cairnCap = new THREE.Mesh(new THREE.ConeGeometry(0.82, 0.58, 4).rotateY(Math.PI / 4), trimStoneMat);
+  cairnCap.position.set(0, 1.82, 0);
+  const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.08, 6, 12), woodMat);
+  wheelRim.position.set(-0.62, 0.66, 0.54);
+  wheelRim.rotation.y = 0.25;
+  wheelRim.rotation.x = -0.22;
+  for (let b = 0; b < 2; b++) {
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.84, 9), woodMat);
+    barrel.position.set(0.85 + b * 0.65, 0.42, 0.25 - b * 0.4);
+    barrel.castShadow = quality === 'high';
+    const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.032, 5, 10).rotateX(Math.PI / 2), ironMat);
+    hoop.position.set(0.85 + b * 0.65, 0.58, 0.25 - b * 0.4);
+    campGrp.add(barrel, hoop);
+  }
+  const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.85, 6), woodMat);
+  signPost.position.set(-1.2, 0.92, -0.55);
+  const signBoard = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.32, 0.08), woodMat);
+  signBoard.position.set(-0.92, 1.55, -0.55);
+  signBoard.rotation.y = 0.2;
+  campGrp.add(cairn, cairnCap, wheelRim, signPost, signBoard);
+  propGroup.add(campGrp);
 
   // Batch all static environmental storytelling props into 1 draw call per material!
   batchGroupByMaterial(propGroup);
+
+  // 4B. Drifting 3D Floating Leaves / Luminous Petals across breeze (selective, subtle & hidden on Low!)
+  if (style === 'kingdom' || style === 'moonveil_sanctuary') {
+    const leafGeo = new THREE.PlaneGeometry(0.24, 0.14);
+    const leafColors = style === 'moonveil_sanctuary' ? [0x7ef6e8, 0xb8a2ff] : [0x88c448, 0xd8a83c, 0xc96b32];
+    for (let lf = 0; lf < 14; lf++) {
+      const lMat = new THREE.MeshBasicMaterial({
+        color: leafColors[lf % leafColors.length],
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.85,
+      });
+      const lm = new THREE.Mesh(leafGeo, lMat);
+      const sx = (rand() - 0.5) * 34;
+      const sz = -18 + rand() * 24;
+      lm.position.set(sx, 2.2 + rand() * 4.5, sz);
+      envRoot.add(lm);
+      animatedLeaves.push({
+        mesh: lm,
+        baseX: sx,
+        baseZ: sz,
+        y: 2.2 + rand() * 4.5,
+        speed: 0.45 + rand() * 0.4,
+        phase: rand() * Math.PI * 2,
+      });
+    }
+  }
 
   // 4) Animated Ambient Butterflies fluttering gracefully over Forest & Moonlit meadows!
   if (style === 'kingdom' || style === 'moonveil_sanctuary') {
@@ -1748,7 +2100,7 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
       o.mesh.position.y = o.baseY + Math.sin(elapsed * 2.3 + i) * 0.18;
     }
 
-    // 5. Animate ambient butterflies
+    // 5. Animate ambient butterflies & gentle drifting leaves
     if (currentQuality !== 'low') {
       for (let i = 0; i < animatedButterflies.length; i++) {
         const bf = animatedButterflies[i];
@@ -1761,6 +2113,15 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
         const flap = Math.sin(elapsed * 18 + bf.phase) * 0.85;
         bf.wL.rotation.y = flap;
         bf.wR.rotation.y = -flap;
+      }
+      for (let i = 0; i < animatedLeaves.length; i++) {
+        const lf = animatedLeaves[i];
+        lf.y -= dt * (0.45 + lf.speed * 0.35);
+        if (lf.y < 0.25) lf.y = 6.2;
+        const driftX = lf.baseX + Math.sin(elapsed * lf.speed + lf.phase) * 2.8 + (6.2 - lf.y) * 0.55;
+        const driftZ = lf.baseZ + Math.cos(elapsed * lf.speed * 0.7 + lf.phase) * 1.6;
+        lf.mesh.position.set(driftX, lf.y, driftZ);
+        lf.mesh.rotation.set(elapsed * 1.8 + lf.phase, elapsed * 1.4, Math.sin(elapsed * 2.2 + lf.phase) * 0.9);
       }
     }
 
@@ -1820,9 +2181,14 @@ export function buildEnvironment(scene, renderer, quality = 'high', levelId = 1)
     for (let i = 0; i < animatedButterflies.length; i++) {
       animatedButterflies[i].group.visible = q !== 'low';
     }
+    for (let i = 0; i < animatedLeaves.length; i++) {
+      animatedLeaves[i].mesh.visible = q !== 'low';
+    }
     windUniforms.uWindAmp.value = q === 'low' ? 0.0 : q === 'medium' ? 0.72 : 1.0;
-    grassMesh.count = q === 'low' ? 95 : q === 'medium' ? 240 : maxGrass;
-    flowerMesh.count = q === 'low' ? 28 : q === 'medium' ? 56 : flowerCount;
+    grassMesh.count = q === 'low' ? 105 : q === 'medium' ? 260 : maxGrass;
+    flowerMesh.count = q === 'low' ? 28 : q === 'medium' ? 54 : flowerCount;
+    bushInst.count = q === 'low' ? Math.min(bushAnchors.length, 12) : bushAnchors.length;
+    cobbleInst.count = q === 'low' ? Math.floor(cobbleSpots.length * 0.72) : cobbleSpots.length;
     activeMoteCount = q === 'low' ? Math.floor(moteCount * 0.35) : q === 'medium' ? Math.floor(moteCount * 0.65) : moteCount;
     moteGeo.setDrawRange(0, activeMoteCount);
   }

@@ -15,6 +15,7 @@ export class EnemySystem {
     this.audio = audio;
 
     this.active = [];
+    this.dying = [];
     this.pools = new Map(); // key: `${type}_${elite?1:0}` -> array of inactive enemy records
     this._neighbors = [];
     this._dummy = new THREE.Object3D();
@@ -218,7 +219,12 @@ export class EnemySystem {
 
     e.root.visible = true;
     e.root.scale.setScalar(visualScale);
+    e.root.rotation.set(0, 0, 0);
     e.root.position.set(e.x, e.y, e.z);
+    if (e.animRefs.bodyGroup) {
+      e.animRefs.bodyGroup.scale.set(1, 1, 1);
+      e.animRefs.bodyGroup.rotation.set(0, 0, 0);
+    }
     this._resetEmissive(e);
 
     this.active.push(e);
@@ -278,9 +284,25 @@ export class EnemySystem {
     }
   }
 
+  // Play juicy pooled death knockback/topple/shrink animation while immediately removing from combat targeting!
+  killWithAnimation(enemy) {
+    enemy.active = false;
+    if (this.activeBoss === enemy) this.activeBoss = null;
+    if (enemy.animRefs.chargeRing) enemy.animRefs.chargeRing.visible = false;
+    enemy.deathTimer = enemy.isBoss ? 0.55 : 0.34;
+    enemy.deathDur = enemy.deathTimer;
+    enemy.deathVx = (Math.random() - 0.5) * 2.8;
+    enemy.deathVy = enemy.flying ? 1.2 : 4.2;
+    enemy.deathVz = -(2.2 + Math.random() * 1.8);
+    enemy.deathSpinX = (Math.random() < 0.5 ? -1 : 1) * 5.2;
+    enemy.deathSpinZ = (Math.random() - 0.5) * 6.5;
+    this.dying.push(enemy);
+  }
+
   release(enemy) {
     enemy.active = false;
     enemy.root.visible = false;
+    enemy.root.rotation.set(0, 0, 0);
     if (this.activeBoss === enemy) this.activeBoss = null;
     let bucket = this.pools.get(enemy.poolKey);
     if (!bucket) {
@@ -462,7 +484,7 @@ export class EnemySystem {
         if (e.slowTimer <= 0) e.slowMult = 1;
       }
 
-      // Hit flash decay
+      // Hit flash decay + tactile squash-stretch hit reaction
       if (e.hitFlash > 0) {
         e.hitFlash = Math.max(0, e.hitFlash - dt);
         const meshes = e.animRefs.flashMeshes;
@@ -915,6 +937,21 @@ export class EnemySystem {
         e.animRefs.eliteCrown.rotation.z = elapsed * 2.0;
       }
 
+      // Tactile hit recoil squash-stretch & non-cumulative stagger tilt when struck
+      const isGalloper = arch === 'frost_wolf' || arch === 'boar' || arch === 'boss_lunar_stag';
+      if (e.hitFlash > 0) {
+        const hitAmt = Math.min(1, e.hitFlash / 0.1);
+        const squash = 1 + hitAmt * 0.16;
+        const stretch = 1 - hitAmt * 0.14;
+        if (arch !== 'slime') {
+          body.scale.set(squash, stretch, squash);
+        }
+        body.rotation.x = (isGalloper ? body.rotation.x : 0) - hitAmt * 0.26;
+      } else {
+        if (arch !== 'slime') body.scale.set(1, 1, 1);
+        if (!isGalloper) body.rotation.x = 0;
+      }
+
       // Face movement / target direction
       const faceYaw = Math.atan2(faceX - e.x, faceZ - e.z);
       e.root.rotation.y = faceYaw;
@@ -934,6 +971,27 @@ export class EnemySystem {
 
     this.shadowMesh.count = shadowCount;
     if (shadowCount > 0) this.shadowMesh.instanceMatrix.needsUpdate = true;
+
+    // 2B. Update pooled death knockback / topple / squash-shrink animations (zero GC!)
+    for (let i = this.dying.length - 1; i >= 0; i--) {
+      const d = this.dying[i];
+      d.deathTimer -= dt;
+      if (d.deathTimer <= 0) {
+        this.dying.splice(i, 1);
+        this.release(d);
+        continue;
+      }
+      const p = 1 - d.deathTimer / d.deathDur; // 0 -> 1
+      d.deathVy -= 16 * dt;
+      d.x += d.deathVx * dt;
+      d.z += d.deathVz * dt;
+      d.y = Math.max(0, d.y + d.deathVy * dt);
+      d.root.position.set(d.x, d.y, d.z);
+      d.root.rotation.x += d.deathSpinX * dt;
+      d.root.rotation.z += d.deathSpinZ * dt;
+      const shrink = Math.max(0.05, d.scale * (1 - p * p));
+      d.root.scale.set(shrink * (1 + p * 0.25), shrink * (1 - p * 0.45), shrink * (1 + p * 0.25));
+    }
 
     // 3. Animate parabolic pop-out bounce, spin, sparkles & magnetize 3D loot drops
     for (let i = 0; i < this.loots.length; i++) {
@@ -1006,6 +1064,10 @@ export class EnemySystem {
       this.release(this.active[i]);
     }
     this.active.length = 0;
+    for (let i = this.dying.length - 1; i >= 0; i--) {
+      this.release(this.dying[i]);
+    }
+    this.dying.length = 0;
     this.activeBoss = null;
     this.shadowMesh.count = 0;
 
