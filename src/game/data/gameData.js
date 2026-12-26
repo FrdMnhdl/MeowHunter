@@ -263,20 +263,20 @@ export function generateWavePlan(waveNumber, stageLevel = 1) {
   const isBossWave = hasLevelBoss && clampedWave === WAVES_PER_LEVEL;
   const isEliteMilestone = clampedWave === 5 || (!hasLevelBoss && clampedWave === WAVES_PER_LEVEL);
 
-  // Varied wave sizes & pacing (not uniform!)
-  const countTable = [0, 8, 11, 13, 15, 16, 18, 20, 22, 24, 22];
-  const baseCount = countTable[clampedWave] || 16;
+  // Varied wave sizes & tactical pressure curve (Stage 17 rebalanced: early game engages, mid/late press strategically!)
+  const countTable = [0, 10, 14, 17, 20, 22, 24, 27, 30, 33, 28];
+  const baseCount = countTable[clampedWave] || 18;
   const totalCount = isBossWave
-    ? Math.round(12 + Math.min(6, stage.seasonPos * 0.5))
-    : Math.round(baseCount + Math.min(5, Math.floor((stage.seasonPos - 1) * 0.5)));
+    ? Math.round(14 + Math.min(8, stage.seasonPos * 0.65))
+    : Math.round(baseCount + Math.min(6, Math.floor((stage.seasonPos - 1) * 0.6)));
 
-  // Smooth non-spongey 10-wave HP curve (Bosses use dedicated bossHpScale so they don't double-multiply!)
-  const baseHpScale = 1 + (clampedWave - 1) * 0.12 + Math.pow(Math.max(0, clampedWave - 5), 1.25) * 0.04;
+  // Smooth escalating 10-wave HP curve (Bosses keep dedicated bossHpScale so they remain thrilling & fair!)
+  const baseHpScale = 1 + (clampedWave - 1) * 0.145 + Math.pow(Math.max(0, clampedWave - 4), 1.28) * 0.048;
   const hpScale = +(baseHpScale * stage.hpMult).toFixed(3);
-  const bossHpScale = +(stage.hpMult * (stage.bossCategory === 'major' ? 1.05 : 1.0)).toFixed(3);
-  const speedScale = Math.min(1.42, +((1 + (clampedWave - 1) * 0.016) * stage.speedMult).toFixed(3));
-  const intervalTable = [1.0, 1.02, 0.9, 0.82, 0.72, 0.68, 0.62, 0.56, 0.5, 0.46, 0.54];
-  const spawnInterval = intervalTable[clampedWave] || 0.65;
+  const bossHpScale = +(stage.hpMult * (stage.bossCategory === 'major' ? 1.08 : 1.02)).toFixed(3);
+  const speedScale = Math.min(1.44, +((1 + (clampedWave - 1) * 0.018) * stage.speedMult).toFixed(3));
+  const intervalTable = [1.0, 0.88, 0.78, 0.70, 0.62, 0.56, 0.52, 0.46, 0.42, 0.38, 0.46];
+  const spawnInterval = intervalTable[clampedWave] || 0.6;
 
   // Strictly use ONLY this level's cumulative seasonal roster (never mixes previous seasons!)
   const pool = stage.cumulativeRoster && stage.cumulativeRoster.length > 0
@@ -348,26 +348,35 @@ export function generateWavePlan(waveNumber, stageLevel = 1) {
 
   const queue = [];
   const eliteChance = clampedWave >= 4
-    ? Math.min(0.28, 0.06 + (clampedWave - 4) * 0.032 + (stage.seasonId - 1) * 0.02)
+    ? Math.min(0.32, 0.08 + (clampedWave - 4) * 0.038 + (stage.seasonId - 1) * 0.02)
     : clampedWave === 3
-      ? 0.05
+      ? 0.07
       : 0;
 
   for (let i = 0; i < totalCount; i++) {
-    let r = Math.random() * totalW;
     let chosen = uniquePool[0];
-    for (let j = 0; j < weights.length; j++) {
-      r -= weights[j].w;
-      if (r <= 0) {
-        chosen = weights[j].type;
-        break;
+    // Coordinated tactical front-and-back squads on mid/late waves: send heavy tanks right ahead of ranged/fast threats!
+    if (clampedWave >= 4 && heavy.length > 0 && (ranged.length > 0 || fast.length > 0) && i % 4 === 0) {
+      chosen = heavy[i % heavy.length];
+    } else if (clampedWave >= 4 && ranged.length > 0 && i % 4 === 2) {
+      chosen = ranged[i % ranged.length];
+    } else if (clampedWave >= 6 && flyers.length > 0 && i % 5 === 3) {
+      chosen = flyers[i % flyers.length];
+    } else {
+      let r = Math.random() * totalW;
+      for (let j = 0; j < weights.length; j++) {
+        r -= weights[j].w;
+        if (r <= 0) {
+          chosen = weights[j].type;
+          break;
+        }
       }
     }
     const isElite = isEliteMilestone
-      ? (clampedWave === WAVES_PER_LEVEL ? i % 5 === 0 : i % 6 === 0)
-      : (clampedWave === 9 ? i % 6 === 0 : i > 2 && Math.random() < eliteChance);
-    // Burst-and-breathe spawn cadence so waves feel organic, not metronomic
-    const burstPause = i > 0 && i % 5 === 0 ? spawnInterval * 1.65 : spawnInterval * (0.52 + Math.random() * 0.68);
+      ? (clampedWave === WAVES_PER_LEVEL ? i % 4 === 0 : i % 5 === 0)
+      : (clampedWave === 9 ? i % 5 === 0 : clampedWave === 4 ? i === Math.floor(totalCount * 0.55) : i > 2 && Math.random() < eliteChance);
+    // Burst-and-breathe tactical squad cadence (clusters of 4 rush together with brief tactical breathing gaps)
+    const burstPause = i > 0 && i % 4 === 0 ? spawnInterval * 1.55 : spawnInterval * (0.48 + Math.random() * 0.62);
     queue.push({ type: chosen, isElite, delay: burstPause });
   }
 

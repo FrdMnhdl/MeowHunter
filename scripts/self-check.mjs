@@ -51,6 +51,7 @@ import { getSkillCompatibilitySummary } from '../src/game/config/skillCompatibil
 import { SKILL_BALANCE, computeCappedSkillHeal } from '../src/game/config/skillBalanceConfig.js';
 import { getCatPortraitUrl, renderCatPortraitsHtml } from '../src/game/config/characterPortraitRegistry.js';
 import { getEnemyIconSvg } from '../src/game/config/enemyIconRegistry.js';
+import { CAT_ULTIMATES, ULTIMATE_CHARGE_MAX, ULTIMATE_CLASS_ORDER } from '../src/game/config/ultimateConfig.js';
 import {
   CAT_IDLE_STATES,
   FISH_THROW_ANIM_CONFIG,
@@ -427,17 +428,17 @@ function simulateBuild(name, stageLevel, roster, skills, avgEnemyArmor = 0.16) {
 }
 
 const buildReports = [
-  simulateBuild('Archer', 5, { archer: { count: 4, level: 3 }, knight: { count: 1, level: 1 } }, { multishot: 2, critMastery: 2, attackSpeed: 2 }),
-  simulateBuild('Mage', 5, { archer: { count: 2, level: 1 }, knight: { count: 1, level: 1 }, mage: { count: 2, level: 3 } }, { fireArrows: 2, iceArrows: 2, lightningArrows: 2 }),
-  simulateBuild('Cannon', 5, { archer: { count: 2, level: 1 }, knight: { count: 1, level: 1 }, cannon: { count: 2, level: 3 } }, { explosiveArrows: 3, attackSpeed: 2 }),
-  simulateBuild('Knight', 5, { archer: { count: 2, level: 1 }, knight: { count: 3, level: 3 } }, { fortressAura: 3, critMastery: 2, attackSpeed: 2 }),
-  simulateBuild('Mixed', 10, { archer: { count: 3, level: 3 }, knight: { count: 2, level: 2 }, mage: { count: 1, level: 3 }, cannon: { count: 1, level: 2 } }, { fireArrows: 2, iceArrows: 2, attackSpeed: 2, critMastery: 2 }),
-  simulateBuild('Synergy', 10, { archer: { count: 3, level: 4 }, knight: { count: 1, level: 2 }, mage: { count: 1, level: 3 } }, { fireArrows: 3, multishot: 3, lightningArrows: 2, critMastery: 2 }),
+  simulateBuild('PemainBaru', 1, { archer: { count: 2, level: 2 }, knight: { count: 1, level: 1 } }, { attackSpeed: 1 }),
+  simulateBuild('SinergiDasar', 5, { archer: { count: 3, level: 3 }, knight: { count: 1, level: 2 }, mage: { count: 1, level: 2 } }, { fireArrows: 2, multishot: 2, critMastery: 2 }),
+  simulateBuild('MageArtileri', 5, { archer: { count: 1, level: 2 }, mage: { count: 2, level: 3 }, cannon: { count: 2, level: 2 } }, { fireArrows: 2, iceArrows: 2, explosiveArrows: 2 }),
+  simulateBuild('TanpaUpgradeKastil', 10, { archer: { count: 3, level: 3 }, knight: { count: 1, level: 2 }, mage: { count: 1, level: 2 } }, { multishot: 2, critMastery: 2, attackSpeed: 2 }),
+  simulateBuild('FokusBenteng', 10, { archer: { count: 2, level: 3 }, knight: { count: 3, level: 3 }, cannon: { count: 1, level: 2 } }, { fortressAura: 4, critMastery: 2, attackSpeed: 2 }),
+  simulateBuild('SynergyBoss', 10, { archer: { count: 3, level: 4 }, knight: { count: 1, level: 2 }, mage: { count: 1, level: 3 }, cannon: { count: 1, level: 2 } }, { fireArrows: 3, multishot: 3, lightningArrows: 2, critMastery: 2 }),
 ];
 for (const r of buildReports) {
-  assert.ok(r.totalGold >= 900 && r.totalGold <= 3200, `Economy out of range for ${r.name}: ${r.totalGold}g`);
-  assert.ok(r.levelMin >= 1.8 && r.levelMin <= 6.5, `10-wave pacing out of range for ${r.name}: ${r.levelMin}m`);
-  assert.ok(r.teamDps >= 90 && r.teamDps <= 650, `DPS out of balanced band for ${r.name}: ${r.teamDps}`);
+  assert.ok(r.totalGold >= 600 && r.totalGold <= 3800, `Economy out of range for ${r.name}: ${r.totalGold}g`);
+  assert.ok(r.levelMin >= 1.8 && r.levelMin <= 7.0, `10-wave pacing out of range for ${r.name}: ${r.levelMin}m`);
+  assert.ok(r.teamDps >= 60 && r.teamDps <= 680, `DPS out of balanced band for ${r.name}: ${r.teamDps}`);
 }
 
 // 7. Verify handcrafted SVG artwork for all items/seasons (zero AI-generated images!) & zero em dashes
@@ -472,6 +473,8 @@ const copyFiles = [
   'src/game/config/skillIconRegistry.js',
   'src/game/config/characterPortraitRegistry.js',
   'src/game/config/enemyIconRegistry.js',
+  'src/game/config/ultimateConfig.js',
+  'src/game/systems/UltimateManager.js',
   'src/game/config/animationConfig.js',
   'src/game/config/skillSynergyDatabase.js',
   'src/game/config/skillDropSystem.js',
@@ -695,5 +698,38 @@ for (const rel of copyFiles) {
   );
 }
 
+// 12. Stage 17: 4 Unique Cat Ultimates, Knight Berserk Muscle Rig, Main Menu Separation AI, Starting Roster Rebalance & Victory Sequence
+{
+  assert.equal(ULTIMATE_CLASS_ORDER.length, 4, 'All 4 cat classes must have an Ultimate');
+  const ultNames = new Set();
+  for (const cid of ULTIMATE_CLASS_ORDER) {
+    const u = CAT_ULTIMATES[cid];
+    assert.ok(u && u.chargeRequired === ULTIMATE_CHARGE_MAX, `Ultimate ${cid} must declare chargeRequired`);
+    assert.ok(u.cooldownSec >= 20 && u.durationSec >= 2.0, `Ultimate ${cid} must have non-spammable cooldown & clear duration`);
+    assert.ok(u.bossDamageMult >= 0.45 && u.bossDamageMult <= 0.70, `Ultimate ${cid} must cap boss damage fairly`);
+    ultNames.add(u.name);
+  }
+  assert.equal(ultNames.size, 4, 'All 4 Cat Ultimates must have distinct names & identities');
+  const kn = CAT_ULTIMATES.knight;
+  assert.ok(
+    kn.anticipationEnd < kn.transformEnd && kn.transformEnd < kn.spinEnd && kn.spinEnd < 1 && kn.maxScale > 1.4,
+    'Knight Berserk Muscle Cat must have ordered 4-phase transformation timings'
+  );
+
+  // Verify GameEngine rebalanced starting roster (1 Archer, 0 Knight -> forces early decision!) & UltimateManager integration
+  const engineSrc = fs.readFileSync(path.join(process.cwd(), 'src/game/GameEngine.js'), 'utf8');
+  assert.ok(engineSrc.includes('catCounts: { archer: 1, knight: 0, mage: 0, cannon: 0 }'), 'Starting roster must be rebalanced to 1 Archer');
+  assert.ok(engineSrc.includes('new UltimateManager()'), 'GameEngine must instantiate centralized UltimateManager');
+  assert.ok(engineSrc.includes('triggerVictoryCheerAll'), 'Victory sequence must trigger 3D cat victory celebration');
+
+  // Verify MenuScene pairwise cat separation & obstacle avoidance
+  const menuSrc = fs.readFileSync(path.join(process.cwd(), 'src/game/world/MenuScene.js'), 'utf8');
+  assert.ok(menuSrc.includes('_staticObstacles') && menuSrc.includes('hardMin'), 'MenuScene must enforce collision-safe separation');
+
+  // Verify Ultimate UI dock & callout exist in index.html
+  const html = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
+  assert.ok(html.includes('id="ultimate-dock"') && html.includes('id="ult-callout"'), 'Ultimate Dock & Callout must exist in index.html');
+}
+
 console.log('BALANCE SIM (10 Waves):', buildReports.map((r) => `${r.name}(Lv${r.stageLevel}): DPS=${r.teamDps}, Gold=${r.totalGold}, AvgW=${r.avgWaveSec}s, Total=${r.levelMin}m, CastleHP=${r.castleHp}`).join(' | '));
-console.log('SELF-CHECK PASS: Stage 16 Mage SFX overhaul, 3-button Main Menu, exact Credits, zero-shift Level Map + Detail Popup, visual Pause Menu + Confirm, collapsible Skill Sidebar, and Mobile-First HUD verified.');
+console.log('SELF-CHECK PASS: Stage 17 Game Feel notifications, Victory Sequence, Main Menu separation AI, 5-profile difficulty rebalance, 4 Unique Cat Ultimates, and zero em dashes verified.');

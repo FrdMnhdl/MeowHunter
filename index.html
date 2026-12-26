@@ -336,6 +336,18 @@
       </div>
     </div>
 
+    <!-- Stage 17 Compact Class Ultimate Dock (Ergonomic bottom-right beside Castle HP; shows deployed classes only!) -->
+    <div id="ultimate-dock" class="ultimate-dock hidden" aria-label="Jurus Ultimate Pasukan Kucing"></div>
+
+    <!-- Non-Blocking Ultimate Callout Ribbon -->
+    <div id="ult-callout" class="ult-callout hidden" role="status" aria-live="polite">
+      <span id="ult-callout-face" class="ult-callout-face" aria-hidden="true"></span>
+      <div class="ult-callout-copy">
+        <span class="ult-callout-kicker">ULTIMATE AKTIF</span>
+        <strong id="ult-callout-name">Amuk Kucing Berotot</strong>
+      </div>
+    </div>
+
     <!-- Bottom-Anchored Castle HP Bar -->
     <div id="castle-hp-dock" class="castle-hp-dock hidden" aria-label="Ketahanan Kastil Kucing">
       <div class="castle-hp-box" id="castle-hp-box">
@@ -671,20 +683,26 @@
       </div>
     </div>
 
-    <!-- Victory Modal -->
+    <!-- Victory Modal (Stage 17 Celebratory Editorial Presentation) -->
     <div id="victory-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
-      <div class="modal-sheet compact-sheet victory-sheet">
+      <div class="modal-sheet compact-sheet victory-sheet" id="victory-sheet">
+        <div class="victory-crown" id="victory-crown" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="40" height="40" fill="none">
+            <path d="M8 35L11 16L19 23L24 11L29 23L37 16L40 35H8Z" fill="#f3c964" stroke="#1e1714" stroke-width="2.2" stroke-linejoin="round"/>
+            <rect x="9" y="35" width="30" height="5" rx="2" fill="#d69524" stroke="#1e1714" stroke-width="1.8"/>
+          </svg>
+        </div>
         <span class="reward-kicker victory-kicker" id="victory-kicker">LEVEL 1 SELESAI</span>
         <h2 id="victory-title">Menang</h2>
         <p id="victory-sub" class="modal-sub">10 gelombang selesai.</p>
         <div id="victory-unlock-banner" class="victory-unlock-banner hidden">Level Baru Terbuka</div>
-        <div class="gameover-stats" id="victory-stats"></div>
+        <div class="gameover-stats victory-key-stats" id="victory-stats"></div>
         <div class="modal-actions">
           <button type="button" id="btn-next-level" class="btn-primary">Level Berikutnya</button>
-          <button type="button" id="btn-replay-level" class="btn-secondary">Ulangi</button>
+          <button type="button" id="btn-replay-level" class="btn-secondary">Main Lagi</button>
         </div>
         <div class="modal-actions modal-actions-secondary">
-          <button type="button" id="btn-victory-levels" class="btn-ghost-sm">Peta Level</button>
+          <button type="button" id="btn-victory-levels" class="btn-ghost-sm">Kembali ke Peta</button>
           <button type="button" id="btn-victory-menu" class="btn-ghost-sm">Menu Utama</button>
         </div>
       </div>
@@ -709,10 +727,12 @@
     <!-- Subtle Boss Warning Screen-Edge Vignette -->
     <div id="boss-warning-vignette" class="boss-warning-vignette hidden" aria-hidden="true"></div>
 
-    <!-- Brief Celebratory Level-Up Golden Burst Banner -->
+    <!-- Stage 17 Unified Level-Up Ribbon (Bridges directly into Skill Selection!) -->
     <div id="levelup-burst-toast" class="levelup-burst-toast hidden" role="status" aria-live="polite">
+      <span class="levelup-burst-rule" aria-hidden="true"></span>
       <span class="levelup-burst-kicker">NAIK LEVEL</span>
       <strong id="levelup-burst-text">Komandan Lv. 2</strong>
+      <span class="levelup-burst-sub">Menyiapkan pilihan skill</span>
     </div>
 
     <!-- Cinematic Level & Season Transition Curtain -->

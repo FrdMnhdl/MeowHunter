@@ -2027,8 +2027,8 @@ button:disabled {
 
 .next-wave-fab {
   position: fixed;
-  right: max(98px, env(safe-area-inset-right));
-  bottom: max(16px, env(safe-area-inset-bottom));
+  right: max(14px, env(safe-area-inset-right));
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 64px);
   z-index: 17;
   padding: 9px 15px;
   border-radius: var(--r-md);
@@ -5964,6 +5964,247 @@ body.device-mobile .synergy-strip {
   }
   .next-wave-fab {
     right: max(54px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+}
+
+/* =========================================================================
+   STAGE 17: GAME FEEL RIBBONS, VICTORY CROWN, AND COMPACT ULTIMATE DOCK
+   ========================================================================= */
+
+/* Refined Level-Up Ribbon (seamless bridge into Skill Selection) */
+.levelup-burst-toast {
+  padding: 12px 28px;
+  gap: 2px;
+  border-radius: 12px;
+  background: rgba(20, 16, 13, 0.96);
+  border: 1.5px solid var(--gold-bright);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
+}
+.levelup-burst-rule {
+  display: block;
+  width: 64px;
+  height: 2px;
+  margin-bottom: 4px;
+  background: var(--gold-bright);
+  animation: rule-expand 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.levelup-burst-sub {
+  font-size: 11px;
+  color: var(--ink-dim);
+  letter-spacing: 0.04em;
+}
+@keyframes rule-expand {
+  from { transform: scaleX(0.1); opacity: 0; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+
+/* Synergy Enhanced (Quiet Tier-Up Distinction vs Brand-New Unlock) */
+.synergy-toast.is-enhanced {
+  border-left-width: 3px;
+  background: rgba(22, 19, 17, 0.92);
+}
+.synergy-toast.is-enhanced .syn-toast-kicker {
+  color: #a9e5bb;
+}
+
+/* Celebratory Victory Crown & Season Finale Polish */
+.victory-crown {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 2px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #322619 0%, #1c1510 100%);
+  border: 1.5px solid var(--gold-bright);
+  display: grid;
+  place-items: center;
+}
+.victory-sheet.is-finale {
+  border-color: var(--gold-bright);
+  background: linear-gradient(180deg, #271b16 0%, #17110e 100%);
+}
+.victory-sheet.is-finale .victory-crown {
+  border-width: 2px;
+  background: linear-gradient(180deg, #4b3117 0%, #24160d 100%);
+}
+
+/* Ergonomic Compact Class Ultimate Dock (Bottom-Right beside Castle HP, Zero Overlap!) */
+.ultimate-dock {
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 17;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ult-btn {
+  --ult-color: #f3c964;
+  position: relative;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border-radius: 50%;
+  border: none;
+  background: rgba(20, 16, 14, 0.94);
+  color: var(--ink-dim);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+.ult-btn:disabled {
+  opacity: 0.78;
+  cursor: default;
+}
+.ult-btn.is-ready {
+  background: linear-gradient(180deg, #2d2218 0%, #1a1410 100%);
+  color: var(--ult-color);
+  box-shadow: 0 0 0 2px var(--ult-color), 0 6px 16px rgba(0, 0, 0, 0.55);
+}
+.ult-btn.is-active {
+  background: var(--ult-color);
+  color: #1c1105;
+}
+.ult-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.ult-ring-bg {
+  fill: none;
+  stroke: rgba(255, 240, 210, 0.14);
+  stroke-width: 3;
+}
+.ult-ring-fg {
+  fill: none;
+  stroke: var(--ult-color);
+  stroke-width: 3;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.14s linear;
+}
+.ult-btn-icon {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  line-height: 1;
+}
+.ult-btn-icon svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+.ult-btn-meta {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  margin-top: 1px;
+}
+.ult-keycap {
+  position: absolute;
+  top: -4px;
+  right: -2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: #14100e;
+  border: 1px solid rgba(255, 240, 210, 0.25);
+  color: var(--ink-dim);
+  font-size: 9px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+.ult-btn.is-ready .ult-keycap {
+  background: var(--ult-color);
+  border-color: #1c1105;
+  color: #1c1105;
+}
+
+/* Non-Blocking Ultimate Callout Ribbon */
+.ult-callout {
+  --ult-accent: #ff7043;
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 23;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px 7px 10px;
+  border-radius: 10px;
+  background: rgba(20, 16, 14, 0.95);
+  border: 1px solid rgba(255, 240, 210, 0.16);
+  border-left: 4px solid var(--ult-accent);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
+  pointer-events: none;
+  animation: wave-banner-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ult-callout.is-leaving {
+  animation: wave-banner-out 0.22s ease-in forwards;
+}
+.ult-callout-face .cat-face-portrait {
+  width: 30px;
+  height: 30px;
+}
+.ult-callout-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ult-callout-kicker {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--ult-accent);
+}
+.ult-callout-copy strong {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 14.5px;
+  color: #faf2e3;
+  line-height: 1.15;
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  .ultimate-dock {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(6px, env(safe-area-inset-bottom));
+    gap: 5px;
+  }
+  .ult-btn {
+    width: 42px;
+    height: 42px;
+  }
+  .ult-btn-icon svg {
+    width: 15px;
+    height: 15px;
+  }
+  .ult-btn-meta {
+    font-size: 7.5px;
+  }
+  .ult-keycap {
+    display: none;
+  }
+  .ult-callout {
+    top: 46px;
+    padding: 5px 11px 5px 8px;
+    gap: 7px;
+  }
+  .ult-callout-copy strong {
+    font-size: 12.5px;
+  }
+  .next-wave-fab {
+    right: auto;
+    left: max(62px, env(safe-area-inset-left));
     bottom: max(8px, env(safe-area-inset-bottom));
   }
 }

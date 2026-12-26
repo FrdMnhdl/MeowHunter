@@ -1,0 +1,108 @@
+// Stage 17: Unique Class Ultimate Configurations & Strict Anti-Infinite-Loop Balancing Caps
+// Every class has a distinct multi-phase identity, animation curve, VFX signature, audio cue, and fair boss multiplier.
+
+export const ULTIMATE_CHARGE_MAX = 100;
+
+export const CAT_ULTIMATES = {
+  knight: {
+    id: 'knight',
+    key: '4',
+    name: 'Amuk Kucing Berotot',
+    shortName: 'Berotot',
+    tagline: 'Melepas zirah, membesar berotot, lalu memutar tebasan badai 360 derajat!',
+    color: '#ff7043',
+    hex: 0xff6e38,
+    chargeRequired: ULTIMATE_CHARGE_MAX,
+    cooldownSec: 24,
+    durationSec: 3.4,
+    // Phases: 0..0.16 anticipation -> 0.16..0.30 buff pop & armor burst -> 0.30..0.84 360 cyclone spin -> 0.84..1.0 recover & re-equip
+    anticipationEnd: 0.16,
+    transformEnd: 0.30,
+    spinEnd: 0.84,
+    maxScale: 1.62,
+    tickIntervalSec: 0.28,
+    radius: 4.4,
+    damageMultPerTick: 1.15, // Scales with Knight damage; capped against bosses
+    bossDamageMult: 0.56,
+    knockbackDist: 0.72,
+    sfxActivate: 'boss_roar',
+    sfxTick: 'whirlwind_swing',
+    sfxRecover: 'armor_move',
+  },
+  archer: {
+    id: 'archer',
+    key: '5',
+    name: 'Hujan Panah Langit',
+    shortName: 'Badai Panah',
+    tagline: 'Menembak ke langit lalu menghujani area terpadat dengan 4 gelombang panah presisi.',
+    color: '#5be08c',
+    hex: 0x5be08c,
+    chargeRequired: ULTIMATE_CHARGE_MAX,
+    cooldownSec: 22,
+    durationSec: 2.35,
+    anticipationEnd: 0.20,
+    volleyEnd: 0.84,
+    volleyCount: 4,
+    arrowsPerVolley: 7, // Hard-capped so Multishot never causes exponential projectile flood
+    areaRadius: 4.5,
+    damageMultPerArrow: 0.92,
+    bossDamageMult: 0.62,
+    sfxActivate: 'wave_start',
+    sfxVolley: 'arrow',
+  },
+  mage: {
+    id: 'mage',
+    key: '6',
+    name: 'Badai Komet Arkan',
+    shortName: 'Komet Arkan',
+    tagline: 'Membuka pusaran gravitasi arkan yang menarik musuh lalu menjatuhkan 3 komet bintang.',
+    color: '#b57cff',
+    hex: 0xb57cff,
+    chargeRequired: ULTIMATE_CHARGE_MAX,
+    cooldownSec: 26,
+    durationSec: 2.75,
+    anticipationEnd: 0.22,
+    singularityEnd: 0.82,
+    cometCount: 3,
+    pullRadius: 5.4,
+    pullStrength: 2.35, // Smooth pull on non-boss enemies only (zero infinite lock!)
+    cometRadius: 3.6,
+    damageMultPerComet: 2.05,
+    bossDamageMult: 0.58,
+    sfxActivate: 'arcane_orb',
+    sfxImpact: 'fire_spell',
+  },
+  cannon: {
+    id: 'cannon',
+    key: '7',
+    name: 'Barage Mortir Kerajaan',
+    shortName: 'Mortir',
+    tagline: 'Menembakkan 4 peluru pengepungan berat beruntun yang menghancurkan zirah musuh.',
+    color: '#ffb84d',
+    hex: 0xffb84d,
+    chargeRequired: ULTIMATE_CHARGE_MAX,
+    cooldownSec: 28,
+    durationSec: 2.95,
+    anticipationEnd: 0.20,
+    salvoEnd: 0.86,
+    shellCount: 4,
+    splashRadius: 3.85,
+    damageMultPerShell: 1.85,
+    bossDamageMult: 0.60,
+    armorShredAmt: 0.28,
+    armorShredSec: 4.0,
+    sfxActivate: 'heavy_shell',
+    sfxImpact: 'cannon_impact',
+  },
+};
+
+export const ULTIMATE_CLASS_ORDER = ['knight', 'archer', 'mage', 'cannon'];
+
+export const ULTIMATE_CHARGE_RULES = {
+  passivePerSec: 1.65,
+  onClassHit: 2.4,
+  onKillTeam: 2.8,
+  onEliteKillTeam: 6.5,
+  onBossDamageChunk: 4.0,
+  onWaveClearTeam: 14,
+};

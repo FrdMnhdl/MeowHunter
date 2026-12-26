@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createCatModel } from '../models/EntityModels.js';
+import { createCatAnimState, updateCatNaturalAnimation } from '../systems/CatAnimator.js';
 import { AssetLibrary } from '../utils/AssetLibrary.js';
 import {
   createBattlefieldTextures,
@@ -42,6 +43,16 @@ export class MenuScene {
     this._fish = [];
     this._reeds = [];
     this._cats = {};
+    this._agents = [];
+    this._staticObstacles = [
+      { x: 0, z: -2.0, r: 2.35 },    // Castle gate steps & pillars
+      { x: 6.25, z: 5.1, r: 4.35 },  // Fishing pond water basin
+      { x: 3.15, z: 5.1, r: 1.55 },  // Wooden pier
+      { x: 4.55, z: 0.12, r: 1.05 }, // Training dummy
+      { x: -6.8, z: 3.85, r: 1.45 }, // Sleeping cat cushion
+      { x: -7.2, z: 1.6, r: 1.35 },  // Village well
+      { x: 5.65, z: 0.6, r: 1.15 },  // Barrels & crate cluster
+    ];
 
     this._buildLightingAndSky(renderer);
     this._buildWorld(renderer);
@@ -802,7 +813,7 @@ export class MenuScene {
   }
 
   _buildLivingCats() {
-    // 1. Sleeping Cat curled on a plush crimson-and-gold royal sleeping cushion beneath the oak tree!
+    // 1. Sleeping Cat curled on a plush crimson-and-gold royal sleeping cushion beneath the oak tree
     const cushionMat = new THREE.MeshStandardMaterial({ color: 0xb52b3b, roughness: 0.85 });
     const cushionTrim = new THREE.MeshStandardMaterial({ color: 0xe6b84c, roughness: 0.45 });
     const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.16, 18), cushionMat);
@@ -821,16 +832,16 @@ export class MenuScene {
     this.scene.add(sleeper.root);
     this._cats.sleeper = sleeper;
 
-    // 2. Patrolling Royal Guard Knight marching across the cobblestone gate courtyard
+    // 2. Patrolling Royal Guard Knight (waypoint-steered across West-Center courtyard; NEVER overlaps Trainer!)
     const guard = createCatModel('knight', 1);
-    guard.root.position.set(-2.6, 0.12, 1.35);
-    guard.root.scale.setScalar(1.22);
+    guard.root.position.set(-1.9, 0.12, 1.85);
+    guard.root.scale.setScalar(1.18);
     this.scene.add(guard.root);
     this._cats.guard = guard;
 
-    // 3. Playful Yarn-Ball Kitten batting a wound crimson yarn ball with trailing thread on the meadow!
+    // 3. Playful Yarn-Ball Kitten (autonomous stalk/bat/chase/rest in South-Center lawn!)
     const player = createCatModel('archer', 1);
-    player.root.position.set(-2.2, 0.12, 5.2);
+    player.root.position.set(-1.15, 0.12, 4.95);
     player.root.scale.setScalar(0.95);
     player.weaponPivot.visible = false;
     this.scene.add(player.root);
@@ -838,22 +849,21 @@ export class MenuScene {
     const yarnGroup = new THREE.Group();
     const yarnMat = new THREE.MeshStandardMaterial({ color: 0xe64560, roughness: 0.88 });
     const yarnBandMat = new THREE.MeshStandardMaterial({ color: 0xc22b46, roughness: 0.9 });
-    const yarnCore = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 12), yarnMat);
+    const yarnCore = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), yarnMat);
     yarnCore.castShadow = true;
     yarnGroup.add(yarnCore);
     for (let w = 0; w < 3; w++) {
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.042, 6, 16), yarnBandMat);
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.04, 6, 16), yarnBandMat);
       band.rotation.set(w * 0.9, w * 1.1, w * 0.6);
       yarnGroup.add(band);
     }
-    yarnGroup.position.set(-1.0, 0.36, 5.2);
+    yarnGroup.position.set(-0.25, 0.34, 5.25);
     this.scene.add(yarnGroup);
-    // Trailing loose yarn tail curve on the grass
     const threadPts = [
-      new THREE.Vector3(-2.1, 0.08, 5.4),
-      new THREE.Vector3(-1.7, 0.08, 5.75),
-      new THREE.Vector3(-1.3, 0.09, 5.35),
-      new THREE.Vector3(-1.0, 0.25, 5.2),
+      new THREE.Vector3(-1.35, 0.08, 5.3),
+      new THREE.Vector3(-0.95, 0.08, 5.65),
+      new THREE.Vector3(-0.55, 0.09, 5.35),
+      new THREE.Vector3(-0.25, 0.24, 5.25),
     ];
     const threadGeo = new THREE.BufferGeometry().setFromPoints(threadPts);
     const threadLine = new THREE.Line(threadGeo, new THREE.LineBasicMaterial({ color: 0xe64560 }));
@@ -861,8 +871,9 @@ export class MenuScene {
     this._cats.yarnCat = player;
     this._cats.yarnBall = yarnGroup;
     this._cats.yarnThread = threadLine;
+    this._yarnVel = new THREE.Vector2(0.45, 0.2);
 
-    // 4. Fishing Mage Cat seated at the tip of the wooden pier with taut line & bobber floating in the clear pond!
+    // 4. Fishing Mage Cat seated calmly on the wooden pier with live bobber & koi reactions
     const fisher = createCatModel('mage', 1);
     fisher.root.position.set(3.98, 0.34, 5.1);
     fisher.root.rotation.y = -Math.PI * 0.5;
@@ -881,7 +892,6 @@ export class MenuScene {
     rodGroup.add(rodTipMarker);
     fisher.rig.add(rodGroup);
 
-    // Classic red-and-white cork bobber floating clearly in the turquoise water
     const bobber = new THREE.Group();
     const bobTop = new THREE.Mesh(
       new THREE.SphereGeometry(0.13, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
@@ -899,7 +909,6 @@ export class MenuScene {
     bobber.add(bobTop, bobBot, bobPin);
     bobber.position.set(6.05, 0.16, 5.1);
 
-    // Real rendered taut fishing line connecting rod tip -> bobber in the water!
     const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
     const fishingLine = new THREE.Line(
       lineGeo,
@@ -907,17 +916,18 @@ export class MenuScene {
     );
     this.scene.add(fisher.root, bobber, fishingLine);
     this._cats.fisher = fisher;
+    this._cats.fisherAnim = createCatAnimState('mage', 3.1);
     this._cats.rodGroup = rodGroup;
     this._cats.rodTip = rodTipMarker;
     this._cats.bobber = bobber;
     this._cats.fishingLine = fishingLine;
     this._tmpTipPos = new THREE.Vector3();
 
-    // 5. Sword-Training Knight sparring a REAL CC0 Quaternius Training Dummy!
+    // 5. Sword-Training Knight sparring the Quaternius Training Dummy in East training nook
     const trainer = createCatModel('knight', 1);
     trainer.root.position.set(3.25, 0.12, 1.1);
     trainer.root.rotation.y = -0.82;
-    trainer.root.scale.setScalar(1.15);
+    trainer.root.scale.setScalar(1.14);
     this.scene.add(trainer.root);
 
     const dummyGroup = new THREE.Group();
@@ -941,11 +951,14 @@ export class MenuScene {
     }
     this.scene.add(dummyGroup);
     this._cats.trainer = trainer;
+    this._cats.trainerAnim = createCatAnimState('knight', 5.2);
+    this._cats.trainerPhase = 'spar';
+    this._cats.trainerTimer = 3.2;
     this._cats.dummyGroup = dummyGroup;
 
-    // 6. Butterfly-Chasing Cat trotting around the flower garden beside the well
+    // 6. Butterfly-Chasing Cat exploring the West flower garden (cleanly separated from Yarn Cat!)
     const chaser = createCatModel('archer', 1);
-    chaser.root.position.set(-4.4, 0.12, 6.8);
+    chaser.root.position.set(-4.6, 0.12, 6.2);
     chaser.weaponPivot.visible = false;
     this.scene.add(chaser.root);
     const butterfly = new THREE.Group();
@@ -960,6 +973,101 @@ export class MenuScene {
     this._cats.chaser = chaser;
     this._cats.butterfly = butterfly;
     this._cats.bWings = [wL, wR];
+
+    // Unified Collision-Safe Autonomous Agents for ALL moving & standing courtyard cats (zero overlap!)
+    this._agents = [
+      {
+        id: 'guard',
+        model: guard,
+        anim: createCatAnimState('knight', 1.4),
+        x: -1.9,
+        z: 1.85,
+        vx: 0,
+        vz: 0,
+        yaw: -Math.PI * 0.5,
+        radius: 0.78,
+        speed: 1.65,
+        stridePhase: 0,
+        fixed: false,
+        state: 'walk',
+        stateTimer: 4.0,
+        waypoints: [
+          { x: -2.9, z: 1.55 },
+          { x: -0.4, z: 1.65 },
+          { x: 1.25, z: 1.95 },
+          { x: -0.6, z: 2.95 },
+          { x: -3.2, z: 2.65 },
+        ],
+        wpIdx: 1,
+        goalX: -0.4,
+        goalZ: 1.65,
+        bounds: { minX: -4.2, maxX: 1.6, minZ: 0.9, maxZ: 3.5 },
+      },
+      {
+        id: 'yarnCat',
+        model: player,
+        anim: createCatAnimState('archer', 2.7),
+        x: -1.15,
+        z: 4.95,
+        vx: 0,
+        vz: 0,
+        yaw: -Math.PI * 0.5,
+        radius: 0.72,
+        speed: 1.9,
+        stridePhase: 0.8,
+        fixed: false,
+        state: 'chase_yarn',
+        stateTimer: 3.5,
+        goalX: -0.6,
+        goalZ: 5.1,
+        bounds: { minX: -2.4, maxX: 1.4, minZ: 4.1, maxZ: 7.4 },
+      },
+      {
+        id: 'chaser',
+        model: chaser,
+        anim: createCatAnimState('archer', 4.3),
+        x: -4.6,
+        z: 6.2,
+        vx: 0,
+        vz: 0,
+        yaw: 0.5,
+        radius: 0.72,
+        speed: 2.05,
+        stridePhase: 1.9,
+        fixed: false,
+        state: 'chase_butterfly',
+        stateTimer: 3.8,
+        goalX: -4.2,
+        goalZ: 6.4,
+        bounds: { minX: -6.4, maxX: -2.7, minZ: 4.8, maxZ: 8.2 },
+      },
+      {
+        id: 'trainer',
+        model: trainer,
+        anim: this._cats.trainerAnim,
+        x: 3.25,
+        z: 1.1,
+        vx: 0,
+        vz: 0,
+        yaw: -0.82,
+        radius: 0.84,
+        speed: 0,
+        fixed: true,
+      },
+      {
+        id: 'fisher',
+        model: fisher,
+        anim: this._cats.fisherAnim,
+        x: 3.98,
+        z: 5.1,
+        vx: 0,
+        vz: 0,
+        yaw: -Math.PI * 0.5,
+        radius: 0.8,
+        speed: 0,
+        fixed: true,
+      },
+    ];
   }
 
   _buildAtmosphere() {
@@ -1080,48 +1188,217 @@ export class MenuScene {
       pos.needsUpdate = true;
     }
 
-    // 1. Sleeping Cat
+    // 1. Sleeping Cat: gentle breathing, sleepy ear flick & cozy tail curl
     const sl = this._cats.sleeper;
-    sl.rig.scale.y = 0.72 + Math.sin(t * 2.1) * 0.045;
-    sl.tailPivot.rotation.z = Math.sin(t * 1.6) * 0.14;
-
-    // 2. Guard Knight patrolling gate courtyard
-    const gd = this._cats.guard;
-    const gx = Math.sin(t * 0.55) * 3.6;
-    const gDir = Math.cos(t * 0.55);
-    gd.root.position.set(gx, 0.12, 1.35 + Math.sin(t * 1.1) * 0.28);
-    gd.root.rotation.y = gDir > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
-    const gStride = Math.sin(t * 8.5);
-    gd.rig.position.y = Math.abs(gStride) * 0.11 + this._excitement * 0.22;
-    if (gd.feet && gd.feet.length === 2) {
-      gd.feet[0].position.z = 0.08 + gStride * 0.18;
-      gd.feet[1].position.z = 0.08 - gStride * 0.18;
+    sl.rig.scale.y = 0.72 + Math.sin(t * 2.1) * 0.042;
+    sl.tailPivot.rotation.z = Math.sin(t * 1.4) * 0.16;
+    if (sl.earPivots) {
+      const flick = Math.sin(t * 0.65) > 0.96 ? Math.sin(t * 26) * 0.22 : 0;
+      sl.earPivots[0].rotation.z = 0.08 + flick;
+      sl.earPivots[1].rotation.z = -0.08;
     }
 
-    // 3. Yarn-Ball Kitten
-    const yc = this._cats.yarnCat;
+    // 2. Butterfly smooth figure-8 wander inside West Flower Garden (cleanly separated from Yarn lawn)
+    const bf = this._cats.butterfly;
+    const bx = -4.6 + Math.cos(t * 0.92) * 1.55;
+    const bz = 6.55 + Math.sin(t * 1.38) * 1.05;
+    bf.position.set(bx, 1.28 + Math.sin(t * 4.2) * 0.28, bz);
+    bf.rotation.y = Math.atan2(-Math.sin(t * 0.92) * 1.55, Math.cos(t * 1.38) * 1.05);
+    const bFlap = Math.sin(t * 22) * 0.72;
+    this._cats.bWings[0].rotation.y = bFlap;
+    this._cats.bWings[1].rotation.y = -bFlap;
+
+    // 3. Yarn Ball physics (smooth roll, friction damping, soft zone bounce inside South-Center lawn)
     const yb = this._cats.yarnBall;
-    const ballOffset = Math.sin(t * 2.1) * 1.2;
-    yb.position.set(-1.1 + ballOffset, 0.36 + Math.abs(Math.sin(t * 4.2)) * 0.12, 5.2);
-    yb.rotation.z = -ballOffset * 2.5;
-    yb.rotation.x = Math.sin(t * 2.1) * 0.6;
-    yc.root.position.set(-2.35 + ballOffset * 0.65, 0.12, 5.2 + Math.sin(t * 2.1) * 0.24);
-    yc.root.rotation.y = -Math.PI * 0.5;
-    yc.rig.position.y = Math.abs(Math.sin(t * 5.2)) * 0.18 + this._excitement * 0.2;
-    yc.tailPivot.rotation.z = Math.sin(t * 7.5) * 0.45;
+    yb.position.x += this._yarnVel.x * dt;
+    yb.position.z += this._yarnVel.y * dt;
+    this._yarnVel.multiplyScalar(Math.pow(0.28, dt));
+    if (yb.position.x < -2.1) { yb.position.x = -2.1; this._yarnVel.x = Math.abs(this._yarnVel.x) * 0.75 + 0.35; }
+    if (yb.position.x > 1.35) { yb.position.x = 1.35; this._yarnVel.x = -Math.abs(this._yarnVel.x) * 0.75 - 0.35; }
+    if (yb.position.z < 4.35) { yb.position.z = 4.35; this._yarnVel.y = Math.abs(this._yarnVel.y) * 0.75 + 0.3; }
+    if (yb.position.z > 7.1) { yb.position.z = 7.1; this._yarnVel.y = -Math.abs(this._yarnVel.y) * 0.75 - 0.3; }
+    const ySpd = this._yarnVel.length();
+    yb.position.y = 0.34 + Math.min(0.14, ySpd * 0.045) * Math.abs(Math.sin(t * 7.5));
+    yb.rotation.z -= this._yarnVel.x * dt * 2.8;
+    yb.rotation.x += this._yarnVel.y * dt * 2.8;
     if (this._cats.yarnThread) {
       const lp = this._cats.yarnThread.geometry.attributes.position;
-      lp.setXYZ(3, yb.position.x, yb.position.y - 0.12, yb.position.z);
+      lp.setXYZ(3, yb.position.x, yb.position.y - 0.1, yb.position.z);
       lp.needsUpdate = true;
     }
 
-    // 4. Fishing Cat + Live Taut Fishing Line from Rod Tip -> Water Bobber!
+    // 4. Autonomous Collision-Safe Movement + Separation Steering + CatAnimator for Courtyard Cats!
+    for (let i = 0; i < this._agents.length; i++) {
+      const ag = this._agents[i];
+      if (ag.fixed) continue;
+      ag.stateTimer -= dt;
+
+      if (ag.id === 'guard') {
+        if (ag.state === 'walk') {
+          const distGoal = Math.hypot(ag.goalX - ag.x, ag.goalZ - ag.z);
+          if (distGoal < 0.32 || ag.stateTimer <= 0) {
+            ag.state = 'pause_inspect';
+            ag.stateTimer = 2.0 + ((i * 0.7 + (t % 1.3)) % 1.6);
+          }
+        } else if (ag.stateTimer <= 0) {
+          ag.wpIdx = (ag.wpIdx + 1) % ag.waypoints.length;
+          ag.goalX = ag.waypoints[ag.wpIdx].x;
+          ag.goalZ = ag.waypoints[ag.wpIdx].z;
+          ag.state = 'walk';
+          ag.stateTimer = 6.5;
+        }
+      } else if (ag.id === 'yarnCat') {
+        const dyx = yb.position.x - ag.x;
+        const dyz = yb.position.z - ag.z;
+        const dYarn = Math.hypot(dyx, dyz);
+        if (ag.state === 'rest') {
+          if (ag.stateTimer <= 0) {
+            ag.state = 'chase_yarn';
+            ag.stateTimer = 4.2;
+          }
+        } else {
+          ag.goalX = yb.position.x;
+          ag.goalZ = yb.position.z;
+          if (dYarn < 0.92) {
+            // Playfully bat the yarn ball across the lawn, then occasionally sit & groom!
+            const ang = Math.atan2(dyz, dyx) + (Math.sin(t * 2.3) * 0.85);
+            this._yarnVel.set(Math.cos(ang) * 2.6, Math.sin(ang) * 2.2);
+            ag.state = (Math.floor(t) % 3 === 0) ? 'rest' : 'chase_yarn';
+            ag.stateTimer = ag.state === 'rest' ? 2.1 : 3.4;
+          }
+        }
+      } else if (ag.id === 'chaser') {
+        if (ag.state === 'watch') {
+          if (ag.stateTimer <= 0) {
+            ag.state = 'chase_butterfly';
+            ag.stateTimer = 3.2 + (t % 1.5);
+          }
+        } else {
+          ag.goalX = bx;
+          ag.goalZ = bz;
+          if (ag.stateTimer <= 0) {
+            ag.state = 'watch';
+            ag.stateTimer = 1.8 + (t % 1.1);
+          }
+        }
+      }
+
+      // Compute smooth desired velocity ONLY when in an active walking state (zero walking in place!)
+      const isWalkingState = ag.state === 'walk' || ag.state === 'chase_yarn' || ag.state === 'chase_butterfly';
+      let desVx = 0;
+      let desVz = 0;
+      if (isWalkingState) {
+        const dx = ag.goalX - ag.x;
+        const dz = ag.goalZ - ag.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.25) {
+          const spd = ag.speed * Math.min(1, dist / 0.85);
+          desVx = (dx / dist) * spd;
+          desVz = (dz / dist) * spd;
+        }
+      }
+
+      // Pairwise cat-to-cat smooth separation (guarantees ZERO clipping between any two cats!)
+      for (let j = 0; j < this._agents.length; j++) {
+        if (i === j) continue;
+        const other = this._agents[j];
+        const sx = ag.x - other.x;
+        const sz = ag.z - other.z;
+        const d = Math.hypot(sx, sz) || 0.001;
+        const minSep = ag.radius + other.radius + 0.25;
+        if (d < minSep) {
+          const push = ((minSep - d) / minSep) * 3.6;
+          desVx += (sx / d) * push;
+          desVz += (sz / d) * push;
+        }
+      }
+
+      // Static obstacle avoidance (pond, pier, dummy, well, cushion, castle steps)
+      for (let o = 0; o < this._staticObstacles.length; o++) {
+        const obs = this._staticObstacles[o];
+        const ox = ag.x - obs.x;
+        const oz = ag.z - obs.z;
+        const d = Math.hypot(ox, oz) || 0.001;
+        const minD = obs.r + ag.radius;
+        if (d < minD) {
+          const push = ((minD - d) / minD) * 4.5;
+          desVx += (ox / d) * push;
+          desVz += (oz / d) * push;
+        }
+      }
+
+      ag.vx = THREE.MathUtils.damp(ag.vx, desVx, 6.5, dt);
+      ag.vz = THREE.MathUtils.damp(ag.vz, desVz, 6.5, dt);
+      ag.x = Math.max(ag.bounds.minX, Math.min(ag.bounds.maxX, ag.x + ag.vx * dt));
+      ag.z = Math.max(ag.bounds.minZ, Math.min(ag.bounds.maxZ, ag.z + ag.vz * dt));
+
+      // Hard post-step separation floor so cats can NEVER intersect even during tight turns
+      for (let j = 0; j < this._agents.length; j++) {
+        if (i === j) continue;
+        const other = this._agents[j];
+        const sx = ag.x - other.x;
+        const sz = ag.z - other.z;
+        const d = Math.hypot(sx, sz) || 0.001;
+        const hardMin = ag.radius + other.radius;
+        if (d < hardMin) {
+          const corr = hardMin - d;
+          ag.x += (sx / d) * corr;
+          ag.z += (sz / d) * corr;
+        }
+      }
+
+      const actualSpeed = Math.hypot(ag.vx, ag.vz);
+      const isMovingNow = actualSpeed > 0.18;
+      if (isMovingNow) {
+        const targetYaw = Math.atan2(-ag.vx, -ag.vz);
+        let diff = targetYaw - ag.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        ag.yaw += diff * Math.min(1, dt * 7.5);
+        ag.stridePhase += actualSpeed * dt * 4.4;
+      } else if (ag.id === 'chaser') {
+        const lookYaw = Math.atan2(-(bx - ag.x), -(bz - ag.z));
+        let diff = lookYaw - ag.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        ag.yaw += diff * Math.min(1, dt * 5.0);
+      } else if (ag.id === 'yarnCat') {
+        const lookYaw = Math.atan2(-(yb.position.x - ag.x), -(yb.position.z - ag.z));
+        let diff = lookYaw - ag.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        ag.yaw += diff * Math.min(1, dt * 5.0);
+      }
+
+      ag.model.root.position.set(ag.x, 0.12, ag.z);
+      ag.model.root.rotation.y = ag.yaw;
+
+      // Natural multi-state idle when paused, true ground-synced gait when walking!
+      updateCatNaturalAnimation(ag.model, ag.anim, dt, t, {
+        isMoving: isMovingNow,
+        lowDetail: false,
+      });
+      if (isMovingNow) {
+        const step = Math.sin(ag.stridePhase);
+        ag.model.rig.position.y = Math.abs(step) * 0.11 + this._excitement * 0.14;
+        ag.model.rig.rotation.z = THREE.MathUtils.damp(ag.model.rig.rotation.z, step * 0.07, 10, dt);
+        if (ag.model.feet && ag.model.feet.length === 2) {
+          ag.model.feet[0].position.z = 0.08 + step * 0.16;
+          ag.model.feet[1].position.z = 0.08 - step * 0.16;
+        }
+      } else if (this._excitement > 0.02) {
+        ag.model.rig.position.y += this._excitement * 0.16;
+      }
+    }
+
+    // 5. Fishing Mage Cat + Live Taut Fishing Line from Rod Tip -> Water Bobber
     const fi = this._cats.fisher;
-    this._cats.rodGroup.rotation.x = Math.sin(t * 1.9) * 0.09 - this._excitement * 0.2;
-    const bobY = 0.16 + Math.sin(t * 3.8) * 0.045;
+    updateCatNaturalAnimation(fi, this._cats.fisherAnim, dt, t, { isMoving: false });
+    const koiJumping = (t * 0.28) % 1 < 0.22;
+    this._cats.rodGroup.rotation.x = Math.sin(t * 1.9) * 0.08 - (koiJumping ? 0.18 : 0) - this._excitement * 0.18;
+    const bobY = 0.16 + Math.sin(t * 3.8) * 0.042 + (koiJumping ? Math.sin(t * 18) * 0.03 : 0);
     const bobX = 6.05 + Math.sin(t * 1.5) * 0.08;
     this._cats.bobber.position.set(bobX, bobY, 5.1);
-    fi.tailPivot.rotation.z = Math.sin(t * 3.2) * 0.26;
     if (this._cats.fishingLine && this._cats.rodTip) {
       this._cats.rodTip.getWorldPosition(this._tmpTipPos);
       const lPos = this._cats.fishingLine.geometry.attributes.position;
@@ -1130,32 +1407,29 @@ export class MenuScene {
       lPos.needsUpdate = true;
     }
 
-    // 5. Sword-Training Cat sparring Quaternius Dummy
+    // 6. Sword-Training Knight alternating deliberate sparring strikes & sword-inspect rest!
     const tr = this._cats.trainer;
-    const swingPhase = (t * 0.85) % 1;
-    const swing = swingPhase < 0.28 ? Math.sin((swingPhase / 0.28) * Math.PI) : 0;
-    tr.weaponPivot.rotation.x = -swing * 1.55;
-    tr.weaponPivot.rotation.y = -swing * 0.9;
-    tr.rig.position.y = swing * 0.12 + this._excitement * 0.18;
-    this._cats.dummyGroup.rotation.z = swing > 0.4 ? Math.sin(t * 34) * 0.16 : this._cats.dummyGroup.rotation.z * 0.88;
-
-    // 6. Butterfly-Chasing Cat
-    const bf = this._cats.butterfly;
-    const bx = -4.2 + Math.cos(t * 1.25) * 1.9;
-    const bz = 6.7 + Math.sin(t * 1.25) * 1.2;
-    bf.position.set(bx, 1.32 + Math.sin(t * 4.5) * 0.3, bz);
-    bf.rotation.y = -t * 1.25;
-    const bFlap = Math.sin(t * 24) * 0.72;
-    this._cats.bWings[0].rotation.y = bFlap;
-    this._cats.bWings[1].rotation.y = -bFlap;
-
-    const ch = this._cats.chaser;
-    const cx = -4.2 + Math.cos(t * 1.25 - 0.6) * 1.75;
-    const cz = 6.7 + Math.sin(t * 1.25 - 0.6) * 1.1;
-    ch.root.position.set(cx, 0.12, cz);
-    ch.root.rotation.y = Math.atan2(-(bx - cx), -(bz - cz));
-    ch.rig.position.y = Math.abs(Math.sin(t * 9.0)) * 0.16;
-    ch.tailPivot.rotation.z = Math.sin(t * 8.5) * 0.44;
+    this._cats.trainerTimer -= dt;
+    if (this._cats.trainerTimer <= 0) {
+      this._cats.trainerPhase = this._cats.trainerPhase === 'spar' ? 'rest' : 'spar';
+      this._cats.trainerTimer = this._cats.trainerPhase === 'spar' ? 3.2 : 2.6;
+    }
+    const isSparring = this._cats.trainerPhase === 'spar';
+    updateCatNaturalAnimation(tr, this._cats.trainerAnim, dt, t, {
+      isMoving: false,
+      isSwingingKnight: isSparring,
+    });
+    if (isSparring) {
+      const swingPhase = (t * 0.78) % 1;
+      const swing = swingPhase < 0.3 ? Math.sin((swingPhase / 0.3) * Math.PI) : 0;
+      if (tr.swordArmPivot) {
+        tr.swordArmPivot.rotation.set(0.14 - swing * 1.35, -0.18 - swing * 0.8, -0.12 + swing * 0.45);
+      }
+      tr.rig.position.y = swing * 0.1 + this._excitement * 0.14;
+      this._cats.dummyGroup.rotation.z = swing > 0.4 ? Math.sin(t * 32) * 0.16 : this._cats.dummyGroup.rotation.z * 0.88;
+    } else {
+      this._cats.dummyGroup.rotation.z *= 0.9;
+    }
 
     // Floating golden sun motes
     const arr = this._motes.geometry.attributes.position.array;

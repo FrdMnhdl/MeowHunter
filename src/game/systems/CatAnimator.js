@@ -36,8 +36,15 @@ export function createCatAnimState(classId, seed = 0) {
     idleElapsed: 0,
     idleDur: first.minDur + 1.0,
     flourishTimer: 0,
+    victoryCheerTimer: 0,
     action: null, // { kind: 'fishThrow'|'bowShot'|'mageCast'|'cannonFire', t, duration, grabFired, releaseFired, onGrab, onRelease }
   };
+}
+
+export function triggerVictoryCheer(animState, duration = 2.4) {
+  if (!animState) return;
+  animState.victoryCheerTimer = duration;
+  animState.action = null;
 }
 
 function pickNextIdleState(animState) {
@@ -105,6 +112,7 @@ export function updateCatNaturalAnimation(model, animState, dt, elapsed, opts = 
     hasFishSkill = false,
     isMoving = false,
     isSwingingKnight = false,
+    isUltimateActive = false,
     lowDetail = false,
     aimLocked = false,
   } = opts;
@@ -160,6 +168,23 @@ export function updateCatNaturalAnimation(model, animState, dt, elapsed, opts = 
 
   if (animState.flourishTimer > 0) {
     animState.flourishTimer = Math.max(0, animState.flourishTimer - dt);
+  }
+
+  // While a class Ultimate owns the rig, keep rings/crystals alive but don't fight the Ultimate pose!
+  if (isUltimateActive) return;
+
+  // Joyful Victory Celebration Hop & Weapon Cheer during Level Completion!
+  if (animState.victoryCheerTimer > 0) {
+    animState.victoryCheerTimer = Math.max(0, animState.victoryCheerTimer - dt);
+    const hop = Math.abs(Math.sin(elapsed * 7.8 + animState.seed));
+    rig.position.set(basePos.x, basePos.y + hop * 0.34, basePos.z);
+    rig.rotation.set(-0.08 * hop, Math.sin(elapsed * 4.2 + animState.seed) * 0.28, Math.sin(elapsed * 7.8 + animState.seed) * 0.1);
+    head.rotation.set(-0.14 * hop, 0, 0);
+    if (swArm) swArm.rotation.set(-1.15 - hop * 0.45, 0, -0.35);
+    if (rArm) rArm.rotation.set(-1.1 - hop * 0.45, 0, -0.25);
+    if (lArm) lArm.rotation.set(-1.05 - hop * 0.4, 0, 0.25);
+    tail.rotation.z = Math.sin(elapsed * 12 + animState.seed) * 0.55;
+    return;
   }
 
   // =========================================================================

@@ -93,11 +93,32 @@ export class CinematicDirector {
     };
   }
 
-  // Dramatic victory slowdown before revealing the staggered Victory overlay
-  playVictorySlowMo(duration, onReady) {
+  // Dramatic victory slowdown + smooth celebratory camera sweep toward Cat Castle before Victory screen
+  playVictorySlowMo(duration, onReady, cameraOpts = null) {
     this.victorySlowDur = Math.max(0.25, duration);
     this.victorySlowTimer = this.victorySlowDur;
     this._onVictoryReady = onReady || null;
+
+    if (cameraOpts && !cameraOpts.reducedMotion && cameraOpts.currentTarget && cameraOpts.camDir) {
+      const { currentTarget, currentZoom, camDir, isMajor = false } = cameraOpts;
+      const basePos = currentTarget.clone().addScaledVector(camDir, currentZoom);
+      const castleLook = new THREE.Vector3(0, 1.4, 9.6);
+      const victoryZoom = Math.max(24.5, currentZoom - (isMajor ? 10.5 : 7.5));
+      const victoryDir = camDir.clone();
+      victoryDir.x += isMajor ? 0.14 : 0.08;
+      victoryDir.normalize();
+      const endPos = castleLook.clone().addScaledVector(victoryDir, victoryZoom);
+      this.active = {
+        kind: 'victory_sweep',
+        lockSim: false,
+        elapsed: 0,
+        duration: Math.max(0.95, duration * 1.1),
+        startPos: basePos,
+        endPos,
+        startLook: currentTarget.clone(),
+        endLook: castleLook,
+      };
+    }
   }
 
   getTimeScale() {
@@ -175,6 +196,15 @@ export class CinematicDirector {
         this.active = null;
         if (done) done();
       }
+      return true;
+    }
+
+    if (seq.kind === 'victory_sweep') {
+      const k = easeOutCubic(t);
+      this._tmpPos.lerpVectors(seq.startPos, seq.endPos, k);
+      this._tmpLook.lerpVectors(seq.startLook, seq.endLook, k);
+      camera.position.copy(this._tmpPos);
+      camera.lookAt(this._tmpLook);
       return true;
     }
 

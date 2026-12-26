@@ -6,6 +6,7 @@ import { SKILL_BALANCE } from '../config/skillBalanceConfig.js';
 import {
   createCatAnimState,
   startCatAttackAction,
+  triggerVictoryCheer,
   updateCatNaturalAnimation,
 } from './CatAnimator.js';
 
@@ -473,8 +474,27 @@ export class CombatSystem {
     p.tailMat.color.setHex(ringHex).multiplyScalar(hdr * 0.75);
     p.group.position.set(p.x, p.y, p.z);
     p.group.rotation.set(0, Math.atan2(p.vx, p.vz), 0);
+    p.isUltimate = Boolean(opts.isUltimate);
     p.group.visible = true;
     return p;
+  }
+
+  triggerVictoryCheerAll(duration = 2.6) {
+    for (let i = 0; i < this.cats.length; i++) {
+      triggerVictoryCheer(this.cats[i].animState, duration);
+    }
+  }
+
+  updateVictoryCheer(dt, elapsed) {
+    for (let i = 0; i < this.cats.length; i++) {
+      const cat = this.cats[i];
+      updateCatNaturalAnimation(cat.model, cat.animState, dt, elapsed, {
+        isMoving: false,
+        isSwingingKnight: false,
+        isUltimateActive: false,
+        lowDetail: this.quality === 'low',
+      });
+    }
   }
 
   spawnEnemyOrb(enemy, spreadCount = 1) {
@@ -775,7 +795,9 @@ export class CombatSystem {
         }
       }
 
-      if (cat.classId === 'knight') {
+      const isUltActive = Boolean(game.ultimates && game.ultimates.isActiveForCat(cat));
+
+      if (cat.classId === 'knight' && !isUltActive) {
         this._updateKnightSwordAnimation(cat, dt, elapsed, game, onDamageEnemy);
       }
 
@@ -785,11 +807,14 @@ export class CombatSystem {
       // Update unified natural multi-state idle, flat Y-spinning aura rings, & active attack actions!
       updateCatNaturalAnimation(cat.model, cat.animState, dt, elapsed, {
         hasFishSkill: cat.classId === 'archer' && hasFishSkill,
-        isMoving: cat.classId === 'knight' && cat.isMoving,
-        isSwingingKnight: cat.classId === 'knight' && Boolean(cat.swing),
+        isMoving: cat.classId === 'knight' && cat.isMoving && !isUltActive,
+        isSwingingKnight: cat.classId === 'knight' && Boolean(cat.swing) && !isUltActive,
+        isUltimateActive: isUltActive,
         lowDetail: this.quality === 'low',
         aimLocked: Boolean(cat.targetEnemy && cat.targetEnemy.active),
       });
+
+      if (isUltActive) continue;
 
       // Zero-Jitter Bridge-Aware Knight Cat State Machine ('idle' | 'chase' | 'engage' | 'return')
       // Supports full 2-way Drawbridge Corridor Navigation (meadow <-> bridge <-> castle gate),
@@ -1582,6 +1607,7 @@ export class CombatSystem {
         isMagic: p.isMagic,
         isArcaneInfused: p.isArcaneInfused,
         isExplosive: p.isExplosive,
+        isUltimate: p.isUltimate,
         fromClass: p.fromClass,
       });
 

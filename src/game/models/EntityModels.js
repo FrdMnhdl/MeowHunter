@@ -388,6 +388,8 @@ export function createCatModel(catClass, seasonId = 1) {
   let bowGroup = null;
   let handFishGroup = null;
   let castSparkMesh = null;
+  let armorParts = null;
+  let muscleGroup = null;
   let capeMesh = null;
   let shieldPivot = null;
   let swordArmPivot = null;
@@ -582,18 +584,37 @@ export function createCatModel(catClass, seasonId = 1) {
     rightArmPivot.add(handFishGroup);
     rig.add(rightArmPivot);
   } else if (catClass === 'knight') {
-    // Distinct Seasonal Knight Armor & Weapons (Royal Knight / Ice Guardian / Magma Berserker / Paladin / Void Knight)
+    // Distinct Seasonal Knight Armor & Weapons + Stage 17 Detachable Armor & Buff Muscle Rig for Berserk Ultimate!
+    armorParts = [];
+    const registerArmorPart = (obj, popX, popY, popZ, spinX, spinZ) => {
+      armorParts.push({
+        obj,
+        basePos: obj.position.clone(),
+        baseRot: obj.rotation.clone(),
+        baseScale: obj.scale.clone(),
+        popDir: new THREE.Vector3(popX, popY, popZ),
+        spinX,
+        spinZ,
+      });
+    };
+
     const plateMat = sid === 2 ? icePlateMat : sid === 3 ? obsidianMat : m.steel;
     const armor = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.33, 0.54, 10), plateMat);
     armor.position.set(0, 0.55, 0);
     rig.add(armor);
+    registerArmorPart(armor, 0, 0.9, 0.95, 2.2, 1.4);
+
     const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.38, 0.24), plateMat);
     chestPlate.position.set(0, 0.58, -0.2);
     rig.add(chestPlate);
+    registerArmorPart(chestPlate, 0, 0.85, -1.35, -3.4, 0.6);
+
     const gorget = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.042, 6, 14), sid === 2 ? snowFurTrimMat : trimMat);
     gorget.rotation.x = Math.PI / 2;
     gorget.position.set(0, 0.78, 0);
     rig.add(gorget);
+    registerArmorPart(gorget, 0.45, 1.25, -0.5, 2.8, -2.2);
+
     const belt = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.04, 6, 14), m.leather);
     belt.rotation.x = Math.PI / 2;
     belt.position.set(0, 0.36, 0);
@@ -612,6 +633,7 @@ export function createCatModel(catClass, seasonId = 1) {
         pauldron.add(spk);
       }
       rig.add(pauldron);
+      registerArmorPart(pauldron, sx * 3.8, 1.15, -0.2, 2.4, sx * 6.5);
     }
     capeMesh = new THREE.Group();
     capeMesh.position.set(0, 0.52, 0.16);
@@ -623,15 +645,51 @@ export function createCatModel(catClass, seasonId = 1) {
     capeHem.position.y = -0.3;
     capeMesh.add(capeBody, capeHem);
     rig.add(capeMesh);
+    registerArmorPart(capeMesh, 0, 0.95, 1.55, 3.2, 0.4);
 
-    // Distinct Seasonal Helmets
+    // Sculpted Cartoony Buff Muscle Cat Body (hidden until Berserk Muscle Cat Ultimate!)
+    muscleGroup = new THREE.Group();
+    muscleGroup.visible = false;
+    const buffTorso = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 10), furMat);
+    buffTorso.scale.set(1.24, 1.02, 0.92);
+    buffTorso.position.set(0, 0.62, -0.04);
+    muscleGroup.add(buffTorso);
+    for (const sx of [-1, 1]) {
+      // Sculpted pecs, huge deltoids & flexing biceps!
+      const pec = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8), furMat);
+      pec.scale.set(1.08, 0.85, 0.72);
+      pec.position.set(sx * 0.2, 0.69, -0.35);
+      const delt = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), furMat);
+      delt.position.set(sx * 0.52, 0.76, -0.02);
+      const bicep = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), furMat);
+      bicep.scale.set(0.95, 1.15, 0.95);
+      bicep.position.set(sx * 0.64, 0.62, -0.14);
+      muscleGroup.add(pec, delt, bicep);
+    }
+    // 6-pack abs silhouette on belly
+    for (let row = 0; row < 3; row++) {
+      for (const sx of [-0.09, 0.09]) {
+        const ab = new THREE.Mesh(new THREE.SphereGeometry(0.072, 6, 6), m.muzzleCream);
+        ab.scale.set(1.05, 0.78, 0.55);
+        ab.position.set(sx, 0.52 - row * 0.1, -0.36);
+        muscleGroup.add(ab);
+      }
+    }
+    // Heroic crimson berserk headband wrapped over brow!
+    const headband = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.055, 6, 16).rotateX(Math.PI / 2), m.crimson);
+    headband.position.set(0, 1.18, 0.01);
+    muscleGroup.add(headband);
+    rig.add(muscleGroup);
+
+    // Distinct Seasonal Helmets (grouped so helmet cartoon-pops upward during Berserk Muscle Cat!)
+    const helmGroup = new THREE.Group();
     const helm = new THREE.Mesh(new THREE.SphereGeometry(0.44, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.46), plateMat);
     helm.position.set(0, 0.07, 0.02);
-    headGroup.add(helm);
+    helmGroup.add(helm);
     const helmRim = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.028, 6, 16), trimMat);
     helmRim.rotation.x = Math.PI / 2;
     helmRim.position.set(0, 0.12, 0.02);
-    headGroup.add(helmRim);
+    helmGroup.add(helmRim);
 
     if (sid === 2) {
       // Ice Guardian: Swept Glacial Crystal Horns + Frost Brow Gem
@@ -639,35 +697,37 @@ export function createCatModel(catClass, seasonId = 1) {
         const hMesh = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.48, 5), accentGlowMat);
         hMesh.position.set(sx * 0.36, 0.42, 0.02);
         hMesh.rotation.z = -sx * 0.58;
-        headGroup.add(hMesh);
+        helmGroup.add(hMesh);
       }
       const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), accentGlowMat);
       gem.position.set(0, 0.22, -0.4);
-      headGroup.add(gem);
+      helmGroup.add(gem);
     } else if (sid === 3) {
       // Magma Berserker: Heavy Curved Volcanic Bull Horns + Glowing Ridge Crest
       for (const sx of [-1, 1]) {
         const h1 = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.52, 6), obsidianMat);
         h1.position.set(sx * 0.38, 0.42, 0);
         h1.rotation.z = -sx * 0.72;
-        headGroup.add(h1);
+        helmGroup.add(h1);
       }
       const crest = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.28, 0.46), accentGlowMat);
       crest.position.set(0, 0.46, 0.04);
-      headGroup.add(crest);
+      helmGroup.add(crest);
     } else {
       for (const sx of [-0.38, 0.38]) {
         const cheekGuard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.18), plateMat);
         cheekGuard.position.set(sx, 0.02, -0.14);
         cheekGuard.rotation.z = sx < 0 ? 0.18 : -0.18;
-        headGroup.add(cheekGuard);
+        helmGroup.add(cheekGuard);
       }
       const plume = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.068, 7, 12, Math.PI * 0.85), sid === 1 ? m.crimson : accentGlowMat);
       plume.rotation.y = Math.PI / 2;
       plume.rotation.z = 0.25;
       plume.position.set(0, 0.44, 0.06);
-      headGroup.add(plume);
+      helmGroup.add(plume);
     }
+    headGroup.add(helmGroup);
+    registerArmorPart(helmGroup, 0.15, 1.85, 0.35, -3.8, 2.4);
 
     // Distinct Seasonal Shield + Articulated Shoulder-to-Wrist Sword Arm Hierarchy!
     shieldPivot = new THREE.Group();
@@ -701,6 +761,7 @@ export function createCatModel(catClass, seasonId = 1) {
       }
     }
     rig.add(shieldPivot);
+    registerArmorPart(shieldPivot, -1.65, 0.75, -0.45, 1.8, -3.6);
 
     // Shoulder pivot -> Forearm + Gauntlet Grip -> Wrist Weapon Pivot (natural weighted sword arcs!)
     swordArmPivot = new THREE.Group();
@@ -1005,6 +1066,8 @@ export function createCatModel(catClass, seasonId = 1) {
     feet,
     evoRing,
     auraRing,
+    armorParts,
+    muscleGroup,
   };
 }
 

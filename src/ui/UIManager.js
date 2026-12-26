@@ -28,6 +28,7 @@ import { AMBIENT_TRACKS, MUSIC_TRACKS, SFX_CATEGORIES, SFX_REGISTRY } from '../g
 import { getCardArtUrl } from './cardArt.js';
 import { CatMenuPreview } from './CatMenuPreview.js';
 import { getEnemyIconSvg } from '../game/config/enemyIconRegistry.js';
+import { CAT_ULTIMATES, ULTIMATE_CLASS_ORDER } from '../game/config/ultimateConfig.js';
 
 // Crafted Bahasa Indonesia UI Controller (Stage 10):
 // - Dedicated 4-tier responsive layout (Mobile Portrait, Mobile Landscape, Tablet, Desktop)
@@ -116,6 +117,8 @@ export class UIManager {
     this._confirmCallback = null;
     this._synergyQueue = [];
     this._synergyToastShowing = false;
+    this._ultCalloutTimeout = null;
+    this._lastUltSig = '';
     this._skillDockCollapsed = this._readInitialSkillDockState();
 
     this.el = {
@@ -227,6 +230,10 @@ export class UIManager {
       castlePct: document.getElementById('hud-castle-pct'),
       castleTrail: document.getElementById('hud-castle-trail'),
       leftNav: document.getElementById('left-nav'),
+      ultimateDock: document.getElementById('ultimate-dock'),
+      ultCallout: document.getElementById('ult-callout'),
+      ultCalloutFace: document.getElementById('ult-callout-face'),
+      ultCalloutName: document.getElementById('ult-callout-name'),
       skillDock: document.getElementById('skill-slots-dock'),
       btnToggleSkillDock: document.getElementById('btn-toggle-skill-dock'),
       skillSlotCount: document.getElementById('skill-slot-count'),
@@ -305,6 +312,7 @@ export class UIManager {
       btnConfirmCancel: document.getElementById('btn-confirm-cancel'),
 
       victoryBackdrop: document.getElementById('victory-backdrop'),
+      victorySheet: document.getElementById('victory-sheet'),
       victoryKicker: document.getElementById('victory-kicker'),
       victoryTitle: document.getElementById('victory-title'),
       victorySub: document.getElementById('victory-sub'),
@@ -608,7 +616,7 @@ export class UIManager {
       this._openModal(this.el.mainMenu);
     }
 
-    const hudEls = [this.el.hudTop, this.el.castleDock, this.el.leftNav, this.el.skillDock, this.el.synergyStrip, this.el.cameraHint];
+    const hudEls = [this.el.hudTop, this.el.castleDock, this.el.ultimateDock, this.el.leftNav, this.el.skillDock, this.el.synergyStrip, this.el.cameraHint];
     for (const hEl of hudEls) {
       if (!hEl) continue;
       hEl.classList.remove('hud-reveal');
@@ -620,9 +628,13 @@ export class UIManager {
     if (this.el.bossWarningVignette) this.el.bossWarningVignette.classList.add('hidden');
     if (this.el.levelupBurstToast) this.el.levelupBurstToast.classList.add('hidden');
     if (this.el.synergyToast) this.el.synergyToast.classList.add('hidden');
+    if (this.el.ultCallout) this.el.ultCallout.classList.add('hidden');
+    if (this.el.ultimateDock && !playing) this.el.ultimateDock.classList.add('hidden');
     clearTimeout(this._synToastTimeout);
+    clearTimeout(this._ultCalloutTimeout);
     this._synergyQueue = [];
     this._synergyToastShowing = false;
+    this._lastUltSig = '';
     this._bossHudVisible = false;
     this.el.bossHud.classList.add('hidden');
 
@@ -641,7 +653,7 @@ export class UIManager {
   // Smooth staggered reveal of gameplay HUD synchronized with the cinematic camera zoom-in!
   revealGameplayHud() {
     if (this.game.mode !== 'playing') return;
-    const hudEls = [this.el.hudTop, this.el.castleDock, this.el.leftNav, this.el.skillDock, this.el.synergyStrip, this.el.cameraHint];
+    const hudEls = [this.el.hudTop, this.el.castleDock, this.el.ultimateDock, this.el.leftNav, this.el.skillDock, this.el.synergyStrip, this.el.cameraHint];
     for (const hEl of hudEls) {
       if (!hEl) continue;
       if (hEl.classList.contains('hidden')) {
@@ -736,14 +748,116 @@ export class UIManager {
   showLevelUpBurst(newLevel) {
     const toast = this.el.levelupBurstToast;
     if (!toast) return;
+    // Clear lower-priority banners so Level-Up moment owns the center cleanly!
+    if (this.el.waveBanner) this.el.waveBanner.classList.add('hidden');
+    if (this.el.ultCallout) this.el.ultCallout.classList.add('hidden');
     clearTimeout(this._levelUpToastTimeout);
-    this.el.levelupBurstText.textContent = `Komandan Lv. ${newLevel}`;
+    this.el.levelupBurstText.textContent = `Komandan Level ${newLevel}`;
     toast.classList.add('hidden');
     void toast.offsetWidth;
     toast.classList.remove('hidden');
     this._levelUpToastTimeout = setTimeout(() => {
       toast.classList.add('hidden');
-    }, this.game.reducedMotion ? 160 : 480);
+    }, this.game.reducedMotion ? 180 : 620);
+  }
+
+  _getUltimateIconSvg(classId) {
+    switch (classId) {
+      case 'knight':
+        return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M5 17C5 13 7 9 11 9H13C16.5 9 19 11.5 19 15C19 18 16.5 20 13 20H8C6.2 20 5 18.8 5 17Z" fill="currentColor"/><path d="M14 9V6.5C14 5.2 15 4.2 16.3 4.2C17.6 4.2 18.5 5.2 18.5 6.5V10.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M8.5 14.5H14.5" stroke="#1b1410" stroke-width="1.8" stroke-linecap="round"/></svg>';
+      case 'archer':
+        return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M6 19L18 5M18 5H12.5M18 5V10.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 13L11 7M13 19L19 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+      case 'mage':
+        return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M12 3L14.4 9.2L21 11.5L14.4 13.8L12 20L9.6 13.8L3 11.5L9.6 9.2L12 3Z" fill="currentColor" stroke="#1b1410" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+      case 'cannon':
+      default:
+        return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="10.5" cy="14" r="6" fill="currentColor" stroke="#1b1410" stroke-width="1.4"/><path d="M15 9.5L18.5 6M16.5 4.5L19.5 7.5M19 4L20.5 5.5" stroke="#ffe478" stroke-width="2" stroke-linecap="round"/></svg>';
+    }
+  }
+
+  _renderUltimateDock() {
+    const dock = this.el.ultimateDock;
+    if (!dock || !this.game.ultimates || !this.game.state) return;
+    const st = this.game.state;
+    const deployedIds = ULTIMATE_CLASS_ORDER.filter((cid) => (st.catCounts[cid] || 0) > 0);
+
+    const structSig = deployedIds.join(',');
+    if (structSig !== this._lastUltSig) {
+      this._lastUltSig = structSig;
+      dock.innerHTML = '';
+      for (const cid of deployedIds) {
+        const def = CAT_ULTIMATES[cid];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `ult-btn ult-${cid}`;
+        btn.dataset.ultClass = cid;
+        btn.style.setProperty('--ult-color', def.color);
+        btn.title = `${def.name} (${def.key}): ${def.tagline}`;
+        btn.setAttribute('aria-label', `${def.name}`);
+        btn.innerHTML = `
+          <svg class="ult-ring-svg" viewBox="0 0 44 44" aria-hidden="true">
+            <circle class="ult-ring-bg" cx="22" cy="22" r="19"></circle>
+            <circle class="ult-ring-fg" cx="22" cy="22" r="19" stroke-dasharray="119.4" stroke-dashoffset="119.4"></circle>
+          </svg>
+          <span class="ult-btn-icon">${this._getUltimateIconSvg(cid)}</span>
+          <span class="ult-btn-meta">0%</span>
+          <span class="ult-keycap" aria-hidden="true">${def.key}</span>
+        `;
+        btn.addEventListener('click', () => {
+          this.game.audio.unlock();
+          this.game.triggerUltimate(cid);
+        });
+        dock.appendChild(btn);
+      }
+    }
+
+    // Update radial charge rings & ready/cooldown state cleanly without rebuilding DOM!
+    const btns = dock.querySelectorAll('.ult-btn');
+    for (let i = 0; i < btns.length; i++) {
+      const btn = btns[i];
+      const cid = btn.dataset.ultClass;
+      const info = this.game.ultimates.getClassStatus(cid, st);
+      btn.disabled = !info.ready;
+      btn.classList.toggle('is-ready', info.ready);
+      btn.classList.toggle('is-active', info.active);
+      const fg = btn.querySelector('.ult-ring-fg');
+      const meta = btn.querySelector('.ult-btn-meta');
+      if (fg) {
+        const frac = info.active ? 1 : info.cooldown > 0 ? Math.max(0, 1 - info.cooldown / info.def.cooldownSec) : info.chargePct;
+        fg.style.strokeDashoffset = (119.4 * (1 - frac)).toFixed(1);
+      }
+      if (meta) {
+        meta.textContent = info.active
+          ? 'AKTIF'
+          : info.cooldown > 0
+            ? `${Math.ceil(info.cooldown)}d`
+            : info.ready
+              ? 'SIAP'
+              : `${Math.floor(info.chargePct * 100)}%`;
+      }
+    }
+  }
+
+  showUltimateCallout(classId, def) {
+    const el = this.el.ultCallout;
+    if (!el || !def) return;
+    if (this.el.waveBanner) this.el.waveBanner.classList.add('hidden');
+    clearTimeout(this._ultCalloutTimeout);
+    const sid = this.game.state?.seasonId || 1;
+    if (this.el.ultCalloutFace) {
+      this.el.ultCalloutFace.innerHTML = renderCatPortraitsHtml([classId], sid, { compact: true, showLabel: false });
+    }
+    this.el.ultCalloutName.textContent = def.name;
+    el.style.setProperty('--ult-accent', def.color || '#f5c65b');
+    el.classList.remove('is-leaving', 'hidden');
+    void el.offsetWidth;
+    this._ultCalloutTimeout = setTimeout(() => {
+      el.classList.add('is-leaving');
+      this._ultCalloutTimeout = setTimeout(() => {
+        el.classList.remove('is-leaving');
+        el.classList.add('hidden');
+      }, 220);
+    }, 1450);
   }
 
   _updatePortraitHint() {
@@ -1753,6 +1867,10 @@ export class UIManager {
       else if (k === '1') this.game.triggerAbility('arrowRain');
       else if (k === '2') this.game.triggerAbility('fireMeteor');
       else if (k === '3') this.game.triggerAbility('lionRoar');
+      else if (k === '4') this.game.triggerUltimate('knight');
+      else if (k === '5') this.game.triggerUltimate('archer');
+      else if (k === '6') this.game.triggerUltimate('mage');
+      else if (k === '7') this.game.triggerUltimate('cannon');
       else if (k === 'q') this.openPanel('cats');
       else if (k === 'e') this.openPanel('defense');
       else if (k === 'r') this.openPanel('traps');
@@ -2323,6 +2441,7 @@ export class UIManager {
     }
 
     this._renderSkillSlotsDock();
+    this._renderUltimateDock();
 
     const showNext = st.waveState === 'intermission' && !this.game.gameOver && !this.game.victory && st.wave >= 1 && st.wave < WAVES_PER_LEVEL;
     this.el.btnNextWave.classList.toggle('hidden', !showNext);
@@ -2422,15 +2541,17 @@ export class UIManager {
     }, visibleMs);
   }
 
-  showSynergyUnlock(synergy) {
+  showSynergyUnlock(synergy, meta = { isNew: true, tier: 1 }) {
     if (!synergy) return;
     const toast = this.el.synergyToast;
     if (!toast) {
-      this.showWaveBanner('SINERGI AKTIF', synergy.name, false, null, synergy.desc || '');
+      this.showWaveBanner(meta?.isNew === false ? 'SINERGI DIPERKUAT' : 'SINERGI BARU TERBUKA', synergy.name, false, null, synergy.desc || '');
       return;
     }
-    if (this._synergyQueue.some((s) => s.id === synergy.id)) return;
-    this._synergyQueue.push(synergy);
+    const isNew = meta?.isNew !== false;
+    const key = `${synergy.id}:${isNew ? 'new' : 'up'}`;
+    if (this._synergyQueue.some((entry) => entry.key === key)) return;
+    this._synergyQueue.push({ key, synergy, isNew, tier: meta?.tier || 1 });
     if (!this._synergyToastShowing) {
       this._pumpSynergyToast();
     }
@@ -2443,10 +2564,15 @@ export class UIManager {
       return;
     }
     this._synergyToastShowing = true;
-    const synergy = this._synergyQueue.shift();
+    const entry = this._synergyQueue.shift();
+    const { synergy, isNew } = entry;
     clearTimeout(this._synToastTimeout);
 
     const sid = this.game.state?.seasonId || 1;
+    const kickerEl = toast.querySelector('.syn-toast-kicker');
+    if (kickerEl) kickerEl.textContent = isNew ? 'SINERGI BARU TERBUKA' : 'SINERGI DIPERKUAT';
+    toast.classList.toggle('is-enhanced', !isNew);
+
     this.el.synToastArtA.src = getCardArtUrl(synergy.artA || 'magic_fire');
     this.el.synToastArtB.src = getCardArtUrl(synergy.artB || 'arrow_multi');
     if (this.el.synToastResult) {
@@ -2460,13 +2586,13 @@ export class UIManager {
       });
     }
     this.el.synToastName.textContent = synergy.name;
-    this.el.synToastDesc.textContent = synergy.desc || '';
+    this.el.synToastDesc.textContent = isNew ? (synergy.desc || '') : `Efek sinergi menguat mengikuti kenaikan level skill.`;
     toast.style.setProperty('--syn-accent', synergy.color || '#f5c65b');
     toast.classList.remove('is-leaving', 'hidden');
     void toast.offsetWidth;
 
     const isMobile = document.body.classList.contains('device-mobile') || window.innerHeight <= 540;
-    const showMs = isMobile ? 3100 : 3800;
+    const showMs = isNew ? (isMobile ? 3100 : 3800) : (isMobile ? 2100 : 2500);
     this._synToastTimeout = setTimeout(() => {
       toast.classList.add('is-leaving');
       this._synToastTimeout = setTimeout(() => {
@@ -2773,19 +2899,25 @@ export class UIManager {
     this._closeModal(this.el.rewardBackdrop, null, true);
     const st = this.game.state;
     const hasNext = info.hasNextLevel !== undefined ? info.hasNextLevel : st.stageLevel < TOTAL_LEVELS;
-    this.el.victoryKicker.textContent = `MUSIM ${st.seasonId} · LEVEL ${st.stageLevel}`;
-    this.el.victoryTitle.textContent = `${st.stageName} Selesai`;
+    const isSeasonFinale = Boolean(info.isSeasonFinale || info.bossCategory === 'major');
+    if (this.el.victorySheet) {
+      this.el.victorySheet.classList.toggle('is-finale', isSeasonFinale);
+    }
+    this.el.victoryKicker.textContent = isSeasonFinale
+      ? `MUSIM ${st.seasonId} DITAKLUKKAN · LEVEL ${st.stageLevel}`
+      : `MUSIM ${st.seasonId} · LEVEL ${st.stageLevel}`;
+    this.el.victoryTitle.textContent = isSeasonFinale ? `${st.stageName} Takluk` : `${st.stageName} Selesai`;
     this.el.victorySub.textContent = info.bossName
-      ? `${info.bossName} dikalahkan.`
-      : `${WAVES_PER_LEVEL} gelombang selesai.`;
+      ? `${info.bossName} berhasil ditumbangkan oleh pasukan kucing.`
+      : `Seluruh ${WAVES_PER_LEVEL} gelombang berhasil ditahan.`;
 
     this.el.victoryUnlockBanner.classList.remove('new-season');
     if (info.enteringNewSeason && info.nextSeasonName) {
-      this.el.victoryUnlockBanner.textContent = `Musim Baru: ${info.nextSeasonName}`;
+      this.el.victoryUnlockBanner.textContent = `Musim Baru Terbuka: ${info.nextSeasonName}`;
       this.el.victoryUnlockBanner.classList.add('new-season');
       this.el.victoryUnlockBanner.classList.remove('hidden');
     } else if (info.unlockedNew && hasNext) {
-      this.el.victoryUnlockBanner.textContent = `Level ${st.stageLevel + 1} Terbuka`;
+      this.el.victoryUnlockBanner.textContent = `Level ${st.stageLevel + 1} Kini Terbuka`;
       this.el.victoryUnlockBanner.classList.remove('hidden');
     } else {
       this.el.victoryUnlockBanner.classList.add('hidden');
@@ -2794,15 +2926,16 @@ export class UIManager {
     this.el.btnNextLevel.classList.toggle('hidden', !hasNext);
     if (hasNext) {
       this.el.btnNextLevel.textContent = info.enteringNewSeason
-        ? `Masuk ${info.nextSeasonName} (Lv.${st.stageLevel + 1})`
-        : `Lanjut ke Level ${st.stageLevel + 1}`;
+        ? `Masuk ${info.nextSeasonName}`
+        : `Lanjut Level ${st.stageLevel + 1}`;
     }
-    this.el.btnReplayLevel.textContent = `Ulangi Level ${st.stageLevel}`;
+    this.el.btnReplayLevel.textContent = 'Main Lagi';
+    const hpPct = Math.round((st.castleHp / Math.max(1, st.castleMaxHp)) * 100);
     this.el.victoryStats.innerHTML = `
-      <div class="stat-chip" style="animation-delay:0.08s"><span>Total Musuh Kalah</span><strong>${st.enemiesKilled}</strong></div>
-      <div class="stat-chip" style="animation-delay:0.16s"><span>Bos Dikalahkan</span><strong>${st.bossesDefeated}</strong></div>
-      <div class="stat-chip" style="animation-delay:0.24s"><span>Total Emas Diperoleh</span><strong>${st.totalGoldEarned}</strong></div>
-      <div class="stat-chip" style="animation-delay:0.32s"><span>Waktu Penyelesaian</span><strong>${formatDuration(st.runElapsedSec)}</strong></div>
+      <div class="stat-chip" style="animation-delay:0.06s"><span>Total Emas</span><strong>${st.totalGoldEarned}</strong></div>
+      <div class="stat-chip" style="animation-delay:0.12s"><span>Sisa HP Kastil</span><strong>${hpPct}%</strong></div>
+      <div class="stat-chip" style="animation-delay:0.18s"><span>Musuh Kalah</span><strong>${st.enemiesKilled}</strong></div>
+      <div class="stat-chip" style="animation-delay:0.24s"><span>Waktu</span><strong>${formatDuration(st.runElapsedSec)}</strong></div>
     `;
     this._openModal(this.el.victoryBackdrop);
     (hasNext ? this.el.btnNextLevel : this.el.btnReplayLevel).focus();

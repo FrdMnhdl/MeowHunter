@@ -34,6 +34,8 @@ import { VfxSystem } from './systems/VfxSystem.js';
 import { TrapSystem } from './systems/TrapSystem.js';
 import { EnemySystem } from './systems/EnemySystem.js';
 import { CombatSystem } from './systems/CombatSystem.js';
+import { UltimateManager } from './systems/UltimateManager.js';
+import { ULTIMATE_CHARGE_RULES } from './config/ultimateConfig.js';
 
 // Core 3D Game Engine: Living 3D Main Menu + 5 Unique Biomes/Castles, 30-wave progression,
 // locked top-down Pan/Zoom camera, sequential level unlock storage, and pooled combat loop.
@@ -85,7 +87,9 @@ export class GameEngine {
     this.timer.connect(document);
 
     this.activeSynergies = new Set();
+    this._synergyTierMap = new Map();
     this.cinematic = new CinematicDirector();
+    this.ultimates = new UltimateManager();
     this.reducedMotion = !!this.storage.data.reducedMotion;
     this._levelUpDelayTimer = 0;
     this._pendingVictoryInfo = null;
@@ -248,6 +252,7 @@ export class GameEngine {
     this.cancelTrapPlacement();
     this.enemySystem.clear();
     this.combatSystem.clear();
+    this.ultimates.reset(0);
     this.traps.clear();
     this.vfx.clear();
     this.paused = false;
@@ -547,6 +552,7 @@ export class GameEngine {
     this._ensureLevelEnvironment(stageLevel);
     this.enemySystem.clear();
     this.combatSystem.clear();
+    this.ultimates.reset(0);
     this.traps.clear();
     this.vfx.clear();
     this.activeSynergies.clear();
@@ -602,19 +608,20 @@ export class GameEngine {
       waveHealState: { healedThisWave: 0, lastKillHealAt: -99, lastHitHealAt: -99 },
       totalSkillHealRun: 0,
       barrierCooldown: 0,
-      gold: 120 + stageCfg.goldBonus,
+      gold: 145 + stageCfg.goldBonus,
       level: 1,
       xp: 0,
       xpToNext: 32,
       enemiesKilled: 0,
       bossesDefeated: 0,
-      totalGoldEarned: 120 + stageCfg.goldBonus,
+      totalGoldEarned: 145 + stageCfg.goldBonus,
 
       globalDamageMult: 1.0,
       globalSpeedMult: 1.0,
       roarBuffTimer: 0,
 
-      catCounts: { archer: 2, knight: 1, mage: 0, cannon: 0 },
+      // Stage 17 Rebalanced Starting Roster: 1 Archer + 145 Gold forces meaningful early strategy!
+      catCounts: { archer: 1, knight: 0, mage: 0, cannon: 0 },
       catLevels: { archer: 1, knight: 1, mage: 1, cannon: 1 },
 
       // Strict 6-Unique-Skill Slot System paced cleanly for 10 waves
@@ -640,9 +647,15 @@ export class GameEngine {
       pendingRewards: [],
     };
 
+    this.ultimates.reset(0);
+    this._synergyTierMap.clear();
     this.combatSystem.syncCatRoster(this.state.catCounts, this.state.catLevels, this.state.seasonId);
     this.recomputeSynergies(true);
     this.hooks.onHudUpdate(this);
+  }
+
+  triggerUltimate(classId) {
+    return this.ultimates.activate(classId, this);
   }
 
   nextStageLevel() {
@@ -834,12 +847,34 @@ export class GameEngine {
     for (let i = 0; i < SYNERGIES.length; i++) {
       const s = SYNERGIES[i];
       const unlocked = s.check(this.state);
-      if (unlocked && !this.activeSynergies.has(s.id)) {
+      if (!unlocked) continue;
+      // Compute combined constituent skill tier so upgrading an active synergy gives a distinct "Enhanced" cue!
+      let tierSum = 0;
+      if (Array.isArray(s.requires)) {
+        for (let r = 0; r < s.requires.length; r++) {
+          tierSum += this.state.skills[s.requires[r]] || 0;
+        }
+      }
+      const prevTier = this._synergyTierMap.get(s.id) || 0;
+      if (!this.activeSynergies.has(s.id)) {
         this.activeSynergies.add(s.id);
+        this._synergyTierMap.set(s.id, tierSum);
         this.storage.markSynergyDiscovered(s.id);
         if (!silent) {
-          this.hooks.onSynergyUnlock(s);
-          this.audio.play('levelup');
+          this.hooks.onSynergyUnlock(s, { isNew: true, tier: tierSum });
+          this.audio.play('ui_unlock');
+          // Subtle celebration sparkle on affected deployed cats
+          for (const c of this.combatSystem.cats) {
+            if (!s.affectedCats || s.affectedCats.includes('all') || s.affectedCats.includes(c.classId)) {
+              this.vfx.burst(c.x, c.y + 1.0, c.z, 0xf5c65b, 6, 4.2, 0.75, 1.4);
+            }
+          }
+        }
+      } else if (tierSum > prevTier) {
+        this._synergyTierMap.set(s.id, tierSum);
+        if (!silent) {
+          this.hooks.onSynergyUnlock(s, { isNew: false, tier: tierSum });
+          this.audio.play('ui_card');
         }
       }
     }
@@ -866,8 +901,15 @@ export class GameEngine {
       // Paced smoothly across 10 waves (~9-11 level-ups + 1 mid-wave crystal = ~10-12 skill picks!)
       this.state.xpToNext = Math.round(32 + this.state.level * 22 + Math.pow(this.state.level, 1.32) * 8);
       this.audio.play('levelup');
-      this.vfx.spawnRing(0, 0.35, 11.4, 0xffd85c, 11.5, 0.65, 1.85);
-      this.vfx.burst(0, 2.2, 11.4, 0xffe478, 22, 8.5, 1.2, 1.7);
+      this.addCameraShake(0.14);
+      this.vfx.spawnRing(0, 0.35, 11.4, 0xffd85c, 12.5, 0.72, 1.9);
+      this.vfx.burst(0, 2.3, 11.4, 0xffe478, 24, 9.0, 1.25, 1.75);
+      // Visual emphasis on every deployed cat so Level-Up feels earned across the whole army!
+      for (let ci = 0; ci < this.combatSystem.cats.length; ci++) {
+        const c = this.combatSystem.cats[ci];
+        this.vfx.spawnRing(c.x, c.y + 0.14, c.z, 0xffe078, 2.1, 0.48, 1.5);
+        this.vfx.burst(c.x, c.y + 0.9, c.z, 0xfff0a8, 5, 4.0, 0.7, 1.3);
+      }
 
       if (this._remainingSkillPickBudget() > 0) {
         this._queueRewardModal('levelup');
@@ -1060,9 +1102,9 @@ export class GameEngine {
       this.vfx.spawnRing(enemy.x, 0.15, enemy.z, 0x58d464, ftLv >= 3 ? 2.4 : 1.4, 0.34, 1.5);
     }
 
-    // Season 4 Exclusive: Lunar Eclipse crescent moonbeam wave on critical hits!
+    // Season 4 Exclusive: Lunar Eclipse crescent moonbeam wave on critical hits (skip on Ultimate to prevent infinite chains!)
     const leLv = sk.lunarEclipse || 0;
-    if (leLv > 0 && opts.isCrit && !opts.isEclipseProc) {
+    if (leLv > 0 && opts.isCrit && !opts.isEclipseProc && !opts.isUltimate) {
       const ecDmg = Math.round(dmg * (0.34 + leLv * 0.095));
       this.vfx.spawnRing(enemy.x, 0.25, enemy.z, 0x9ef8ff, 3.0, 0.32, 1.8);
       if (leLv >= 4) this.healCastleFromSkill(4, 'hit');
@@ -1077,6 +1119,15 @@ export class GameEngine {
 
     enemy.hp -= dmg;
     enemy.hitFlash = 0.1;
+
+    // Charge Ultimate organically from regular combat hits (never charge from Ultimate damage itself!)
+    if (!opts.isUltimate && opts.fromClass) {
+      this.ultimates.addCharge(
+        opts.fromClass,
+        enemy.isBoss ? ULTIMATE_CHARGE_RULES.onBossDamageChunk : ULTIMATE_CHARGE_RULES.onClassHit,
+        this.state
+      );
+    }
 
     // Fire Burn DoT (scales cleanly with Fire Infusion & Season 3 Inferno!)
     if (opts.isFire) {
@@ -1160,6 +1211,10 @@ export class GameEngine {
     this.enemySystem.killWithAnimation(enemy);
     this.state.enemiesKilled += 1;
     if (isBoss) this.state.bossesDefeated += 1;
+    this.ultimates.addTeamCharge(
+      isBoss ? 18 : isElite ? ULTIMATE_CHARGE_RULES.onEliteKillTeam : ULTIMATE_CHARGE_RULES.onKillTeam,
+      this.state
+    );
     this.addGold(enemy.gold);
     this.addXp(enemy.xp);
 
@@ -1311,8 +1366,8 @@ export class GameEngine {
     this.state.pendingRewards.push(kind);
     if (!this.modalPaused && !this.victory && !this.gameOver && this._levelUpDelayTimer <= 0) {
       if (kind === 'levelup') {
-        // Brief celebratory golden burst before pausing into staggered skill cards
-        this._levelUpDelayTimer = this.reducedMotion ? 0.12 : 0.42;
+        // Unified Level-Up celebration beat leading seamlessly into Skill Selection
+        this._levelUpDelayTimer = this.reducedMotion ? 0.14 : 0.62;
         if (this.hooks.onLevelUpBurst) this.hooks.onLevelUpBurst(this.state.level);
       } else {
         this._showNextRewardModal();
@@ -1461,9 +1516,11 @@ export class GameEngine {
     this.state.waveState = 'victory';
     this.state.pendingRewards.length = 0;
     this.cancelTrapPlacement();
+    this.ultimates.reset(0);
     this.enemySystem.magnetAllLoot();
+    this.combatSystem.triggerVictoryCheerAll(2.8);
 
-    // STRICT PROGRESSION RULE: Level N+1 unlocks ONLY here when Wave 30 Final Boss is defeated!
+    // STRICT PROGRESSION RULE: Level N+1 unlocks ONLY here when Wave 10 Final Encounter / Boss is defeated!
     const unlockedNew = this.storage.markLevelCompleted(this.state.stageLevel);
     const levelCfg = getLevelConfig(this.state.stageLevel);
     const isBossVictory = levelCfg.bossCategory === 'major' || levelCfg.isSeasonFinale;
@@ -1474,8 +1531,14 @@ export class GameEngine {
       setTimeout(() => this.audio.play('ui_unlock'), 700);
     }
 
-    this.vfx.spawnRing(0, 0.35, 11.4, 0xffd85c, 16, 0.8, 2.0);
-    this.vfx.burst(0, 3.0, 11.4, 0xffe478, 36, 10, 1.4, 1.9);
+    // Celebratory finishing shockwave & confetti burst over the Cat Castle & defenders!
+    this.addCameraShake(isBossVictory ? 0.48 : 0.25);
+    this.vfx.spawnRing(0, 0.35, 11.4, 0xffd85c, 16.5, 0.9, 2.1);
+    this.vfx.burst(0, 3.2, 11.4, 0xffe478, isBossVictory ? 48 : 34, 11, 1.5, 2.0);
+    for (let ci = 0; ci < this.combatSystem.cats.length; ci++) {
+      const c = this.combatSystem.cats[ci];
+      this.vfx.burst(c.x, c.y + 1.3, c.z, 0xfff0a0, 8, 5.2, 0.95, 1.5);
+    }
     this.hooks.onHudUpdate(this);
     const hasNextLevel = this.state.stageLevel < TOTAL_LEVELS;
     const nextCfg = hasNextLevel ? getLevelConfig(this.state.stageLevel + 1) : null;
@@ -1487,14 +1550,26 @@ export class GameEngine {
       nextSeasonName: nextCfg ? nextCfg.seasonName : null,
       bossCategory: levelCfg.bossCategory,
       bossName: levelCfg.bossName,
+      isSeasonFinale: levelCfg.isSeasonFinale,
     };
 
-    // Natural dramatic victory slowdown + castle celebration before presenting staggered Victory modal!
-    this.cinematic.playVictorySlowMo(this.reducedMotion ? 0.25 : 0.9, () => {
-      if (this.mode === 'playing' && this.victory) {
-        this.hooks.onVictory(this, victoryPayload);
+    // Dramatic victory slow-mo + celebratory camera glide toward cheering Cat Castle before Victory overlay!
+    const slowDur = this.reducedMotion ? 0.3 : isBossVictory ? 1.55 : 1.25;
+    this.cinematic.playVictorySlowMo(
+      slowDur,
+      () => {
+        if (this.mode === 'playing' && this.victory) {
+          this.hooks.onVictory(this, victoryPayload);
+        }
+      },
+      {
+        currentTarget: this._camTarget,
+        currentZoom: this._camZoom,
+        camDir: this._camDir,
+        isMajor: isBossVictory,
+        reducedMotion: this.reducedMotion,
       }
-    });
+    );
   }
 
   togglePause() {
@@ -1607,9 +1682,10 @@ export class GameEngine {
       }
     }
 
-    // Keep VFX & dying enemy tumbles animating smoothly during victory slow-mo celebration!
+    // Keep VFX, cheering cats, and dying enemy tumbles animating smoothly during victory celebration!
     if (this.victory && this.cinematic.victorySlowTimer > 0) {
-      this.vfx.update(dt);
+      this.vfx.update(rawDt * 0.85);
+      this.combatSystem.updateVictoryCheer(rawDt, this._elapsed);
       this.enemySystem.update(dt, this._elapsed, {
         onCastleHit: () => {},
         onRangedShoot: () => {},
@@ -1670,6 +1746,7 @@ export class GameEngine {
           this.enemySystem.magnetAllLoot();
           const bonus = 14 + this.state.wave * 4;
           this.addGold(bonus);
+          this.ultimates.addTeamCharge(ULTIMATE_CHARGE_RULES.onWaveClearTeam, this.state);
           // Season 1 Wild Regeneration capped wave-clear heal!
           const wrLv = this.state.skills.wildRegen || 0;
           if (wrLv > 0) {
@@ -1748,6 +1825,8 @@ export class GameEngine {
         (e, dmg, opts) => this._damageEnemy(e, dmg, opts),
         (dmg) => this._applyCastleDamage(dmg, null)
       );
+
+      this.ultimates.update(dt, this._elapsed, this, (e, dmg, opts) => this._damageEnemy(e, dmg, opts));
 
       this.vfx.update(dt);
 

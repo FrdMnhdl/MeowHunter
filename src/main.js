@@ -34,7 +34,8 @@ async function boot() {
       onHudUpdate: () => ui && ui.syncHud(),
       onWaveBanner: (sub, title, isBoss, bossKind, hint, bossCategory) =>
         ui && ui.showWaveBanner(sub, title, isBoss, bossKind, hint, bossCategory),
-      onSynergyUnlock: (syn) => ui && ui.showSynergyUnlock(syn),
+      onSynergyUnlock: (syn, meta) => ui && ui.showSynergyUnlock(syn, meta),
+      onUltimateActivated: (classId, def) => ui && ui.showUltimateCallout(classId, def),
       onRewardChoices: (kind, choices, onPick) => ui && ui.showRewardChoices(kind, choices, onPick),
       onVictory: (g, info) => ui && ui.showVictory(info),
       onGameOver: () => ui && ui.showGameOver(),
@@ -177,6 +178,24 @@ async function boot() {
             const e = game.enemySystem.spawn({ type: 'stone_golem', isElite: false }, 2.0, 0.5);
             e.x = (i - 2.5) * 2.2;
             e.z = 2.0 + (i % 2) * 1.4;
+          }
+          ui.syncHud();
+        }, 380);
+      } else if (qa === 'ultimate') {
+        // Stage 17 QA: All 4 Cat Classes deployed at 100% Ultimate Charge against a Golem + Goblin squad!
+        setTimeout(() => {
+          game.startLevel(lvParam, true, { skipIntro: true });
+          game.state.catCounts = { archer: 1, knight: 1, mage: 1, cannon: 1 };
+          game.combatSystem.syncCatRoster(game.state.catCounts, game.state.catLevels, game.state.seasonId);
+          game.ultimates.reset(100);
+          for (let i = 0; i < 10; i++) {
+            const e = game.enemySystem.spawn(
+              { type: i % 2 === 0 ? 'stone_golem' : 'forest_goblin', isElite: i === 0 },
+              2.2,
+              0.45
+            );
+            e.x = ((i % 5) - 2) * 1.6;
+            e.z = 1.5 + Math.floor(i / 5) * 2.4;
           }
           ui.syncHud();
         }, 380);
