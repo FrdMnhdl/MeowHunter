@@ -336,8 +336,8 @@
       </div>
     </div>
 
-    <!-- Stage 17 Compact Class Ultimate Dock (Ergonomic bottom-right beside Castle HP; shows deployed classes only!) -->
-    <div id="ultimate-dock" class="ultimate-dock hidden" aria-label="Jurus Ultimate Pasukan Kucing"></div>
+    <!-- Stage 17 Single Compact Contextual Ultimate Indicator (Shows selected cat or ready lead class; zero 4-panel clutter!) -->
+    <div id="ultimate-dock" class="ultimate-dock hidden" aria-label="Ultimate Kucing Aktif"></div>
 
     <!-- Non-Blocking Ultimate Callout Ribbon -->
     <div id="ult-callout" class="ult-callout hidden" role="status" aria-live="polite">
@@ -347,6 +347,27 @@
         <strong id="ult-callout-name">Amuk Kucing Berotot</strong>
       </div>
     </div>
+
+    <!-- Cannon Walking Fortress Target Reticle Banner (Appears ONLY during targeting!) -->
+    <div id="ult-target-banner" class="trap-banner ult-target-banner hidden" role="status" aria-live="polite">
+      <span id="ult-target-text">Ketuk medan perang untuk membidik Artileri Raksasa</span>
+      <button type="button" id="btn-ult-target-fire" class="btn-primary-xs">Tembak</button>
+      <button type="button" id="btn-ult-target-cancel" class="btn-ghost-sm">Batal</button>
+    </div>
+
+    <!-- Non-Destructive WebGL Context Recovery Notice -->
+    <div id="context-recovery-toast" class="trap-banner hidden" role="status" aria-live="polite">
+      <span>Memulihkan grafis 3D...</span>
+    </div>
+
+    <!-- Stage 17 Direct Battlefield Recruitment Tray (Compact, toggleable, never covers battle!) -->
+    <aside id="recruit-tray" class="bf-tray hidden" aria-label="Rekrut Pasukan Kucing Langsung"></aside>
+
+    <!-- Stage 17 Direct Battlefield Trap Strip -->
+    <aside id="trap-tray" class="bf-tray hidden" aria-label="Pasang Jebakan Langsung"></aside>
+
+    <!-- Stage 17 Contextual Battlefield Popover (Cat / Castle / Trap Direct Upgrade & Action) -->
+    <aside id="context-popover" class="context-popover hidden" aria-label="Aksi Kontekstual"></aside>
 
     <!-- Bottom-Anchored Castle HP Bar -->
     <div id="castle-hp-dock" class="castle-hp-dock hidden" aria-label="Ketahanan Kastil Kucing">
@@ -392,9 +413,9 @@
       <button type="button" id="btn-cancel-trap" class="btn-ghost-sm">Batal</button>
     </div>
 
-    <!-- Stage 16 Redesigned Left Fantasy Action Toolbar (Crisp Custom Icons + Uniform Alignment) -->
-    <nav id="left-nav" class="left-floating-nav hidden" aria-label="Menu Pasukan dan Pertahanan">
-      <button type="button" class="nav-orb orb-cats" data-panel="cats" aria-label="Pasukan Kucing" title="Pasukan Kucing (Q)">
+    <!-- Stage 17 Streamlined Left Action Toolbar (Castle Skill Menu Removed; Direct Battlefield Trays!) -->
+    <nav id="left-nav" class="left-floating-nav hidden" aria-label="Aksi Medan Perang">
+      <button type="button" class="nav-orb orb-cats" data-panel="recruit" aria-label="Rekrut Pasukan Kucing" title="Rekrut Kucing (Q)">
         <span class="nav-icon-box" aria-hidden="true">
           <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
             <path d="M5.5 11.5L7.5 4.2L12.2 8.8H15.8L20.5 4.2L22.5 11.5V18.2C22.5 22 18.8 24.5 14 24.5C9.2 24.5 5.5 22 5.5 18.2V11.5Z" fill="#f3c964" stroke="#1e1714" stroke-width="1.8" stroke-linejoin="round"/>
@@ -404,18 +425,18 @@
             <path d="M12.3 18.5L14 19.8L15.7 18.5" stroke="#1e1714" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </span>
-        <span class="orb-label">Kucing</span>
+        <span class="orb-label">Rekrut</span>
         <span class="orb-dot hidden" data-dot="cats"></span>
       </button>
 
-      <button type="button" class="nav-orb orb-defense" data-panel="defense" aria-label="Pertahanan Benteng" title="Pertahanan Benteng (E)">
+      <button type="button" class="nav-orb orb-defense" data-panel="castle" aria-label="Kelola Kastil Kucing" title="Kelola Kastil (E)">
         <span class="nav-icon-box" aria-hidden="true">
           <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
             <path d="M5 23.5V10.5H8.5V13.5H11.5V10.5H16.5V13.5H19.5V10.5H23V23.5H17V18.2C17 16.5 15.7 15.2 14 15.2C12.3 15.2 11 16.5 11 18.2V23.5H5Z" fill="#8dc4f5" stroke="#1e1714" stroke-width="1.8" stroke-linejoin="round"/>
             <path d="M14 4L16.5 8.5H11.5L14 4Z" fill="#f3c964" stroke="#1e1714" stroke-width="1.5" stroke-linejoin="round"/>
           </svg>
         </span>
-        <span class="orb-label">Benteng</span>
+        <span class="orb-label">Kastil</span>
         <span class="orb-dot hidden" data-dot="defense"></span>
       </button>
 
@@ -428,16 +449,6 @@
         </span>
         <span class="orb-label">Jebakan</span>
         <span class="orb-dot hidden" data-dot="traps"></span>
-      </button>
-
-      <button type="button" class="nav-orb orb-abilities" data-panel="abilities" aria-label="Jurus Khusus" title="Jurus Khusus (1-3)">
-        <span class="nav-icon-box" aria-hidden="true">
-          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
-            <path d="M15.8 3.8L7.2 15.2H13.4L11.8 24.2L20.8 12.6H14.6L15.8 3.8Z" fill="#ffd966" stroke="#1e1714" stroke-width="1.8" stroke-linejoin="round"/>
-          </svg>
-        </span>
-        <span class="orb-label">Jurus</span>
-        <span class="orb-dot hidden" data-dot="abilities"></span>
       </button>
 
       <button type="button" class="nav-orb orb-synergies" data-panel="synergies" aria-label="Sinergi Skill" title="Sinergi Skill (S)">

@@ -1,5 +1,4 @@
 import {
-  ABILITIES,
   CASTLE_SERVICES,
   CAT_CLASSES,
   CAT_MAX_LEVEL,
@@ -39,7 +38,6 @@ const PANEL_META = {
   cats: { title: 'Pasukan Kucing' },
   defense: { title: 'Pertahanan Benteng' },
   traps: { title: 'Jebakan' },
-  abilities: { title: 'Jurus Khusus' },
   synergies: { title: 'Kitab Sinergi' },
 };
 
@@ -234,6 +232,14 @@ export class UIManager {
       ultCallout: document.getElementById('ult-callout'),
       ultCalloutFace: document.getElementById('ult-callout-face'),
       ultCalloutName: document.getElementById('ult-callout-name'),
+      ultTargetBanner: document.getElementById('ult-target-banner'),
+      ultTargetText: document.getElementById('ult-target-text'),
+      btnUltTargetFire: document.getElementById('btn-ult-target-fire'),
+      btnUltTargetCancel: document.getElementById('btn-ult-target-cancel'),
+      contextRecoveryToast: document.getElementById('context-recovery-toast'),
+      recruitTray: document.getElementById('recruit-tray'),
+      trapTray: document.getElementById('trap-tray'),
+      contextPopover: document.getElementById('context-popover'),
       skillDock: document.getElementById('skill-slots-dock'),
       btnToggleSkillDock: document.getElementById('btn-toggle-skill-dock'),
       skillSlotCount: document.getElementById('skill-slot-count'),
@@ -629,7 +635,14 @@ export class UIManager {
     if (this.el.levelupBurstToast) this.el.levelupBurstToast.classList.add('hidden');
     if (this.el.synergyToast) this.el.synergyToast.classList.add('hidden');
     if (this.el.ultCallout) this.el.ultCallout.classList.add('hidden');
+    if (this.el.ultTargetBanner) this.el.ultTargetBanner.classList.add('hidden');
+    if (this.el.recruitTray) this.el.recruitTray.classList.add('hidden');
+    if (this.el.trapTray) this.el.trapTray.classList.add('hidden');
+    if (this.el.contextPopover) this.el.contextPopover.classList.add('hidden');
     if (this.el.ultimateDock && !playing) this.el.ultimateDock.classList.add('hidden');
+    this._activeTray = null;
+    this._ultPinnedClass = null;
+    this._lastActionTs = 0;
     clearTimeout(this._synToastTimeout);
     clearTimeout(this._ultCalloutTimeout);
     this._synergyQueue = [];
@@ -775,66 +788,492 @@ export class UIManager {
     }
   }
 
+  _resolveFocusedUltimate(st) {
+    const deployedIds = ULTIMATE_CLASS_ORDER.filter((cid) => (st.catCounts[cid] || 0) > 0);
+    if (deployedIds.length === 0) return { classId: null, cat: null, deployedIds };
+
+    // 1. Selected cat on battlefield owns the contextual Ultimate indicator!
+    if (this.game.selection?.type === 'cat' && this.game.selection.cat) {
+      const c = this.game.selection.cat;
+      if (deployedIds.includes(c.classId)) {
+        return { classId: c.classId, cat: c, deployedIds };
+      }
+    }
+    // 2. Active Cannon targeting owns the indicator!
+    if (this.game.ultimates.targeting) {
+      return { classId: this.game.ultimates.targeting.classId, cat: this.game.ultimates.targeting.cat, deployedIds };
+    }
+    // 3. Respect manual class pin if still deployed; otherwise prefer any ready or highest-charge class!
+    if (this._ultPinnedClass && deployedIds.includes(this._ultPinnedClass)) {
+      return { classId: this._ultPinnedClass, cat: null, deployedIds };
+    }
+    let bestId = deployedIds[0];
+    let bestScore = -1;
+    for (let i = 0; i < deployedIds.length; i++) {
+      const cid = deployedIds[i];
+      const info = this.game.ultimates.getClassStatus(cid, st);
+      const score = info.active ? 500 : info.ready ? 300 + (4 - i) : info.chargePct * 100 - info.cooldown;
+      if (score > bestScore) {
+        bestScore = score;
+        bestId = cid;
+      }
+    }
+    return { classId: bestId, cat: null, deployedIds };
+  }
+
+  _cycleFocusedUltimate() {
+    const st = this.game.state;
+    if (!st) return;
+    const deployedIds = ULTIMATE_CLASS_ORDER.filter((cid) => (st.catCounts[cid] || 0) > 0);
+    if (deployedIds.length < 2) return;
+    const cur = this._resolveFocusedUltimate(st).classId;
+    const idx = deployedIds.indexOf(cur);
+    const nextId = deployedIds[(idx + 1) % deployedIds.length];
+    this._ultPinnedClass = nextId;
+    if (this.game.selection?.type === 'cat') this.game.clearSelection();
+    this.game.audio.play('ui_click');
+    this._renderUltimateDock();
+  }
+
+  // Stage 17 Single Compact Contextual Ultimate Indicator (NO 4 permanent panels!)
   _renderUltimateDock() {
     const dock = this.el.ultimateDock;
     if (!dock || !this.game.ultimates || !this.game.state) return;
     const st = this.game.state;
-    const deployedIds = ULTIMATE_CLASS_ORDER.filter((cid) => (st.catCounts[cid] || 0) > 0);
-
-    const structSig = deployedIds.join(',');
-    if (structSig !== this._lastUltSig) {
-      this._lastUltSig = structSig;
+    const { classId, cat, deployedIds } = this._resolveFocusedUltimate(st);
+    if (!classId) {
       dock.innerHTML = '';
-      for (const cid of deployedIds) {
-        const def = CAT_ULTIMATES[cid];
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `ult-btn ult-${cid}`;
-        btn.dataset.ultClass = cid;
-        btn.style.setProperty('--ult-color', def.color);
-        btn.title = `${def.name} (${def.key}): ${def.tagline}`;
-        btn.setAttribute('aria-label', `${def.name}`);
-        btn.innerHTML = `
-          <svg class="ult-ring-svg" viewBox="0 0 44 44" aria-hidden="true">
-            <circle class="ult-ring-bg" cx="22" cy="22" r="19"></circle>
-            <circle class="ult-ring-fg" cx="22" cy="22" r="19" stroke-dasharray="119.4" stroke-dashoffset="119.4"></circle>
-          </svg>
-          <span class="ult-btn-icon">${this._getUltimateIconSvg(cid)}</span>
-          <span class="ult-btn-meta">0%</span>
-          <span class="ult-keycap" aria-hidden="true">${def.key}</span>
-        `;
-        btn.addEventListener('click', () => {
-          this.game.audio.unlock();
-          this.game.triggerUltimate(cid);
-        });
-        dock.appendChild(btn);
-      }
+      this._lastUltSig = '';
+      return;
     }
 
-    // Update radial charge rings & ready/cooldown state cleanly without rebuilding DOM!
-    const btns = dock.querySelectorAll('.ult-btn');
-    for (let i = 0; i < btns.length; i++) {
-      const btn = btns[i];
-      const cid = btn.dataset.ultClass;
-      const info = this.game.ultimates.getClassStatus(cid, st);
-      btn.disabled = !info.ready;
+    const def = CAT_ULTIMATES[classId];
+    const info = this.game.ultimates.getClassStatus(classId, st);
+    const seasonRoster = getSeasonCatRoster(st.seasonId || 1);
+    const unitTag = cat
+      ? `${seasonRoster[classId]?.name?.split(' ')[1] || def.shortName} #${(cat.slotIndex || 0) + 1}`
+      : def.shortName;
+    const structSig = `${classId}:${unitTag}:${deployedIds.length > 1 ? 'multi' : 'single'}`;
+
+    if (structSig !== this._lastUltSig) {
+      this._lastUltSig = structSig;
+      dock.innerHTML = `
+        <div class="ult-single-wrap">
+          ${deployedIds.length > 1 ? '<button type="button" class="ult-cycle-btn" id="btn-ult-cycle" title="Ganti kelas Ultimate" aria-label="Ganti kelas Ultimate">↻</button>' : ''}
+          <button type="button" class="ult-btn ult-${classId}" id="btn-ult-primary" data-ult-class="${classId}" style="--ult-color:${def.color}" title="${def.name} (${def.key}): ${def.tagline}" aria-label="${def.name}">
+            <svg class="ult-ring-svg" viewBox="0 0 44 44" aria-hidden="true">
+              <circle class="ult-ring-bg" cx="22" cy="22" r="19"></circle>
+              <circle class="ult-ring-fg" cx="22" cy="22" r="19" stroke-dasharray="119.4" stroke-dashoffset="119.4"></circle>
+            </svg>
+            <span class="ult-btn-icon">${this._getUltimateIconSvg(classId)}</span>
+            <span class="ult-btn-meta">0%</span>
+            <span class="ult-keycap" aria-hidden="true">${def.key}</span>
+          </button>
+          <span class="ult-unit-caption" id="ult-unit-caption">${unitTag}</span>
+        </div>
+      `;
+      dock.querySelector('#btn-ult-primary')?.addEventListener('click', () => {
+        this.game.audio.unlock();
+        const cur = this._resolveFocusedUltimate(this.game.state);
+        if (cur.classId) this.game.triggerUltimate(cur.classId, { preferredCat: cur.cat });
+      });
+      dock.querySelector('#btn-ult-cycle')?.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        this._cycleFocusedUltimate();
+      });
+    }
+
+    const btn = dock.querySelector('#btn-ult-primary');
+    if (btn) {
+      btn.disabled = !info.ready && !info.targeting;
       btn.classList.toggle('is-ready', info.ready);
       btn.classList.toggle('is-active', info.active);
+      btn.classList.toggle('is-targeting', info.targeting);
       const fg = btn.querySelector('.ult-ring-fg');
       const meta = btn.querySelector('.ult-btn-meta');
       if (fg) {
-        const frac = info.active ? 1 : info.cooldown > 0 ? Math.max(0, 1 - info.cooldown / info.def.cooldownSec) : info.chargePct;
+        const frac = info.active || info.targeting ? 1 : info.cooldown > 0 ? Math.max(0, 1 - info.cooldown / info.def.cooldownSec) : info.chargePct;
         fg.style.strokeDashoffset = (119.4 * (1 - frac)).toFixed(1);
       }
       if (meta) {
-        meta.textContent = info.active
-          ? 'AKTIF'
-          : info.cooldown > 0
-            ? `${Math.ceil(info.cooldown)}d`
-            : info.ready
-              ? 'SIAP'
-              : `${Math.floor(info.chargePct * 100)}%`;
+        meta.textContent = info.targeting
+          ? 'BIDIK'
+          : info.active
+            ? 'AKTIF'
+            : info.cooldown > 0
+              ? `${Math.ceil(info.cooldown)}d`
+              : info.ready
+                ? 'SIAP'
+                : `${Math.floor(info.chargePct * 100)}%`;
       }
+    }
+  }
+
+  setUltimateTargetingMode(active, classId = null) {
+    if (!this.el.ultTargetBanner) return;
+    if (active) {
+      this._closeTrays();
+      if (this.el.ultTargetText) {
+        this.el.ultTargetText.textContent = classId === 'cannon'
+          ? 'Ketuk medan perang untuk membidik Artileri Raksasa'
+          : 'Pilih titik sasaran Ultimate';
+      }
+      this.el.ultTargetBanner.classList.remove('hidden');
+    } else {
+      this.el.ultTargetBanner.classList.add('hidden');
+    }
+    this._renderUltimateDock();
+  }
+
+  showContextRecovery(status) {
+    if (!this.el.contextRecoveryToast) return;
+    this.el.contextRecoveryToast.classList.toggle('hidden', status !== 'lost');
+  }
+
+  _canAcceptAction() {
+    const now = performance.now();
+    if (now - (this._lastActionTs || 0) < 145) return false;
+    this._lastActionTs = now;
+    return true;
+  }
+
+  _closeTrays() {
+    this._activeTray = null;
+    if (this.el.recruitTray) this.el.recruitTray.classList.add('hidden');
+    if (this.el.trapTray) this.el.trapTray.classList.add('hidden');
+    this.el.leftNav?.querySelectorAll('.nav-orb').forEach((b) => {
+      if (b.dataset.panel === 'recruit' || b.dataset.panel === 'traps') b.classList.remove('selected');
+    });
+  }
+
+  toggleBattlefieldTray(trayId) {
+    if (this.game.gameOver || this.game.victory) return;
+    if (this.game.traps.placingType) this.game.cancelTrapPlacement();
+    if (this.game.ultimates.isTargeting()) this.game.cancelUltimateTargeting();
+    if (this.activePanel) this.closePanel(true);
+
+    if (this._activeTray === trayId) {
+      this._closeTrays();
+      return;
+    }
+    this._closeTrays();
+    this._activeTray = trayId;
+    if (trayId === 'recruit') {
+      this._renderRecruitTray();
+      this.el.recruitTray?.classList.remove('hidden');
+    } else if (trayId === 'traps') {
+      this._renderTrapTray();
+      this.el.trapTray?.classList.remove('hidden');
+    }
+    this.el.leftNav?.querySelectorAll('.nav-orb').forEach((b) => {
+      b.classList.toggle('selected', b.dataset.panel === trayId);
+    });
+  }
+
+  _renderRecruitTray() {
+    const tray = this.el.recruitTray;
+    if (!tray || !this.game.state) return;
+    const st = this.game.state;
+    const sid = st.seasonId || 1;
+    const roster = getSeasonCatRoster(sid);
+
+    let rowsHtml = '';
+    for (const cid of Object.keys(CAT_CLASSES)) {
+      const def = roster[cid] || CAT_CLASSES[cid];
+      const count = st.catCounts[cid] || 0;
+      const lv = Math.min(CAT_MAX_LEVEL, st.catLevels[cid] || 1);
+      const isFull = count >= def.maxCount;
+      const cost = this.game.getRecruitCost(cid);
+      const canRecruit = !isFull && st.gold >= cost;
+      const shortTitle = def.name.replace(/^Kucing\s+/i, '');
+
+      rowsHtml += `
+        <button type="button" class="tray-unit-btn${canRecruit ? ' is-ready' : ''}${isFull ? ' is-max' : ''}" data-direct-recruit="${cid}" ${canRecruit ? '' : 'disabled'}>
+          <img class="tray-unit-face" src="${getCatPortraitUrl(cid, sid)}" width="34" height="34" alt="${def.name}" />
+          <span class="tray-unit-info">
+            <strong>${shortTitle}</strong>
+            <small>${count}/${def.maxCount} · Lv.${lv}</small>
+          </span>
+          <span class="tray-unit-cost">${isFull ? 'Penuh' : `${cost}g`}</span>
+        </button>
+      `;
+    }
+
+    tray.innerHTML = `
+      <div class="bf-tray-head">
+        <span>Rekrut Langsung</span>
+        <div class="bf-tray-head-actions">
+          <button type="button" class="bf-tray-link" data-open-cat-showcase="1">3D</button>
+          <button type="button" class="bf-tray-close" data-close-tray="1" aria-label="Tutup">✕</button>
+        </div>
+      </div>
+      <div class="bf-tray-list">${rowsHtml}</div>
+    `;
+
+    tray.querySelectorAll('[data-direct-recruit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!this._canAcceptAction()) return;
+        const cid = btn.dataset.directRecruit;
+        if (this.game.recruitCat(cid)) {
+          this._renderRecruitTray();
+        }
+      });
+    });
+    tray.querySelector('[data-open-cat-showcase]')?.addEventListener('click', () => {
+      this._closeTrays();
+      this.openPanel('cats');
+    });
+    tray.querySelector('[data-close-tray]')?.addEventListener('click', () => {
+      this.game.audio.play('ui_click');
+      this._closeTrays();
+    });
+  }
+
+  _renderTrapTray() {
+    const tray = this.el.trapTray;
+    if (!tray || !this.game.state) return;
+    const st = this.game.state;
+    const tm = CASTLE_SERVICES.trapMastery;
+    const tmLv = st.castleServices.trapMastery || 0;
+    const tmCost = this.game.getUpgradeCost('trapMastery');
+    const tmMax = tmLv >= tm.maxLevel;
+    const tmCan = !tmMax && st.gold >= tmCost;
+
+    let rowsHtml = '';
+    for (const t of Object.values(TRAPS)) {
+      const cost = this.game.getTrapCost(t.id);
+      const can = st.gold >= cost;
+      rowsHtml += `
+        <button type="button" class="tray-unit-btn${can ? ' is-ready' : ''}" data-direct-trap="${t.id}" ${can ? '' : 'disabled'}>
+          <img class="tray-unit-face is-rect" src="${getCardArtUrl(t.art)}" width="34" height="34" alt="${t.name}" />
+          <span class="tray-unit-info">
+            <strong>${t.name}</strong>
+            <small>Radius ${t.radius}m</small>
+          </span>
+          <span class="tray-unit-cost">${cost}g</span>
+        </button>
+      `;
+    }
+    rowsHtml += `
+      <button type="button" class="tray-unit-btn${tmCan ? ' is-ready' : ''}${tmMax ? ' is-max' : ''}" data-direct-tm="1" ${tmCan ? '' : 'disabled'}>
+        <img class="tray-unit-face is-rect" src="${getCardArtUrl(tm.art)}" width="34" height="34" alt="${tm.name}" />
+        <span class="tray-unit-info">
+          <strong>${tm.name}</strong>
+          <small>Lv.${tmLv}/${tm.maxLevel} (+${tmLv * 30}%)</small>
+        </span>
+        <span class="tray-unit-cost">${tmMax ? 'MAX' : `${tmCost}g`}</span>
+      </button>
+    `;
+
+    tray.innerHTML = `
+      <div class="bf-tray-head">
+        <span>Pasang Jebakan</span>
+        <button type="button" class="bf-tray-close" data-close-tray="1" aria-label="Tutup">✕</button>
+      </div>
+      <div class="bf-tray-list">${rowsHtml}</div>
+    `;
+
+    tray.querySelectorAll('[data-direct-trap]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!this._canAcceptAction()) return;
+        if (this.game.beginTrapPlacement(btn.dataset.directTrap)) {
+          this._closeTrays();
+        }
+      });
+    });
+    tray.querySelector('[data-direct-tm]')?.addEventListener('click', () => {
+      if (!this._canAcceptAction()) return;
+      if (this.game.buyUpgrade('trapMastery')) {
+        this._renderTrapTray();
+      }
+    });
+    tray.querySelector('[data-close-tray]')?.addEventListener('click', () => {
+      this.game.audio.play('ui_click');
+      this._closeTrays();
+    });
+  }
+
+  // Stage 17 Contextual Battlefield Popover: Cat Direct Upgrade + Ultimate | Castle Management | Trap Info + Sell
+  renderContextualSelection(sel = this.game.selection) {
+    const pop = this.el.contextPopover;
+    if (!pop || !this.game.state) return;
+    if (!sel || this.game.mode !== 'playing' || this.game.gameOver || this.game.victory) {
+      pop.classList.add('hidden');
+      pop.innerHTML = '';
+      this.el.leftNav?.querySelector('[data-panel="castle"]')?.classList.remove('selected');
+      return;
+    }
+
+    const st = this.game.state;
+    const sid = st.seasonId || 1;
+    this.el.leftNav?.querySelector('[data-panel="castle"]')?.classList.toggle('selected', sel.type === 'castle');
+
+    if (sel.type === 'cat' && sel.cat) {
+      const cat = sel.cat;
+      const cid = cat.classId;
+      const roster = getSeasonCatRoster(sid);
+      const def = roster[cid] || CAT_CLASSES[cid];
+      const lv = Math.min(CAT_MAX_LEVEL, st.catLevels[cid] || 1);
+      const isMax = lv >= CAT_MAX_LEVEL;
+      const upCost = this.game.getCatUpgradeCost(cid);
+      const canUp = !isMax && st.gold >= upCost;
+      const stats = getCatLevelStats(cid, lv, sid);
+      const nextStats = !isMax ? getCatLevelStats(cid, lv + 1, sid) : null;
+      const atkRate = stats?.cooldown ? (1 / stats.cooldown).toFixed(1) : '1.0';
+      const ultInfo = this.game.ultimates.getClassStatus(cid, st);
+
+      pop.innerHTML = `
+        <div class="ctx-lead">
+          <img class="ctx-face" src="${getCatPortraitUrl(cid, sid)}" width="40" height="40" alt="${def.name}" />
+          <div class="ctx-info">
+            <div class="ctx-title-row">
+              <strong>${def.name} #${(cat.slotIndex || 0) + 1}</strong>
+              <span class="ctx-lv-tag">Lv.${lv}/${CAT_MAX_LEVEL}</span>
+            </div>
+            <div class="ctx-stats-row">
+              <span>DMG ${stats.damage}${nextStats ? ` → ${nextStats.damage}` : ''}</span>
+              <span>·</span>
+              <span>SPD ${atkRate}/d</span>
+            </div>
+          </div>
+        </div>
+        <div class="ctx-actions">
+          <button type="button" class="ctx-btn ctx-btn-upgrade" data-ctx-upgrade="${cid}" ${canUp ? '' : 'disabled'}>
+            ${isMax ? 'MAX' : `Upgrade ${upCost}g`}
+          </button>
+          <button type="button" class="ctx-btn ctx-btn-ult${ultInfo.ready ? ' is-ready' : ''}" data-ctx-ult="${cid}" ${ultInfo.ready ? '' : 'disabled'}>
+            ${ultInfo.active ? 'Aktif' : ultInfo.cooldown > 0 ? `Ult ${Math.ceil(ultInfo.cooldown)}d` : ultInfo.ready ? `Ult: ${ultInfo.def.shortName}` : `Ult ${Math.floor(ultInfo.chargePct * 100)}%`}
+          </button>
+          <button type="button" class="ctx-close-btn" data-ctx-close="1" aria-label="Tutup">✕</button>
+        </div>
+      `;
+
+      pop.querySelector('[data-ctx-upgrade]')?.addEventListener('click', () => {
+        if (!this._canAcceptAction()) return;
+        if (this.game.upgradeCat(cid)) {
+          this.renderContextualSelection(this.game.selection);
+        }
+      });
+      pop.querySelector('[data-ctx-ult]')?.addEventListener('click', () => {
+        if (!this._canAcceptAction()) return;
+        this.game.triggerUltimate(cid, { preferredCat: cat });
+        this.renderContextualSelection(this.game.selection);
+      });
+      pop.querySelector('[data-ctx-close]')?.addEventListener('click', () => {
+        this.game.clearSelection();
+      });
+      pop.classList.remove('hidden');
+      return;
+    }
+
+    if (sel.type === 'castle') {
+      const hpPct = Math.round((st.castleHp / Math.max(1, st.castleMaxHp)) * 100);
+      const repairCost = this.game.getUpgradeCost('castleRepair');
+      const canRepair = st.castleHp < st.castleMaxHp && st.gold >= repairCost;
+      const wallLv = st.castleServices.castleWall || 0;
+      const wallMax = wallLv >= CASTLE_SERVICES.castleWall.maxLevel;
+      const wallCost = this.game.getUpgradeCost('castleWall');
+      const canWall = !wallMax && st.gold >= wallCost;
+      const thornsLv = st.castleServices.gateThorns || 0;
+      const thornsMax = thornsLv >= CASTLE_SERVICES.gateThorns.maxLevel;
+      const thornsCost = this.game.getUpgradeCost('gateThorns');
+      const canThorns = !thornsMax && st.gold >= thornsCost;
+
+      pop.innerHTML = `
+        <div class="ctx-lead">
+          <div class="ctx-castle-badge" aria-hidden="true">
+            <svg viewBox="0 0 28 28" width="24" height="24" fill="none"><path d="M4 24V11H7V14H10V11H11V7L14 3.5L17 7V11H18V14H21V11H24V24H17V18.5C17 16.8 15.7 15.5 14 15.5C12.3 15.5 11 16.8 11 18.5V24H4Z" fill="#f3c969" stroke="#1e1714" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="ctx-info">
+            <div class="ctx-title-row">
+              <strong>Kastil Kucing</strong>
+              <span class="ctx-lv-tag">${Math.ceil(st.castleHp)} / ${st.castleMaxHp} (${hpPct}%)</span>
+            </div>
+            <div class="ctx-stats-row">
+              <span>Tembok Lv.${wallLv}</span>
+              <span>·</span>
+              <span>Duri Lv.${thornsLv}</span>
+            </div>
+          </div>
+        </div>
+        <div class="ctx-actions">
+          <button type="button" class="ctx-btn ctx-btn-upgrade" data-ctx-castle="castleRepair" ${canRepair ? '' : 'disabled'}>
+            ${st.castleHp >= st.castleMaxHp ? 'HP Penuh' : `Perbaiki ${repairCost}g`}
+          </button>
+          <button type="button" class="ctx-btn ctx-btn-upgrade" data-ctx-castle="castleWall" ${canWall ? '' : 'disabled'}>
+            ${wallMax ? 'Tembok MAX' : `Tembok ${wallCost}g`}
+          </button>
+          <button type="button" class="ctx-btn" data-ctx-castle="gateThorns" ${canThorns ? '' : 'disabled'}>
+            ${thornsMax ? 'Duri MAX' : `Duri ${thornsCost}g`}
+          </button>
+          <button type="button" class="ctx-close-btn" data-ctx-close="1" aria-label="Tutup">✕</button>
+        </div>
+      `;
+
+      pop.querySelectorAll('[data-ctx-castle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!this._canAcceptAction()) return;
+          if (this.game.buyUpgrade(btn.dataset.ctxCastle)) {
+            this.renderContextualSelection(this.game.selection);
+          }
+        });
+      });
+      pop.querySelector('[data-ctx-close]')?.addEventListener('click', () => {
+        this.game.clearSelection();
+      });
+      pop.classList.remove('hidden');
+      return;
+    }
+
+    if (sel.type === 'trap' && sel.trap) {
+      const trap = sel.trap;
+      const tmLv = st.castleServices.trapMastery || 0;
+      const tmMax = tmLv >= CASTLE_SERVICES.trapMastery.maxLevel;
+      const tmCost = this.game.getUpgradeCost('trapMastery');
+      const canTm = !tmMax && st.gold >= tmCost;
+      const refund = Math.max(20, Math.round((trap.def?.cost || 60) * 0.5));
+      const dmg = Math.round(trap.def.damage * (1 + tmLv * 0.3));
+
+      pop.innerHTML = `
+        <div class="ctx-lead">
+          <img class="ctx-face is-rect" src="${getCardArtUrl(trap.def.art)}" width="40" height="40" alt="${trap.def.name}" />
+          <div class="ctx-info">
+            <div class="ctx-title-row">
+              <strong>${trap.def.name}</strong>
+              <span class="ctx-lv-tag">${trap.cooldown > 0 ? `Isi ${Math.ceil(trap.cooldown)}d` : 'Siap'}</span>
+            </div>
+            <div class="ctx-stats-row">
+              <span>DMG ${dmg}</span>
+              <span>·</span>
+              <span>Radius ${trap.def.radius}m</span>
+            </div>
+          </div>
+        </div>
+        <div class="ctx-actions">
+          <button type="button" class="ctx-btn ctx-btn-upgrade" data-ctx-tm="1" ${canTm ? '' : 'disabled'}>
+            ${tmMax ? 'Masteri MAX' : `Masteri ${tmCost}g`}
+          </button>
+          <button type="button" class="ctx-btn ctx-btn-danger" data-ctx-sell-trap="1">
+            Jual +${refund}g
+          </button>
+          <button type="button" class="ctx-close-btn" data-ctx-close="1" aria-label="Tutup">✕</button>
+        </div>
+      `;
+
+      pop.querySelector('[data-ctx-tm]')?.addEventListener('click', () => {
+        if (!this._canAcceptAction()) return;
+        if (this.game.buyUpgrade('trapMastery')) {
+          this.renderContextualSelection(this.game.selection);
+        }
+      });
+      pop.querySelector('[data-ctx-sell-trap]')?.addEventListener('click', () => {
+        if (!this._canAcceptAction()) return;
+        this.game.sellTrap(trap);
+      });
+      pop.querySelector('[data-ctx-close]')?.addEventListener('click', () => {
+        this.game.clearSelection();
+      });
+      pop.classList.remove('hidden');
     }
   }
 
@@ -1651,12 +2090,34 @@ export class UIManager {
     orbs.forEach((btn) => {
       btn.addEventListener('click', () => {
         this.game.audio.unlock();
-        this.game.audio.play('ui_modal');
+        this.game.audio.play('ui_click');
         const panelId = btn.dataset.panel;
-        if (this.activePanel === panelId) this.closePanel();
-        else this.openPanel(panelId);
+        if (panelId === 'recruit' || panelId === 'traps') {
+          this.toggleBattlefieldTray(panelId);
+        } else if (panelId === 'castle') {
+          this._closeTrays();
+          if (this.game.selection?.type === 'castle') this.game.clearSelection();
+          else this.game.selectCastle();
+        } else {
+          this._closeTrays();
+          if (this.activePanel === panelId) this.closePanel();
+          else this.openPanel(panelId);
+        }
       });
     });
+
+    if (this.el.btnUltTargetFire) {
+      this.el.btnUltTargetFire.addEventListener('click', () => {
+        this.game.audio.unlock();
+        this.game.confirmUltimateAutoTarget();
+      });
+    }
+    if (this.el.btnUltTargetCancel) {
+      this.el.btnUltTargetCancel.addEventListener('click', () => {
+        this.game.audio.play('ui_click');
+        this.game.cancelUltimateTargeting();
+      });
+    }
 
     this.el.btnClosePanel.addEventListener('click', () => {
       this.game.audio.play('ui_click');
@@ -1834,7 +2295,10 @@ export class UIManager {
               this._openModal(this.el.mainMenu);
             });
           }
-        } else if (this.game.traps.placingType) this.game.cancelTrapPlacement();
+        } else if (this.game.ultimates.isTargeting()) this.game.cancelUltimateTargeting();
+        else if (this.game.traps.placingType) this.game.cancelTrapPlacement();
+        else if (this._activeTray) this._closeTrays();
+        else if (this.game.selection) this.game.clearSelection();
         else if (this.activePanel) this.closePanel();
         else if (!this.el.pauseBackdrop.classList.contains('hidden')) this.togglePauseModal();
         return;
@@ -1864,16 +2328,21 @@ export class UIManager {
       const k = ev.key.toLowerCase();
       if (k === 'c') this.game.resetCamera(false);
       else if (k === 'p') this.togglePauseModal();
-      else if (k === '1') this.game.triggerAbility('arrowRain');
-      else if (k === '2') this.game.triggerAbility('fireMeteor');
-      else if (k === '3') this.game.triggerAbility('lionRoar');
-      else if (k === '4') this.game.triggerUltimate('knight');
-      else if (k === '5') this.game.triggerUltimate('archer');
-      else if (k === '6') this.game.triggerUltimate('mage');
-      else if (k === '7') this.game.triggerUltimate('cannon');
-      else if (k === 'q') this.openPanel('cats');
-      else if (k === 'e') this.openPanel('defense');
-      else if (k === 'r') this.openPanel('traps');
+      else if (k === '1') this.game.triggerUltimate('knight');
+      else if (k === '2') this.game.triggerUltimate('archer');
+      else if (k === '3') this.game.triggerUltimate('mage');
+      else if (k === '4') this.game.triggerUltimate('cannon');
+      else if (k === 'u') {
+        const cur = this._resolveFocusedUltimate(this.game.state);
+        if (cur.classId) this.game.triggerUltimate(cur.classId, { preferredCat: cur.cat });
+      }
+      else if (k === 'q') this.toggleBattlefieldTray('recruit');
+      else if (k === 'e') {
+        this._closeTrays();
+        if (this.game.selection?.type === 'castle') this.game.clearSelection();
+        else this.game.selectCastle();
+      }
+      else if (k === 'r') this.toggleBattlefieldTray('traps');
       else if (k === 's') this.openPanel('synergies');
     });
   }
@@ -2306,44 +2775,6 @@ export class UIManager {
       });
       return;
     }
-
-    if (this.activePanel === 'abilities') {
-      const grid = document.createElement('div');
-      grid.className = 'card-list';
-      for (const ab of Object.values(ABILITIES)) {
-        const cd = Math.ceil(st.abilityCooldowns[ab.id] || 0);
-        const ready = cd <= 0;
-        const card = document.createElement('article');
-        card.className = `upgrade-card rarity-${ab.rarity}`;
-        card.innerHTML = `
-          <div class="card-media-row">
-            <img class="card-thumb" src="${getCardArtUrl(ab.art)}" width="82" height="58" alt="${ab.name}" />
-            <div class="card-media-info">
-              <div class="card-top">
-                <h3>${ab.name}</h3>
-                <span class="pill-lv">${ready ? 'SIAP' : `${cd} dtk`}</span>
-              </div>
-              <span class="card-meta">Tombol Pintas [${ab.key}]</span>
-            </div>
-          </div>
-          <p class="card-desc">${ab.desc}</p>
-          <div class="card-actions">
-            <button type="button" class="btn-buy" data-ab="${ab.id}" ${ready ? '' : 'disabled'}>
-              ${ready ? 'Aktifkan Jurus' : `Menunggu (${cd} dtk)`}
-            </button>
-          </div>
-        `;
-        grid.appendChild(card);
-      }
-      body.appendChild(grid);
-      applyCardEnter();
-
-      body.querySelectorAll('button[data-ab]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          if (this.game.triggerAbility(btn.dataset.ab)) this.closePanel();
-        });
-      });
-    }
   }
 
   syncHud() {
@@ -2479,8 +2910,6 @@ export class UIManager {
       Object.values(TRAPS).some((t) => st.gold >= this.game.getTrapCost(t.id)) ||
       ((st.castleServices.trapMastery || 0) < CASTLE_SERVICES.trapMastery.maxLevel &&
         st.gold >= this.game.getUpgradeCost('trapMastery'));
-    const anyAbilityReady = Object.values(st.abilityCooldowns).some((cd) => cd <= 0);
-
     const setDot = (key, show) => {
       const d = this.el.leftNav.querySelector(`[data-dot="${key}"]`);
       if (d) d.classList.toggle('hidden', !show);
@@ -2488,11 +2917,13 @@ export class UIManager {
     setDot('cats', canAffordCat);
     setDot('defense', canAffordCastleSvc);
     setDot('traps', canAffordTrap);
-    setDot('abilities', anyAbilityReady);
+
+    if (this._activeTray === 'recruit') this._renderRecruitTray();
+    else if (this._activeTray === 'traps') this._renderTrapTray();
+    if (this.game.selection) this.renderContextualSelection(this.game.selection);
 
     if (this.activePanel) {
       this.el.panelGold.textContent = st.gold;
-      if (this.activePanel === 'abilities') this.renderPanelBody();
     }
   }
 

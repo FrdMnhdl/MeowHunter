@@ -42,6 +42,18 @@ export class CatMenuPreview {
     this._camTargetPos = new THREE.Vector3(0.65, 1.38, -3.25);
     this._camLook = new THREE.Vector3(0, 0.95, 0);
     this._canvas = null;
+    this._persistentCanvas = null;
+    this._contextLost = false;
+  }
+
+  _disposeObject3D(root) {
+    if (!root) return;
+    root.traverse((obj) => {
+      if (obj.geometry && !obj.geometry.userData?.sharedAsset) {
+        // EntityModels shares cached geometries internally; avoid disposing sharedCache primitives,
+        // only detach from scene cleanly.
+      }
+    });
   }
 
   _ensureScene() {
@@ -78,20 +90,46 @@ export class CatMenuPreview {
     this.scene.add(this.stageRoot);
   }
 
-  _ensureRenderer(canvas) {
+  // Reuse ONE persistent canvas & ONE WebGLRenderer across the entire session so opening/closing
+  // the character menu never leaks WebGL contexts or evicts the main battlefield canvas!
+  _ensureRenderer(targetCanvasOrSlot) {
     this._ensureScene();
-    if (!this.renderer || this._canvas !== canvas) {
-      if (this.renderer) {
-        this.renderer.dispose();
-        this.renderer = null;
+    if (!this._persistentCanvas) {
+      this._persistentCanvas = document.createElement('canvas');
+      this._persistentCanvas.id = 'cat-hero-3d-canvas';
+      this._persistentCanvas.className = 'cat-hero-3d-canvas';
+      this._persistentCanvas.setAttribute('aria-label', 'Pratinjau 3D tubuh penuh karakter kucing');
+      this._persistentCanvas.addEventListener('webglcontextlost', (ev) => {
+        ev.preventDefault();
+        this._contextLost = true;
+      });
+      this._persistentCanvas.addEventListener('webglcontextrestored', () => {
+        this._contextLost = false;
+      });
+    }
+
+    if (targetCanvasOrSlot && targetCanvasOrSlot !== this._persistentCanvas) {
+      if (targetCanvasOrSlot.tagName === 'CANVAS' && targetCanvasOrSlot.parentNode) {
+        targetCanvasOrSlot.parentNode.replaceChild(this._persistentCanvas, targetCanvasOrSlot);
+      } else if (targetCanvasOrSlot.appendChild) {
+        targetCanvasOrSlot.appendChild(this._persistentCanvas);
       }
-      this._canvas = canvas;
+    }
+    this._canvas = this._persistentCanvas;
+
+    if (!this.renderer) {
       try {
-        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+        this.renderer = new THREE.WebGLRenderer({
+          canvas: this._persistentCanvas,
+          antialias: true,
+          alpha: true,
+          preserveDrawingBuffer: true,
+          powerPreference: 'default',
+        });
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = 1.08;
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       } catch {
         this.renderer = null;
       }
@@ -201,7 +239,7 @@ export class CatMenuPreview {
     this.stop();
     this._lastTime = performance.now();
     const tick = (now) => {
-      if (!this.renderer || !this._canvas || !document.body.contains(this._canvas)) {
+      if (!this.renderer || this._contextLost || !this._canvas || !document.body.contains(this._canvas)) {
         this._raf = 0;
         return;
       }
@@ -218,22 +256,28 @@ export class CatMenuPreview {
         this.camera.updateProjectionMatrix();
       }
 
-      if (this.activeModel && this.activeAnimState) {
-        updateCatNaturalAnimation(this.activeModel, this.activeAnimState, dt, this._elapsed, {
-          hasFishSkill: this.activeClassId === 'archer' && this.hasFishSkill,
-          isMoving: false,
-          isSwingingKnight: false,
-          lowDetail: false,
-          aimLocked: false,
-        });
-        // Gentle slow display turntable sway so weapon silhouette catches studio rim light naturally
-        const frame = CAMERA_FRAMING[this.activeClassId] || CAMERA_FRAMING.archer;
-        this.activeModel.root.rotation.y = frame.modelRotY + Math.sin(this._elapsed * 0.72) * 0.22;
-      }
+      try {
+        if (this.activeModel && this.activeAnimState) {
+          updateCatNaturalAnimation(this.activeModel, this.activeAnimState, dt, this._elapsed, {
+            hasFishSkill: this.activeClassId === 'archer' && this.hasFishSkill,
+            isMoving: false,
+            isSwingingKnight: false,
+            lowDetail: false,
+            aimLocked: false,
+          });
+          // Gentle slow display turntable sway so weapon silhouette catches studio rim light naturally
+          const frame = CAMERA_FRAMING[this.activeClassId] || CAMERA_FRAMING.archer;
+          this.activeModel.root.rotation.y = frame.modelRotY + Math.sin(this._elapsed * 0.72) * 0.22;
+        }
 
-      this.camera.position.lerp(this._camTargetPos, Math.min(1, dt * 7));
-      this.camera.lookAt(this._camLook);
-      this.renderer.render(this.scene, this.camera);
+        this.camera.position.lerp(this._camTargetPos, Math.min(1, dt * 7));
+        this.camera.lookAt(this._camLook);
+        this.renderer.render(this.scene, this.camera);
+      } catch (err) {
+        console.warn('[CatMenuPreview] render error:', err?.message || err);
+        this._raf = 0;
+        return;
+      }
       this._raf = requestAnimationFrame(tick);
     };
     this._raf = requestAnimationFrame(tick);

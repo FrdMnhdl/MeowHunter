@@ -490,7 +490,13 @@ class AssetLibraryImpl {
     const tmpColor = new THREE.Color();
 
     for (const part of rec.parts) {
+      if (part.geometry) part.geometry.userData.sharedAsset = true;
       const mat = tuneStylizedMaterial(part.material, opts);
+      if (mat) {
+        for (const val of Object.values(mat)) {
+          if (val && val.isTexture) val.userData.sharedAsset = true;
+        }
+      }
       const foliage = isFoliageMaterialName(part.matName);
       // Apply the SAME cantilever bend to BOTH trunk/wood AND foliage sub-meshes so leaves never separate from trunks!
       if (opts.windUniforms && !opts.disableWind) {

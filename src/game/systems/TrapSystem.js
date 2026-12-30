@@ -215,6 +215,14 @@ export class TrapSystem {
     }
   }
 
+  removeTrap(trap) {
+    const idx = this.placed.indexOf(trap);
+    if (idx < 0) return false;
+    this.placed.splice(idx, 1);
+    if (trap.group) this.scene.remove(trap.group);
+    return true;
+  }
+
   clear() {
     this.cancelPlacement();
     for (const t of this.placed) {

@@ -6208,3 +6208,460 @@ body.device-mobile .synergy-strip {
     bottom: max(8px, env(safe-area-inset-bottom));
   }
 }
+
+/* =========================================================================
+   STAGE 17 COMPLETE UX OVERHAUL:
+   - Single Contextual Ultimate Indicator (No 4-Panel Clutter)
+   - Direct Battlefield Recruitment & Trap Trays
+   - Contextual Battlefield Popover (Cat / Castle / Trap)
+   - Zero White-Flash Dark Canvas Backdrop
+   ========================================================================= */
+html, body, #app, #viewport-wrap, #game-canvas {
+  background-color: #151210;
+}
+
+.ult-single-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.ult-cycle-btn {
+  position: absolute;
+  left: -26px;
+  top: 50%;
+  transform: translateY(-60%);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(20, 16, 14, 0.92);
+  border: 1px solid rgba(255, 240, 210, 0.24);
+  color: #e8dcc8;
+  font-size: 13px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+.ult-cycle-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.ult-unit-caption {
+  font-size: 10px;
+  font-weight: 700;
+  color: #efe3ce;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ult-btn.is-targeting {
+  border-color: #ffb84d;
+  background: rgba(46, 28, 12, 0.96);
+  color: #ffe484;
+  animation: ult-ready-pulse 1.1s ease-in-out infinite;
+}
+
+.btn-primary-xs {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid #f3c964;
+  background: #e6ad3a;
+  color: #1c1309;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.btn-primary-xs:hover {
+  background: #f5c352;
+}
+
+/* Compact Floating Battlefield Trays (Direct Recruit & Direct Traps) */
+.bf-tray {
+  position: fixed;
+  left: max(76px, calc(env(safe-area-inset-left) + 72px));
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 21;
+  width: 224px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(20, 16, 14, 0.95);
+  border: 1px solid rgba(243, 201, 100, 0.28);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.56);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: bf-tray-in 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes bf-tray-in {
+  from { opacity: 0; transform: translate(-8px, -50%); }
+  to { opacity: 1; transform: translate(0, -50%); }
+}
+
+.bf-tray-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 240, 210, 0.12);
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #f3d79b;
+}
+
+.bf-tray-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bf-tray-link {
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 240, 210, 0.22);
+  background: rgba(255, 240, 210, 0.06);
+  color: #e6d5b8;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bf-tray-link:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.bf-tray-close {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 240, 210, 0.16);
+  background: transparent;
+  color: #cbbba3;
+  font-size: 12px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.bf-tray-close:hover {
+  color: #fff;
+  border-color: rgba(255, 240, 210, 0.35);
+}
+
+.bf-tray-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tray-unit-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 240, 210, 0.14);
+  background: rgba(34, 27, 23, 0.92);
+  color: #f6ede0;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease, transform 0.1s ease;
+}
+.tray-unit-btn.is-ready {
+  border-color: rgba(243, 201, 100, 0.42);
+}
+.tray-unit-btn.is-ready:hover {
+  background: rgba(48, 38, 30, 0.98);
+  border-color: var(--gold);
+}
+.tray-unit-btn.is-ready:active {
+  transform: scale(0.98);
+}
+.tray-unit-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.tray-unit-face {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: 0 0 auto;
+  background: #171210;
+}
+.tray-unit-face.is-rect {
+  border-radius: 7px;
+}
+
+.tray-unit-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.tray-unit-info strong {
+  font-size: 12px;
+  font-weight: 700;
+  color: #faf2e3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tray-unit-info small {
+  font-size: 10.5px;
+  color: #bba992;
+  font-variant-numeric: tabular-nums;
+}
+
+.tray-unit-cost {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #f3c964;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tray-unit-btn.is-max .tray-unit-cost {
+  color: #8ee0a8;
+}
+
+/* Contextual Battlefield Selection Popover (Cat / Castle / Trap) */
+.context-popover {
+  position: fixed;
+  left: 50%;
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 64px);
+  transform: translateX(-50%);
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(560px, calc(100vw - 24px));
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(20, 16, 14, 0.96);
+  border: 1px solid rgba(243, 201, 100, 0.34);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.56);
+  animation: ctx-pop-in 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ctx-pop-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.ctx-lead {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.ctx-face {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: 0 0 auto;
+  background: #171210;
+}
+.ctx-face.is-rect {
+  border-radius: 8px;
+}
+
+.ctx-castle-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: rgba(243, 201, 100, 0.12);
+  border: 1px solid rgba(243, 201, 100, 0.35);
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
+
+.ctx-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ctx-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.ctx-title-row strong {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 13px;
+  color: #faf2e3;
+  white-space: nowrap;
+}
+
+.ctx-lv-tag {
+  font-size: 11px;
+  font-weight: 800;
+  color: #f3c964;
+  font-variant-numeric: tabular-nums;
+}
+
+.ctx-stats-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #c7b69f;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ctx-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.ctx-btn {
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 240, 210, 0.2);
+  background: rgba(40, 32, 26, 0.94);
+  color: #f6ede0;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease, transform 0.1s ease;
+}
+.ctx-btn:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: rgba(56, 44, 34, 0.98);
+}
+.ctx-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.ctx-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ctx-btn-upgrade:not(:disabled) {
+  background: linear-gradient(180deg, #ebb645 0%, #c88b22 100%);
+  border-color: #f6d57a;
+  color: #1c1309;
+}
+.ctx-btn-upgrade:hover:not(:disabled) {
+  background: linear-gradient(180deg, #f5c657 0%, #d99b2a 100%);
+}
+
+.ctx-btn-ult.is-ready {
+  background: rgba(48, 28, 72, 0.96);
+  border-color: #c98eff;
+  color: #f4e6ff;
+}
+
+.ctx-btn-danger:not(:disabled) {
+  border-color: rgba(235, 102, 86, 0.45);
+  color: #ffb4aa;
+}
+
+.ctx-close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 240, 210, 0.16);
+  background: transparent;
+  color: #cbbba3;
+  font-size: 12px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.ctx-close-btn:hover {
+  color: #fff;
+  border-color: rgba(255, 240, 210, 0.36);
+}
+
+/* Mobile Landscape Ergonomics for Direct Trays & Contextual Popover */
+@media (max-height: 540px) and (orientation: landscape) {
+  .bf-tray {
+    left: max(60px, calc(env(safe-area-inset-left) + 56px));
+    top: auto;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    transform: none;
+    animation: none;
+    width: 196px;
+    max-height: calc(100vh - 96px);
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  .tray-unit-btn {
+    min-height: 36px;
+    padding: 4px 6px;
+    gap: 6px;
+  }
+  .tray-unit-face {
+    width: 28px;
+    height: 28px;
+  }
+  .tray-unit-info strong {
+    font-size: 11px;
+  }
+  .tray-unit-info small,
+  .tray-unit-cost {
+    font-size: 10px;
+  }
+
+  .context-popover {
+    bottom: calc(max(6px, env(safe-area-inset-bottom)) + 44px);
+    padding: 6px 8px;
+    gap: 8px;
+    max-width: calc(100vw - 130px);
+  }
+  .ctx-face {
+    width: 32px;
+    height: 32px;
+  }
+  .ctx-title-row strong {
+    font-size: 11.5px;
+  }
+  .ctx-lv-tag,
+  .ctx-stats-row {
+    font-size: 10px;
+  }
+  .ctx-btn {
+    min-height: 32px;
+    padding: 4px 8px;
+    font-size: 10.5px;
+  }
+  .ctx-close-btn {
+    width: 26px;
+    height: 26px;
+  }
+  .ult-cycle-btn {
+    left: -24px;
+    width: 22px;
+    height: 22px;
+    font-size: 12px;
+  }
+  .ult-unit-caption {
+    font-size: 9px;
+  }
+}

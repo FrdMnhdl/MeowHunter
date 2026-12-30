@@ -390,6 +390,9 @@ export function createCatModel(catClass, seasonId = 1) {
   let castSparkMesh = null;
   let armorParts = null;
   let muscleGroup = null;
+  let nineTailsGroup = null;
+  let spiritBowAura = null;
+  let fortressParts = null;
   let capeMesh = null;
   let shieldPivot = null;
   let swordArmPivot = null;
@@ -583,6 +586,62 @@ export function createCatModel(catClass, seasonId = 1) {
     handFishGroup.visible = false;
     rightArmPivot.add(handFishGroup);
     rig.add(rightArmPivot);
+
+    // Stage 17 Archer Ultimate Rig: Nine-Tailed Spectral Fox Predator (9 glowing energy tails + spiritual bow aura)
+    nineTailsGroup = new THREE.Group();
+    nineTailsGroup.position.set(0, 0.56, 0.34);
+    nineTailsGroup.visible = false;
+    const spiritTailMat = getSeasonalMat(
+      'archerSpiritTailMat',
+      () =>
+        new THREE.MeshBasicMaterial({
+          color: 0x62f5ff,
+          transparent: true,
+          opacity: 0.88,
+          toneMapped: false,
+        })
+    );
+    const spiritTipMat = getSeasonalMat(
+      'archerSpiritTipMat',
+      () =>
+        new THREE.MeshBasicMaterial({
+          color: 0xe29cff,
+          transparent: true,
+          opacity: 0.94,
+          toneMapped: false,
+        })
+    );
+    const tailParts = [];
+    const tailGeo = new THREE.ConeGeometry(0.11, 1.05, 6);
+    tailGeo.translate(0, 0.52, 0);
+    const tipGeo = new THREE.ConeGeometry(0.068, 0.42, 6);
+    tipGeo.translate(0, 1.02, 0);
+    for (let ti = 0; ti < 9; ti++) {
+      const frac = (ti - 4) / 4; // -1 .. +1
+      const tPivot = new THREE.Group();
+      const baseZ = -frac * 1.18;
+      const baseX = 0.46 + (1 - Math.abs(frac)) * 0.24;
+      tPivot.rotation.set(baseX, frac * 0.22, baseZ);
+      tPivot.userData.baseRotX = baseX;
+      tPivot.userData.baseRotZ = baseZ;
+      const bodyM = new THREE.Mesh(tailGeo, spiritTailMat);
+      const tipM = new THREE.Mesh(tipGeo, spiritTipMat);
+      tPivot.add(bodyM, tipM);
+      tPivot.scale.setScalar(0.01);
+      nineTailsGroup.add(tPivot);
+      tailParts.push(tPivot);
+    }
+    nineTailsGroup.userData.tails = tailParts;
+    rig.add(nineTailsGroup);
+
+    spiritBowAura = new THREE.Mesh(
+      new THREE.TorusGeometry(0.54, 0.045, 6, 20),
+      spiritTailMat
+    );
+    spiritBowAura.rotation.y = Math.PI / 2;
+    spiritBowAura.position.set(0, 0.06, -0.2);
+    spiritBowAura.visible = false;
+    bowGroup.add(spiritBowAura);
   } else if (catClass === 'knight') {
     // Distinct Seasonal Knight Armor & Weapons + Stage 17 Detachable Armor & Buff Muscle Rig for Berserk Ultimate!
     armorParts = [];
@@ -1003,6 +1062,53 @@ export function createCatModel(catClass, seasonId = 1) {
       }
     }
     cannonGroup.add(cannonBarrel);
+
+    // Stage 17 Cannon Ultimate Rig: Catastrophe Walking Fortress (4 deployable stabilizer legs + 2 armor cheek wings + muzzle core)
+    const fLegs = [];
+    const legGeo = new THREE.BoxGeometry(0.14, 0.56, 0.22);
+    const footGeo = new THREE.BoxGeometry(0.24, 0.1, 0.3);
+    const legAngles = [
+      { x: -0.48, z: -0.42, outX: -0.34, outZ: -0.28 },
+      { x: 0.48, z: -0.42, outX: 0.34, outZ: -0.28 },
+      { x: -0.48, z: 0.42, outX: -0.34, outZ: 0.28 },
+      { x: 0.48, z: 0.42, outX: 0.34, outZ: 0.28 },
+    ];
+    for (let li = 0; li < legAngles.length; li++) {
+      const cfgL = legAngles[li];
+      const legPiv = new THREE.Group();
+      legPiv.position.set(cfgL.x, 0.32, cfgL.z);
+      const strut = new THREE.Mesh(legGeo, barrelMat);
+      strut.position.set(0, -0.18, 0);
+      const pad = new THREE.Mesh(footGeo, bandMat);
+      pad.position.set(0, -0.44, 0);
+      legPiv.add(strut, pad);
+      legPiv.visible = false;
+      cannonGroup.add(legPiv);
+      fLegs.push({ obj: legPiv, baseX: cfgL.x, baseZ: cfgL.z, outX: cfgL.outX, outZ: cfgL.outZ });
+    }
+    const fWings = [];
+    const wingGeo = new THREE.BoxGeometry(0.12, 0.48, 0.88);
+    for (const sx of [-1, 1]) {
+      const wMesh = new THREE.Mesh(wingGeo, barrelMat);
+      const wTrim = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.92), bandMat);
+      wTrim.position.y = 0.2;
+      wMesh.add(wTrim);
+      wMesh.position.set(sx * 0.46, 0.62, -0.05);
+      wMesh.visible = false;
+      cannonGroup.add(wMesh);
+      fWings.push({ obj: wMesh, side: sx });
+    }
+    const muzzleChargeMat = getSeasonalMat(
+      'cannonMuzzleChargeMat',
+      () => new THREE.MeshBasicMaterial({ color: 0xffa838, toneMapped: false })
+    );
+    const muzzleCore = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), muzzleChargeMat);
+    muzzleCore.position.set(0, 0, -1.0);
+    muzzleCore.scale.setScalar(0.01);
+    muzzleCore.visible = false;
+    cannonBarrel.add(muzzleCore);
+    fortressParts = { legs: fLegs, wings: fWings, muzzleCore, cannonGroup };
+
     root.add(cannonGroup);
   }
 
@@ -1068,6 +1174,9 @@ export function createCatModel(catClass, seasonId = 1) {
     auraRing,
     armorParts,
     muscleGroup,
+    nineTailsGroup,
+    spiritBowAura,
+    fortressParts,
   };
 }
 

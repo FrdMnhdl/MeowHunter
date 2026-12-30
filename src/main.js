@@ -16,6 +16,20 @@ async function boot() {
     retryBtn.addEventListener('click', () => window.location.reload());
   }
 
+  const showFatalOverlay = (reason) => {
+    if (loadingScreen) loadingScreen.classList.add('hidden');
+    if (errorScreen) errorScreen.classList.remove('hidden');
+    if (errorMsg) errorMsg.textContent = `Kendala grafis atau runtime: ${reason || 'Tidak diketahui'}`;
+  };
+
+  // Global error safety net: prevent silent white screens on unexpected async or script exceptions
+  window.addEventListener('error', (ev) => {
+    console.error('[MeowHunter] Uncaught error:', ev.error || ev.message);
+  });
+  window.addEventListener('unhandledrejection', (ev) => {
+    console.error('[MeowHunter] Unhandled promise rejection:', ev.reason);
+  });
+
   try {
     // Preload curated CC0 GLB models, Poly Haven PBR WebP textures, and HDRI with live loading progress
     await AssetLibrary.preloadCore(null, (pct) => {
@@ -47,6 +61,10 @@ async function boot() {
       onLevelUpBurst: (lv) => ui && ui.showLevelUpBurst(lv),
       onAuthChange: (session, syncState) => ui && ui.handleAuthChange(session, syncState),
       onQualityChange: () => ui && ui._syncAudioControls(),
+      onContextStatus: (status) => ui && ui.showContextRecovery(status),
+      onFatalError: (err) => showFatalOverlay(err?.message || 'Kegagalan render WebGL'),
+      onSelectionChange: (sel) => ui && ui.renderContextualSelection(sel),
+      onUltimateTargetingChange: (active, classId) => ui && ui.setUltimateTargetingMode(active, classId),
     });
 
     ui = new UIManager(game);

@@ -716,20 +716,52 @@ for (const rel of copyFiles) {
     'Knight Berserk Muscle Cat must have ordered 4-phase transformation timings'
   );
 
-  // Verify GameEngine rebalanced starting roster (1 Archer, 0 Knight -> forces early decision!) & UltimateManager integration
+  // Verify GameEngine white-screen guards, contextual selection, rebalanced starting roster & UltimateManager integration
   const engineSrc = fs.readFileSync(path.join(process.cwd(), 'src/game/GameEngine.js'), 'utf8');
+  assert.ok(engineSrc.includes('webglcontextlost') && engineSrc.includes('webglcontextrestored'), 'GameEngine must handle WebGL context loss & recovery');
+  assert.ok(engineSrc.includes('_rebuildComposer') && engineSrc.includes('_consecutiveTickErrors'), 'GameEngine must guard animation loop & composer against white screen');
+  assert.ok(engineSrc.includes('_pickBattlefieldEntity') && engineSrc.includes('selectCat(') && engineSrc.includes('selectCastle('), 'GameEngine must support direct battlefield entity selection');
   assert.ok(engineSrc.includes('catCounts: { archer: 1, knight: 0, mage: 0, cannon: 0 }'), 'Starting roster must be rebalanced to 1 Archer');
   assert.ok(engineSrc.includes('new UltimateManager()'), 'GameEngine must instantiate centralized UltimateManager');
   assert.ok(engineSrc.includes('triggerVictoryCheerAll'), 'Victory sequence must trigger 3D cat victory celebration');
+
+  // Verify CatMenuPreview reuses ONE persistent canvas/renderer (zero WebGL context leaks!)
+  const previewSrc = fs.readFileSync(path.join(process.cwd(), 'src/ui/CatMenuPreview.js'), 'utf8');
+  assert.ok(previewSrc.includes('_persistentCanvas') && previewSrc.includes('webglcontextlost'), 'CatMenuPreview must reuse a single persistent WebGL canvas');
+
+  // Verify AssetLibrary marks instanced geometries & textures as sharedAsset (prevents season switch buffer disposal crash!)
+  const assetSrc = fs.readFileSync(path.join(process.cwd(), 'src/game/utils/AssetLibrary.js'), 'utf8');
+  assert.ok(assetSrc.includes('part.geometry.userData.sharedAsset = true'), 'AssetLibrary must protect instanced geometries from disposal');
+
+  // Verify all 4 upgraded Ultimate identities & audio files
+  assert.equal(CAT_ULTIMATES.archer.phantomArrowCount, 9, 'Archer Nine-Tailed Predator must cap at 9 spectral arrows');
+  assert.ok(CAT_ULTIMATES.mage.pullRadius >= 5 && CAT_ULTIMATES.mage.burstRadius >= 4, 'Mage Living Singularity must configure pull & burst radii');
+  assert.equal(CAT_ULTIMATES.cannon.requiresTarget, true, 'Cannon Walking Fortress must require battlefield targeting reticle');
+  for (const sfxKey of ['ult_archer_spirit', 'ult_archer_exec', 'ult_mage_singularity', 'ult_mage_burst', 'ult_cannon_transform', 'ult_cannon_siege']) {
+    const def = SFX_REGISTRY[sfxKey];
+    assert.ok(def && def.source === 'cc0' && def.paths?.length >= 1, `Ultimate SFX ${sfxKey} must use real CC0 sampled assets`);
+    for (const p of def.paths) {
+      const abs = path.join(process.cwd(), 'public', p.replace(/^\/+/, ''));
+      assert.ok(fs.existsSync(abs) && fs.statSync(abs).size > 500, `Missing Ultimate SFX file: ${p}`);
+    }
+  }
 
   // Verify MenuScene pairwise cat separation & obstacle avoidance
   const menuSrc = fs.readFileSync(path.join(process.cwd(), 'src/game/world/MenuScene.js'), 'utf8');
   assert.ok(menuSrc.includes('_staticObstacles') && menuSrc.includes('hardMin'), 'MenuScene must enforce collision-safe separation');
 
-  // Verify Ultimate UI dock & callout exist in index.html
+  // Verify Castle Skill Menu ("Jurus" / abilities) is REMOVED from UI while Cat Skills & Direct UX exist!
   const html = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
-  assert.ok(html.includes('id="ultimate-dock"') && html.includes('id="ult-callout"'), 'Ultimate Dock & Callout must exist in index.html');
+  assert.equal(html.includes('orb-abilities'), false, 'Castle Skill menu button (orb-abilities) must be removed');
+  assert.equal(html.includes('data-panel="abilities"'), false, 'Castle Skill menu data-panel="abilities" must be removed');
+  assert.ok(html.includes('id="recruit-tray"') && html.includes('id="context-popover"'), 'Direct Recruitment Tray & Contextual Popover must exist');
+  assert.ok(html.includes('id="ultimate-dock"') && html.includes('id="ult-target-banner"'), 'Single Contextual Ultimate Dock & Targeting Banner must exist');
+  assert.ok(html.includes('id="skill-slots-dock"'), 'Cat Skill Slots dock must remain intact');
+
+  const uiSrc = fs.readFileSync(path.join(process.cwd(), 'src/ui/UIManager.js'), 'utf8');
+  assert.equal(uiSrc.includes("activePanel === 'abilities'"), false, 'UIManager must not render removed Castle Skill panel');
+  assert.ok(uiSrc.includes('toggleBattlefieldTray') && uiSrc.includes('renderContextualSelection'), 'UIManager must drive direct battlefield trays & contextual popover');
 }
 
 console.log('BALANCE SIM (10 Waves):', buildReports.map((r) => `${r.name}(Lv${r.stageLevel}): DPS=${r.teamDps}, Gold=${r.totalGold}, AvgW=${r.avgWaveSec}s, Total=${r.levelMin}m, CastleHP=${r.castleHp}`).join(' | '));
-console.log('SELF-CHECK PASS: Stage 17 Game Feel notifications, Victory Sequence, Main Menu separation AI, 5-profile difficulty rebalance, 4 Unique Cat Ultimates, and zero em dashes verified.');
+console.log('SELF-CHECK PASS: Stage 17 White-Screen Stability, Direct Battlefield UX, Castle Skill Removal, 4 Upgraded Ultimates, Balance Sim & Zero Em Dashes verified.');

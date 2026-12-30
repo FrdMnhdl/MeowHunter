@@ -105,6 +105,8 @@ export class GameEngine {
 
     this._initRenderer();
     this._initScene();
+    this.ultimates.attachScene(this.scene);
+    this._initSelectionRing();
     this.menuScene = new MenuScene(this.renderer);
     this.audio = new AudioManager(this.camera, this.storage.data.audio, this.scene);
     this._initInput();
@@ -120,12 +122,22 @@ export class GameEngine {
     this._fps = 60;
     this._hudSyncTimer = 0;
     this._elapsed = 0;
+    this._contextLost = false;
+    this._composerBroken = false;
+    this._consecutiveTickErrors = 0;
+    this._loopStarted = false;
 
     // Initialize clean default state while starting on the Living 3D Main Menu
     this.resetRun(1, false);
     this.mode = 'menu';
     this.audio.setGameState('MAIN_MENU', { seasonId: 1 });
     this.audio.setAmbience('forest');
+    this._startAnimationLoop();
+  }
+
+  _startAnimationLoop() {
+    if (this._loopStarted) return;
+    this._loopStarted = true;
     this.renderer.setAnimationLoop(() => this._tick());
   }
 
@@ -138,13 +150,15 @@ export class GameEngine {
 
   _initRenderer() {
     const isLow = this.quality === 'low';
+    const w = Math.max(1, window.innerWidth || 1280);
+    const h = Math.max(1, window.innerHeight || 720);
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
       antialias: !isLow,
       powerPreference: 'high-performance',
     });
     this.renderer.setPixelRatio(this._pixelRatioForQuality(this.quality));
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setSize(w, h);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.04;
@@ -152,41 +166,88 @@ export class GameEngine {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.info.autoReset = false;
     AssetLibrary.setAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
+
+    // Root-cause white-screen guard: handle GPU WebGL context loss & automatic restoration cleanly!
+    this._onContextLost = (ev) => {
+      ev.preventDefault();
+      this._contextLost = true;
+      if (this.hooks.onContextStatus) this.hooks.onContextStatus('lost');
+    };
+    this._onContextRestored = () => {
+      this._contextLost = false;
+      this._consecutiveTickErrors = 0;
+      this._rebuildComposer();
+      if (this.renderer.shadowMap) this.renderer.shadowMap.needsUpdate = true;
+      if (this.hooks.onContextStatus) this.hooks.onContextStatus('restored');
+    };
+    this.canvas.addEventListener('webglcontextlost', this._onContextLost, false);
+    this.canvas.addEventListener('webglcontextrestored', this._onContextRestored, false);
+  }
+
+  _rebuildComposer() {
+    const w = Math.max(1, window.innerWidth || 1280);
+    const h = Math.max(1, window.innerHeight || 720);
+    const pr = this._pixelRatioForQuality(this.quality);
+    if (this.composer) {
+      try {
+        if (this.composer.renderTarget1) this.composer.renderTarget1.dispose();
+        if (this.composer.renderTarget2) this.composer.renderTarget2.dispose();
+        if (typeof this.composer.dispose === 'function') this.composer.dispose();
+      } catch {
+        // Ignore stale RT disposal errors during context recovery
+      }
+      this.composer = null;
+      this.bloomPass = null;
+    }
+    try {
+      const composerRT = new THREE.WebGLRenderTarget(w, h, {
+        type: THREE.HalfFloatType,
+        samples: this.renderer.capabilities.isWebGL2 && this.quality === 'high' ? 4 : 0,
+      });
+      this.composer = new EffectComposer(this.renderer, composerRT);
+      this.composer.setPixelRatio(pr);
+      this.composer.setSize(w, h);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(w, h),
+        0.15,
+        0.28,
+        1.34
+      );
+      this.composer.addPass(this.bloomPass);
+      this.composer.addPass(new OutputPass());
+      this._composerBroken = false;
+    } catch (err) {
+      console.warn('[GameEngine] EffectComposer fallback to direct render:', err?.message || err);
+      this.composer = null;
+      this._composerBroken = true;
+    }
   }
 
   _initScene() {
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 1, 160);
+    const w = Math.max(1, window.innerWidth || 1280);
+    const h = Math.max(1, window.innerHeight || 720);
+    this.camera = new THREE.PerspectiveCamera(38, w / h, 1, 160);
     this._computeDefaultCamera();
     this._applyLockedCamera(1);
 
     this.env = buildEnvironment(this.scene, this.renderer, this.quality, 1);
-
-    // Calibrated MSAA HalfFloat HDR Bloom Composer (preserves crisp 4x anti-aliased edges + subtle selective bloom)
-    const composerRT = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, {
-      type: THREE.HalfFloatType,
-      samples: this.renderer.capabilities.isWebGL2 ? 4 : 0,
-    });
-    this.composer = new EffectComposer(this.renderer, composerRT);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.15,
-      0.28,
-      1.34
-    );
-    this.composer.addPass(this.bloomPass);
-    this.composer.addPass(new OutputPass());
+    this._rebuildComposer();
 
     this._onResize = () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      this.camera.aspect = w / h;
+      const rw = Math.max(1, window.innerWidth || 1);
+      const rh = Math.max(1, window.innerHeight || 1);
+      if (rw < 2 || rh < 2) return;
+      this.camera.aspect = rw / rh;
       this._computeDefaultCamera();
       this.camera.updateProjectionMatrix();
-      if (this.menuScene) this.menuScene.resize(w, h);
-      this.renderer.setSize(w, h);
-      this.composer.setSize(w, h);
+      if (this.menuScene) this.menuScene.resize(rw, rh);
+      this.renderer.setSize(rw, rh);
+      if (this.composer && !this._composerBroken) {
+        this.composer.setPixelRatio(this._pixelRatioForQuality(this.quality));
+        this.composer.setSize(rw, rh);
+      }
       if (this.qualityMode === 'auto') {
         const autoQ = detectDeviceQuality();
         if (autoQ !== this.quality) {
@@ -196,6 +257,154 @@ export class GameEngine {
       }
     };
     window.addEventListener('resize', this._onResize);
+  }
+
+  _initSelectionRing() {
+    this.selection = null; // null | { type: 'cat', cat } | { type: 'castle' } | { type: 'trap', trap }
+    this._projVec = new THREE.Vector3();
+    const ringGeo = new THREE.RingGeometry(1.05, 1.32, 32).rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xf6cf65,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    this._selectionRing = new THREE.Mesh(ringGeo, ringMat);
+    this._selectionRing.visible = false;
+    this.scene.add(this._selectionRing);
+  }
+
+  selectCat(cat) {
+    if (!cat || !this.combatSystem.cats.includes(cat)) return;
+    this.selection = { type: 'cat', cat };
+    this.audio.play('ui_click');
+    this._updateSelectionRing(this._elapsed);
+    if (this.hooks.onSelectionChange) this.hooks.onSelectionChange(this.selection);
+    if (this.hooks.onHudUpdate) this.hooks.onHudUpdate(this);
+  }
+
+  selectCastle() {
+    this.selection = { type: 'castle' };
+    this.audio.play('ui_click');
+    this._updateSelectionRing(this._elapsed);
+    if (this.hooks.onSelectionChange) this.hooks.onSelectionChange(this.selection);
+  }
+
+  selectTrap(trap) {
+    if (!trap || !this.traps.placed.includes(trap)) return;
+    this.selection = { type: 'trap', trap };
+    this.audio.play('ui_click');
+    this._updateSelectionRing(this._elapsed);
+    if (this.hooks.onSelectionChange) this.hooks.onSelectionChange(this.selection);
+  }
+
+  clearSelection(silent = false) {
+    if (!this.selection) return;
+    this.selection = null;
+    if (this._selectionRing) this._selectionRing.visible = false;
+    if (!silent && this.hooks.onSelectionChange) this.hooks.onSelectionChange(null);
+    if (!silent && this.hooks.onHudUpdate) this.hooks.onHudUpdate(this);
+  }
+
+  _updateSelectionRing(elapsed = 0) {
+    const ring = this._selectionRing;
+    if (!ring) return;
+    if (!this.selection || this.mode !== 'playing') {
+      ring.visible = false;
+      return;
+    }
+    const pulse = 1 + Math.sin(elapsed * 5.2) * 0.06;
+    if (this.selection.type === 'cat') {
+      const cat = this.selection.cat;
+      if (!cat || !this.combatSystem.cats.includes(cat)) {
+        this.clearSelection();
+        return;
+      }
+      ring.visible = true;
+      ring.position.set(cat.x, cat.y + 0.12, cat.z);
+      ring.scale.set(1.18 * pulse, 1, 1.18 * pulse);
+      ring.material.color.setHex(0xf6cf65);
+    } else if (this.selection.type === 'trap') {
+      const trap = this.selection.trap;
+      if (!trap || !this.traps.placed.includes(trap)) {
+        this.clearSelection();
+        return;
+      }
+      ring.visible = true;
+      ring.position.set(trap.x, 0.12, trap.z);
+      ring.scale.set(trap.def.radius * 0.85 * pulse, 1, trap.def.radius * 0.85 * pulse);
+      ring.material.color.setHex(0x6be8ff);
+    } else if (this.selection.type === 'castle') {
+      ring.visible = true;
+      ring.position.set(0, 0.18, 12.6);
+      ring.scale.set(3.2 * pulse, 1, 2.2 * pulse);
+      ring.material.color.setHex(0x76e0a2);
+    }
+  }
+
+  _pickBattlefieldEntity(clientX, clientY, groundPt) {
+    // 1. Check deployed Cats via screen-space projection (super accurate & thumb-friendly on mobile!)
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    let bestCat = null;
+    let bestPx = 46;
+    for (let i = 0; i < this.combatSystem.cats.length; i++) {
+      const c = this.combatSystem.cats[i];
+      this._projVec.set(c.x, c.y + 1.1, c.z).project(this.camera);
+      if (this._projVec.z > 1) continue;
+      const sx = (this._projVec.x * 0.5 + 0.5) * w;
+      const sy = (-this._projVec.y * 0.5 + 0.5) * h;
+      const distPx = Math.hypot(sx - clientX, sy - clientY);
+      if (distPx < bestPx) {
+        bestPx = distPx;
+        bestCat = c;
+      }
+    }
+    if (bestCat) {
+      this.selectCat(bestCat);
+      return true;
+    }
+
+    // 2. Check placed Traps near ground tap
+    if (groundPt) {
+      let bestTrap = null;
+      let bestTrapD = 2.2;
+      for (let i = 0; i < this.traps.placed.length; i++) {
+        const t = this.traps.placed[i];
+        const d = Math.hypot(t.x - groundPt.x, t.z - groundPt.z);
+        if (d < bestTrapD) {
+          bestTrapD = d;
+          bestTrap = t;
+        }
+      }
+      if (bestTrap) {
+        this.selectTrap(bestTrap);
+        return true;
+      }
+
+      // 3. Check Cat Castle walls/keep footprint
+      if (groundPt.z >= 9.6 && groundPt.z <= 20.5 && Math.abs(groundPt.x) <= 13.8) {
+        this.selectCastle();
+        return true;
+      }
+    }
+
+    this.clearSelection();
+    return false;
+  }
+
+  sellTrap(trap) {
+    if (!trap) return false;
+    const refund = Math.max(20, Math.round((trap.def?.cost || 60) * 0.5));
+    if (!this.traps.removeTrap(trap)) return false;
+    this.addGold(refund);
+    this.vfx.burst(trap.x, 0.5, trap.z, 0xffd85c, 10, 4.5, 0.7, 1.3);
+    this.audio.play('coin');
+    this.clearSelection();
+    this.hooks.onHudUpdate(this);
+    return true;
   }
 
   _ensureLevelEnvironment(levelId) {
@@ -249,6 +458,8 @@ export class GameEngine {
     this.cinematic.cancel();
     this._levelUpDelayTimer = 0;
     this._pendingVictoryInfo = null;
+    this.clearSelection(true);
+    this.ultimates.cancelTargeting(this);
     this.cancelTrapPlacement();
     this.enemySystem.clear();
     this.combatSystem.clear();
@@ -448,11 +659,20 @@ export class GameEngine {
       }
 
       this._downPos = { x: ev.clientX, y: ev.clientY, button: ev.button, pointerType: ev.pointerType };
-      if (ev.button === 2 && this.traps.placingType) {
-        this.cancelTrapPlacement();
-        return;
+      if (ev.button === 2) {
+        if (this.ultimates.isTargeting()) {
+          this.ultimates.cancelTargeting(this);
+          return;
+        }
+        if (this.traps.placingType) {
+          this.cancelTrapPlacement();
+          return;
+        }
       }
-      if (this.traps.placingType) {
+      if (this.ultimates.isTargeting()) {
+        const pt = toGround(ev.clientX, ev.clientY);
+        if (pt) this.ultimates.updateTargetPreview(pt.x, pt.z);
+      } else if (this.traps.placingType) {
         const pt = toGround(ev.clientX, ev.clientY);
         if (pt) this.traps.updatePreview(pt.x, pt.z);
       } else {
@@ -481,7 +701,7 @@ export class GameEngine {
       }
 
       // Locked top-down smooth X-Z pan (drag mouse or 1 finger)
-      if (this._isPanning && !this.traps.placingType) {
+      if (this._isPanning && !this.traps.placingType && !this.ultimates.isTargeting()) {
         const dx = ev.clientX - this._lastPanPos.x;
         const dy = ev.clientY - this._lastPanPos.y;
         this._lastPanPos = { x: ev.clientX, y: ev.clientY };
@@ -494,7 +714,9 @@ export class GameEngine {
 
       const pt = toGround(ev.clientX, ev.clientY);
       if (!pt) return;
-      if (this.traps.placingType) {
+      if (this.ultimates.isTargeting()) {
+        this.ultimates.updateTargetPreview(pt.x, pt.z);
+      } else if (this.traps.placingType) {
         this.traps.updatePreview(pt.x, pt.z);
       } else if (!this.paused && !this.modalPaused && !this.gameOver && !this.victory) {
         this.enemySystem.collectLootNear(pt.x, pt.z, 2.8, (l) => this._handleLootCollected(l));
@@ -516,10 +738,15 @@ export class GameEngine {
 
       const pt = toGround(ev.clientX, ev.clientY);
       if (!pt) return;
-      if (this.traps.placingType) {
+      if (this.ultimates.isTargeting()) {
+        this.ultimates.confirmTarget(pt.x, pt.z, this);
+      } else if (this.traps.placingType) {
         this._confirmTrapPlacement(pt.x, pt.z);
       } else {
         this.enemySystem.collectLootNear(pt.x, pt.z, 4.4, (l) => this._handleLootCollected(l));
+        if (!this.gameOver && !this.victory) {
+          this._pickBattlefieldEntity(ev.clientX, ev.clientY, pt);
+        }
       }
     };
 
@@ -532,8 +759,12 @@ export class GameEngine {
 
     this._onContextMenu = (ev) => {
       ev.preventDefault();
-      if (this.traps.placingType) {
+      if (this.ultimates.isTargeting()) {
+        this.ultimates.cancelTargeting(this);
+      } else if (this.traps.placingType) {
         this.cancelTrapPlacement();
+      } else if (this.selection) {
+        this.clearSelection();
       }
     };
 
@@ -549,6 +780,7 @@ export class GameEngine {
     this.cinematic.cancel();
     this._levelUpDelayTimer = 0;
     this._pendingVictoryInfo = null;
+    this.clearSelection(true);
     this._ensureLevelEnvironment(stageLevel);
     this.enemySystem.clear();
     this.combatSystem.clear();
@@ -654,8 +886,18 @@ export class GameEngine {
     this.hooks.onHudUpdate(this);
   }
 
-  triggerUltimate(classId) {
-    return this.ultimates.activate(classId, this);
+  triggerUltimate(classId, opts = {}) {
+    const preferredCat = opts.preferredCat || (this.selection?.type === 'cat' && this.selection.cat?.classId === classId ? this.selection.cat : null);
+    return this.ultimates.activate(classId, this, { ...opts, preferredCat });
+  }
+
+  cancelUltimateTargeting() {
+    this.ultimates.cancelTargeting(this);
+  }
+
+  confirmUltimateAutoTarget() {
+    if (!this.ultimates.isTargeting()) return false;
+    return this.ultimates.confirmTarget(this.ultimates.targeting.x, this.ultimates.targeting.z, this);
   }
 
   nextStageLevel() {
@@ -752,8 +994,14 @@ export class GameEngine {
     this.state.gold -= cost;
     this.state.catCounts[classId] += 1;
     this.combatSystem.syncCatRoster(this.state.catCounts, this.state.catLevels, this.state.seasonId);
+    const newest = this.combatSystem.cats.filter((c) => c.classId === classId).slice(-1)[0];
+    if (newest) {
+      this.vfx.spawnRing(newest.x, newest.y + 0.14, newest.z, 0xf6cf65, 2.4, 0.48, 1.8);
+      this.vfx.burst(newest.x, newest.y + 1.1, newest.z, 0xffe478, 12, 5.2, 0.85, 1.45);
+    }
     this.audio.play('upgrade');
     this.hooks.onHudUpdate(this);
+    if (this.selection && this.hooks.onSelectionChange) this.hooks.onSelectionChange(this.selection);
     return true;
   }
 
@@ -768,6 +1016,7 @@ export class GameEngine {
     this.recomputeSynergies();
     this.audio.play('upgrade');
     this.hooks.onHudUpdate(this);
+    if (this.selection && this.hooks.onSelectionChange) this.hooks.onSelectionChange(this.selection);
     return true;
   }
 
@@ -1597,9 +1846,16 @@ export class GameEngine {
     this.quality = mode === 'auto' ? detectDeviceQuality() : mode;
     if (persist) this.storage.setQuality(mode);
     const pr = this._pixelRatioForQuality(this.quality);
+    const w = Math.max(1, window.innerWidth || 1280);
+    const h = Math.max(1, window.innerHeight || 720);
     this.renderer.setPixelRatio(pr);
+    this.renderer.setSize(w, h);
     this.renderer.shadowMap.enabled = this.quality !== 'low';
     this.renderer.shadowMap.needsUpdate = true;
+    if (this.composer && !this._composerBroken) {
+      this.composer.setPixelRatio(pr);
+      this.composer.setSize(w, h);
+    }
     this.env.setQuality(this.quality);
     this.vfx.setQuality(this.quality, pr);
     if (this.combatSystem) this.combatSystem.setQuality(this.quality);
@@ -1613,6 +1869,27 @@ export class GameEngine {
   }
 
   _tick() {
+    if (this._contextLost) return;
+    try {
+      this._tickBody();
+      this._consecutiveTickErrors = 0;
+    } catch (err) {
+      this._consecutiveTickErrors++;
+      console.error(`[GameEngine] Frame recovery (${this._consecutiveTickErrors}):`, err);
+      // Fallback off EffectComposer on first render failure before ever declaring fatal error
+      if (!this._composerBroken && this.quality === 'high') {
+        this._composerBroken = true;
+        return;
+      }
+      if (this._consecutiveTickErrors >= 6) {
+        this.renderer.setAnimationLoop(null);
+        this._loopStarted = false;
+        if (this.hooks.onFatalError) this.hooks.onFatalError(err);
+      }
+    }
+  }
+
+  _tickBody() {
     this.timer.update();
     const unclampedDt = this.timer.getDelta();
     const rawDt = Math.min(0.05, unclampedDt);
@@ -1634,8 +1911,15 @@ export class GameEngine {
             const nextQ = this.quality === 'high' ? 'medium' : 'low';
             this.quality = nextQ;
             const pr = this._pixelRatioForQuality(nextQ);
+            const rw = Math.max(1, window.innerWidth || 1280);
+            const rh = Math.max(1, window.innerHeight || 720);
             this.renderer.setPixelRatio(pr);
+            this.renderer.setSize(rw, rh);
             this.renderer.shadowMap.enabled = nextQ !== 'low';
+            if (this.composer && !this._composerBroken) {
+              this.composer.setPixelRatio(pr);
+              this.composer.setSize(rw, rh);
+            }
             this.env.setQuality(nextQ);
             this.vfx.setQuality(nextQ, pr);
             if (this.combatSystem) this.combatSystem.setQuality(nextQ);
@@ -1673,6 +1957,7 @@ export class GameEngine {
     this._elapsed += simActive ? dt : rawDt * (this.victory ? slowScale * 0.6 : 0.35);
 
     this.env.update(simActive ? dt : rawDt * slowScale, this._elapsed);
+    this._updateSelectionRing(this._elapsed);
 
     // Handle brief celebratory level-up burst delay before revealing staggered skill cards
     if (simActive && this._levelUpDelayTimer > 0) {
@@ -1872,16 +2157,25 @@ export class GameEngine {
     }
 
     this.renderer.info.reset();
-    if (this.quality === 'high') {
-      this.composer.render();
+    if (this.quality === 'high' && this.composer && !this._composerBroken) {
+      try {
+        this.composer.render();
+      } catch (err) {
+        console.warn('[GameEngine] Composer render failed, switching to direct renderer:', err?.message || err);
+        this._composerBroken = true;
+        this.renderer.render(this.scene, this.camera);
+      }
     } else {
       this.renderer.render(this.scene, this.camera);
     }
   }
 
   dispose() {
+    this._loopStarted = false;
     this.renderer.setAnimationLoop(null);
     window.removeEventListener('resize', this._onResize);
+    if (this._onContextLost) this.canvas.removeEventListener('webglcontextlost', this._onContextLost);
+    if (this._onContextRestored) this.canvas.removeEventListener('webglcontextrestored', this._onContextRestored);
     this.canvas.removeEventListener('pointermove', this._onPointerMove);
     this.canvas.removeEventListener('pointerdown', this._onPointerDown);
     this.canvas.removeEventListener('pointerup', this._onPointerUp);
@@ -1891,6 +2185,10 @@ export class GameEngine {
     this.audio.dispose();
     if (this.menuScene) this.menuScene.dispose();
     this.env.dispose();
+    if (this.composer) {
+      if (this.composer.renderTarget1) this.composer.renderTarget1.dispose();
+      if (this.composer.renderTarget2) this.composer.renderTarget2.dispose();
+    }
     this.renderer.dispose();
   }
 }
